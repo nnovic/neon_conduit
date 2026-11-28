@@ -24,7 +24,8 @@ COMMENT_COL = 24            # config.py's comments start at this column, or furt
 ROW = 44                    # pixels from one slider to the next
 HEAD_H = 30                 # pixels for a group's heading
 LABEL_W = 170               # pixels for the labels, left of the sliders...
-VALUE_W = 90                # ...and for the values, right of them
+VALUE_W = 90                # ...and for the values, right of them...
+RESET_W = 22                # ...and, right of those, each setting's small reset button
 BACK = (12, 14, 30)
 TEXT = (230, 235, 255)
 DIM = (130, 140, 180)
@@ -123,7 +124,9 @@ class Panel:
     The sliders come in two groups, each under its heading (titles): the tool's own, which
     only change what is shown or heard and are not saved (in blue), then the game's settings,
     which S saves into config.py. Sliders hidden for now (Setting.show) leave no gap: the
-    others close up."""
+    others close up. Each slider (not a switch) has a small reset button at the end of its
+    row, lit while it is off its default: a click puts it back (a game setting to its saved
+    value, one of the tool's own to the value it started with)."""
 
     def __init__(self, settings, rect, keys=True, on_change=None,
                  titles=("THE TOOL'S OWN  -  not saved", "GAME SETTINGS  -  S saves them in config.py")):
@@ -132,6 +135,7 @@ class Panel:
         self.rect, self.keys, self.on_change = rect, keys, on_change
         self.sel, self.dragging = 0, None
         self.saved = {s.name: s.value for s in settings if s.name}     # as in config.py
+        self.start = {id(s): s.value for s in settings if not s.name}  # the tool's own, at first
         self.font, self.head_font = pygame.font.Font(None, 25), pygame.font.Font(None, 22)
         self.titles = titles
         self._layout()
@@ -179,6 +183,13 @@ class Panel:
     def changed(self, s):
         return s.name is not None and abs(s.value - self.saved[s.name]) > 1e-9
 
+    def default(self, s):
+        """Where s's reset button puts it: its saved value, or the tool's own start value."""
+        return self.saved[s.name] if s.name else self.start[id(s)]
+
+    def off_default(self, s):
+        return abs(s.value - self.default(s)) > 1e-9
+
     def save(self):
         """Write the changed settings into config.py; afterwards they are the saved ones."""
         changed = [s for s in self.settings if self.changed(s)]
@@ -197,7 +208,11 @@ class Panel:
     def _track(self, i):
         """The slider's ends (x) and height (y) for setting i."""
         x0 = self.rect.x + LABEL_W
-        return x0, self.rect.right - VALUE_W - 12, self.ys[i]
+        return x0, self.rect.right - RESET_W - VALUE_W - 12, self.ys[i]
+
+    def _reset_box(self, i):
+        """The reset button of setting i: a small square at the end of its row."""
+        return pygame.Rect(self.rect.right - RESET_W, self.ys[i] - RESET_W // 2, RESET_W, RESET_W)
 
     def pick(self, s, k):
         """Show switch s's choice k, and set its value if it has one."""
@@ -239,6 +254,12 @@ class Panel:
             return True
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
             for i in self.shown():
+                if not self.settings[i].choices and self._reset_box(i).collidepoint(ev.pos):
+                    s = self.settings[i]
+                    if self.off_default(s):             # back to its default
+                        self.sel = i
+                        self.set(s, self.default(s))
+                    return True
                 x0, x1, y = self._track(i)
                 right = x1 + (VALUE_W if self.settings[i].choices else 12)   # a switch reaches further
                 if abs(ev.pos[1] - y) < ROW // 2 - 4 and x0 - 12 <= ev.pos[0] <= right:
@@ -295,14 +316,25 @@ class Panel:
                 col = TEXT if on else DIM
             label = s.label + (" *" if self.changed(s) else "")
             screen.blit(self.font.render(label, True, col), (self.rect.x, y - 8))
-            if s.choices:
+            if s.choices:                               # a switch: no reset button
                 self._draw_switch(screen, s, x0, x1, y, col)
                 continue
             pygame.draw.line(screen, col, (x0, y), (x1, y), 3 if on else 2)
+            self._draw_reset(screen, i, self.off_default(s))
             pygame.draw.circle(screen, ACCENT if on or self.dragging == i else col,
                                (self.x_of(i, s.value), y), 8)
             screen.blit(self.font.render(s.text(), True, col), (x1 + 14, y - 8))
 
+    def _draw_reset(self, screen, i, live):
+        """A reset button: a circling arrow, bright while the setting is off its default,
+        faint otherwise (nothing to reset)."""
+        box = self._reset_box(i)
+        col = ACCENT if live else (45, 50, 75)
+        pygame.draw.rect(screen, col, box, 1, border_radius=5)
+        c, r = box.center, RESET_W // 2 - 6
+        pygame.draw.arc(screen, col, (c[0] - r, c[1] - r, 2 * r, 2 * r), 0.6, 5.6, 2)
+        tip = (c[0] + r * math.cos(0.6), c[1] - r * math.sin(0.6))   # the arrow's head, at the arc's start
+        pygame.draw.polygon(screen, col, (tip, (tip[0] + 5, tip[1] - 1), (tip[0] + 1, tip[1] - 6)))
 
     def _draw_switch(self, screen, s, x0, x1, y, col):
         """A switch: its choices side by side, the page shown lit up in a filled box; the
