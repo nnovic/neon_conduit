@@ -9,7 +9,7 @@ from collections import namedtuple
 
 from .audio import Silent
 from .config import (BASE_SPEED, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_HW, BOOST_MULT, AIM_RATE, AIM_SLOPE, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DIVE_SETTLE, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
-                     DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, FLAT_MAX, FLOOR_A, BULLET_LIFE, BULLET_SPEED, GUN_SPREAD, LINE_FALLOFF, LOCK_ANGLE, LOCK_RANGE, LINE_SLOW, LINE_TOL, PLAYER_D, SCRAPE_DRAG,
+                     DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, FLAT_MAX, FLOOR_A, BULLET_LIFE, BULLET_SPEED, GUN_SPREAD, LINE_FALLOFF, LOCK_RANGE, LOCK_WIDTH, MUZZLE, LINE_SLOW, LINE_TOL, PLAYER_D, SCRAPE_DRAG,
                      SCRAPE_FLOOR, SEG, SLED_HW, SPEED_CAP, STAR_SCORE, START_TIME,
                      DRONE_SPEED, RACE_MUSIC_DELAY, RACE_MUSIC_FADE, RING_AHEAD, RING_DRONES)
 from .geometry import bank, floor_limit, inside, lat_dist, wall_xy, wrap
@@ -305,14 +305,16 @@ class Game:
             v = self.speed + BULLET_SPEED
             for side in (-GUN_SPREAD, GUN_SPREAD):              # twin guns, side by side
                 x, y = wall_xy(self.theta, side, 1.0, True, self.flat)
-                aimed = self.lock and self._intercept(self.lock, x, y, pz + 3, v, dt)
+                # The lock tube picked the target (from the sled's middle): each gun then aims
+                # straight at it, even if from its own side the drone is outside the tube.
+                aimed = self.lock and self._intercept(self.lock, x, y, pz + MUZZLE, v, dt, zone=False)
                 if aimed:                                       # locked: straight at the drone
                     vx, vy = aimed
                 else:                                           # free: along the slope, Up / Down aim
                     ux, uy = wall_xy(self.theta, side, 2.0, True, self.flat)   # one unit up
                     lift = self.aim * AIM_SLOPE * SEG                    # sideways drift per segment
                     vx, vy = (ux - x) * lift, (uy - y) * lift
-                self.bullets.append({"z": pz + 3, "pz": pz + 3, "x": x, "y": y,
+                self.bullets.append({"z": pz + MUZZLE, "pz": pz + MUZZLE, "x": x, "y": y,
                                      "vx": vx, "vy": vy, "v": v, "life": BULLET_LIFE})
             self.audio.play("shot")
         for b in self.bullets:
@@ -354,10 +356,12 @@ class Game:
                 vy -= tr.pitch[s]
         return x, y
 
-    def _intercept(self, o, x0, y0, z0, v, dt):
+    def _intercept(self, o, x0, y0, z0, v, dt, zone=True):
         """Drift (vx, vy) for a straight shot from (x0, y0) at depth z0, speed v, that meets
-        drone o; None if that needs too wide an angle, hits a wall on the way or can't
-        catch it in time.
+        drone o; None if (with zone) the drone will be outside the lock tube (LOCK_WIDTH round
+        the straight line from (x0, y0), from the front of the sled's crash box to LOCK_RANGE
+        ahead of it), the shot
+        hits a wall on the way or can't catch it in time.
 
         A shot's place at any depth is its start, plus its drift times the distance, plus
         the track's turning (the same whatever the drift): solving for the drift is exact.
@@ -371,9 +375,11 @@ class Game:
         z1, (tx, ty) = self._drone_later(o, wait, dt)
         segs = (z1 - z0) / SEG
         cx, cy = self._drift(z0, z1)
-        vx, vy = (tx - x0 - cx) / segs, (ty - y0 - cy) / segs
-        if math.hypot(vx, vy) / SEG > math.tan(LOCK_ANGLE):
-            return None
+        ox, oy = tx - x0 - cx, ty - y0 - cy         # how far off the guns' straight line it will be
+        if zone and (not self.sled_z + CRASH_FRONT < z1 < self.sled_z + LOCK_RANGE
+                     or math.hypot(ox, oy) > LOCK_WIDTH):
+            return None                             # outside the lock tube
+        vx, vy = ox / segs, oy / segs
         # A clear line of fire: the shot stays inside the tube all the way.
         b = {"z": z0, "x": x0, "y": y0, "vx": vx, "vy": vy, "life": 1.0}
         while b["z"] < z1 and b["life"] > 0:
@@ -386,9 +392,9 @@ class Game:
         x, y = wall_xy(self.theta, 0.0, 1.0, True, self.flat)
         v = self.speed + BULLET_SPEED
         ahead = sorted((o for o in self.track.objects if o["kind"] == "drone"
-                        and pz + 3 < o["z"] < pz + LOCK_RANGE), key=lambda o: o["z"])
+                        and pz + CRASH_FRONT < o["z"] < pz + LOCK_RANGE), key=lambda o: o["z"])
         for o in ahead:
-            if self._intercept(o, x, y, pz + 3, v, dt):
+            if self._intercept(o, x, y, pz + MUZZLE, v, dt):
                 return o
         return None
 

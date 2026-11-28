@@ -10,7 +10,8 @@ the auto-aim could hit from where the sled is, as the game itself decides it, we
 crosshair; the one the guns are locked on to also gets the game's pink brackets.
 
 Under the race, a top view and a side view, forward to the right: the tube's walls, the sled,
-the auto-aim's cone (as wide as the lock angle, as long as the lock range), how far a shot
+the auto-aim's lock tube (from the front of the crash box to the lock range, as wide as the
+lock width), how far a shot
 reaches in its life, the drones (green: can be hit) and the shots in flight. They are drawn
 as a shot sees them: straight ahead from the guns, the tube curving away.
 
@@ -20,7 +21,7 @@ drones are drawn to scale and the sled's crash box (CRASH_BACK, CRASH_FRONT, CRA
 shows in red. Set the ring depth inside the box (0: right on the sled) and those drones hit
 the sled: it shows red with "HIT" (on the bench nothing crashes, so the ring stays to look at).
 
-The other sliders are the guns' settings in neon_conduit/config.py: lock range and angle,
+The other sliders are the guns' settings in neon_conduit/config.py: lock range and width,
 shot speed, life and rate, the guns' spread, how close a shot must pass to down a drone, the
 free aim (Up / Down, used when nothing is locked on) and the crash zone. Every change is used
 at once.
@@ -49,7 +50,6 @@ BAND_H = 250                # ...and of top and side views under it
 TRACK_SEGS = 200            # segments of tube on the bench, the sled near its start...
 SLED_SEG = 20               # ...at this segment
 MOVE_RATE = 1.6             # how fast Left / Right move the sled round the tube, radians a second
-MUZZLE = 3.0                # shots leave this far ahead of the sled (as in Game._shoot)
 GREEN = (90, 255, 140)
 GREY = (120, 125, 150)
 PINK = (255, 80, 160)
@@ -86,13 +86,13 @@ def bench_game():
 
 def hittable(game, o, dt):
     """True if the auto-aim could hit drone o from where the sled is: in lock range, and
-    a straight shot from the sled's middle reaches it within the lock angle, in its life,
+    a straight shot from the sled's middle meets it inside the lock tube, in its life,
     with nothing in the way (the game's own test, Game._target and Game._intercept)."""
     pz = game.sled_z
-    if not pz + MUZZLE < o["z"] < pz + game_mod.LOCK_RANGE:
+    if not pz + game_mod.CRASH_FRONT < o["z"] < pz + game_mod.LOCK_RANGE:
         return False
     x, y = wall_xy(game.theta, 0.0, 1.0, True, game.flat)
-    return bool(game._intercept(o, x, y, pz + MUZZLE, game.speed + game_mod.BULLET_SPEED, dt))
+    return bool(game._intercept(o, x, y, pz + game_mod.MUZZLE, game.speed + game_mod.BULLET_SPEED, dt))
 
 
 def on_course(game, o):
@@ -156,7 +156,7 @@ class Views:
 
     def draw(self, screen, game, ring_depth, can_hit, course):
         pz = game.sled_z
-        z0 = pz + MUZZLE
+        z0 = pz + game_mod.MUZZLE
         reach = (game.speed + game_mod.BULLET_SPEED) * (game_mod.BULLET_LIFE - 0.05)
         zmin, zmax = pz - 10.0, pz + max(game_mod.LOCK_RANGE, ring_depth) + 15.0
         zs = [zmin + (zmax - zmin) * k / 48 for k in range(49)]
@@ -182,11 +182,11 @@ class Views:
             lo, hi = (-R, R) if axis == 0 else (-R, FLOOR_Y)
             for side in (lo, hi):
                 pygame.draw.lines(screen, WALL, False, [clip(at(z, side - centre[z][axis])) for z in zs], 2)
-            # The auto-aim's cone, from the guns to the lock range, and how far a shot reaches.
-            g = (gx, gy)[axis]
-            end = pz + game_mod.LOCK_RANGE
-            w = (end - z0) * math.tan(game_mod.LOCK_ANGLE)
-            cone = [at(z0, g), at(end, g - w), at(end, g + w)]
+            # The auto-aim's lock tube, from the crash box's front to the lock range, and how
+            # far a shot reaches.
+            g, w = (gx, gy)[axis], game_mod.LOCK_WIDTH
+            base, end = pz + game_mod.CRASH_FRONT, pz + game_mod.LOCK_RANGE
+            cone = [at(base, g - w), at(base, g + w), at(end, g + w), at(end, g - w)]
             layer = pygame.Surface(r.size, pygame.SRCALPHA)
             pygame.draw.polygon(layer, CONE + (50,), [(x - r.x, y - r.y) for x, y in cone])
             screen.blit(layer, r.topleft)
@@ -262,7 +262,7 @@ def main():
     panel = tuner.Panel([
         bend, slope, depth, count,
         Setting("lock range", "LOCK_RANGE", 10.0, 200.0, 1.0, "%.0f"),
-        Setting("lock angle", "LOCK_ANGLE", 0.01, 0.5, 0.005, lambda v: "%.1f deg" % math.degrees(v)),
+        Setting("lock width", "LOCK_WIDTH", 0.5, 20.0, 0.5, "%.1f"),
         Setting("shot speed", "BULLET_SPEED", 50.0, 600.0, 5.0, "%.0f"),
         Setting("shot life", "BULLET_LIFE", 0.2, 2.0, 0.05, "%.2f s"),
         Setting("fire interval", "FIRE_INTERVAL", 0.04, 0.5, 0.01, "%.2f s"),

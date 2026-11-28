@@ -119,9 +119,12 @@ GUN_SPREAD = 1.2        # each twin gun sits this far left / right of the sled's
 FIRE_INTERVAL = 0.16    # seconds between two volleys while Space is held
 BULLET_SPEED = 260.0    # shots fly this much faster than the sled was going when they left
 BULLET_LIFE = 0.9       # seconds before a shot fizzles out
-LOCK_RANGE = 60.0       # drones up to this far ahead can be locked on to (near ones only)
-LOCK_ANGLE = 0.14       # ...if a straight shot reaches them within this angle of the sled's
-                        # heading, in radians (0.1 is 5.7 deg): the target must be roughly in front
+MUZZLE = 3.0            # shots leave the guns this far ahead of the sled's position (world units)
+# The guns lock on to a drone inside a tube round their line of fire (straight ahead from
+# the sled's middle), from the front of the sled's crash box (CRASH_FRONT, below) to the lock
+# range: a drone already hitting the sled is no target.
+LOCK_RANGE = 60.0       # how far ahead of the sled the lock tube ends (world units)...
+LOCK_WIDTH = 3.0        # ...and its radius round the line of fire (world units)
 DRONE_HIT_R = 3.0       # a shot passing this close to a drone's middle (world units) downs it
 # A drone hits the sled when its middle is inside this box round the sled's position (world
 # units): the ship's own size (from 1.5 behind to 4.5 ahead, 1.5 to either side), widened by
