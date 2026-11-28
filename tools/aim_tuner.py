@@ -21,10 +21,11 @@ drones are drawn to scale and the sled's crash box (CRASH_BACK, CRASH_FRONT, CRA
 shows in red. Set the ring depth inside the box (0: right on the sled) and those drones hit
 the sled: it shows red with "HIT" (on the bench nothing crashes, so the ring stays to look at).
 
-The other sliders are the guns' settings in neon_conduit/config.py: lock range and width,
-shot speed, life and rate, the guns' spread, how close a shot must pass to down a drone, the
-free aim (Up / Down, used when nothing is locked on) and the crash zone. Every change is used
-at once.
+The other sliders are the guns' settings in neon_conduit/config.py. First a switch between
+the two ways of aiming: auto aim (the guns lock on; its lock range and width show) or free
+shot (no lock-on, Up / Down aim; its slope and swing show). Then shot speed, life and rate,
+the guns' spread, how close a shot must pass to down a drone, and the crash zone. Every
+change is used at once.
 
 Left / Right move the sled round the tube, Up / Down aim, Space fires, F fires on its own.
 Enter brings back the drones shot down. Click or drag the sliders. S saves the guns'
@@ -36,7 +37,7 @@ import random
 import pygame
 
 import tuner
-from tuner import Setting
+from tuner import Setting, Switch
 from neon_conduit import game as game_mod
 from neon_conduit.config import FLOOR_HW, FLOOR_Y, FOCAL, HORIZON, R, SCREEN, SEG
 from neon_conduit.game import Controls, Game
@@ -87,8 +88,11 @@ def bench_game():
 def hittable(game, o, dt):
     """True if the auto-aim could hit drone o from where the sled is: in lock range, and
     a straight shot from the sled's middle meets it inside the lock tube, in its life,
-    with nothing in the way (the game's own test, Game._target and Game._intercept)."""
+    with nothing in the way (the game's own test, Game._target and Game._intercept).
+    Never with free shots: nothing is locked on to."""
     pz = game.sled_z
+    if not game_mod.AUTO_AIM:
+        return False
     if not pz + game_mod.CRASH_FRONT < o["z"] < pz + game_mod.LOCK_RANGE:
         return False
     x, y = wall_xy(game.theta, 0.0, 1.0, True, game.flat)
@@ -182,15 +186,16 @@ class Views:
             lo, hi = (-R, R) if axis == 0 else (-R, FLOOR_Y)
             for side in (lo, hi):
                 pygame.draw.lines(screen, WALL, False, [clip(at(z, side - centre[z][axis])) for z in zs], 2)
-            # The auto-aim's lock tube, from the crash box's front to the lock range, and how
-            # far a shot reaches.
-            g, w = (gx, gy)[axis], game_mod.LOCK_WIDTH
-            base, end = pz + game_mod.CRASH_FRONT, pz + game_mod.LOCK_RANGE
-            cone = [at(base, g - w), at(base, g + w), at(end, g + w), at(end, g - w)]
-            layer = pygame.Surface(r.size, pygame.SRCALPHA)
-            pygame.draw.polygon(layer, CONE + (50,), [(x - r.x, y - r.y) for x, y in cone])
-            screen.blit(layer, r.topleft)
-            pygame.draw.polygon(screen, CONE, cone, 1)
+            # The auto-aim's lock tube, from the crash box's front to the lock range (none
+            # with free shots), and how far a shot reaches.
+            if game_mod.AUTO_AIM:
+                g, w = (gx, gy)[axis], game_mod.LOCK_WIDTH
+                base, end = pz + game_mod.CRASH_FRONT, pz + game_mod.LOCK_RANGE
+                cone = [at(base, g - w), at(base, g + w), at(end, g + w), at(end, g - w)]
+                layer = pygame.Surface(r.size, pygame.SRCALPHA)
+                pygame.draw.polygon(layer, CONE + (50,), [(x - r.x, y - r.y) for x, y in cone])
+                screen.blit(layer, r.topleft)
+                pygame.draw.polygon(screen, CONE, cone, 1)
             if z0 + reach < zmax:
                 x = at(z0 + reach, 0)[0]
                 pygame.draw.line(screen, SHOT, (x, r.y + 20), (x, r.bottom - 4), 1)
@@ -259,17 +264,25 @@ def main():
         elif s is depth or s is count:
             make_ring()
 
+    aiming = Switch("aiming", "AUTO_AIM", ("free shot", "auto aim"))
+
+    def auto():
+        return aiming.value > 0
+
+    def free():
+        return aiming.value == 0
+
     panel = tuner.Panel([
-        bend, slope, depth, count,
-        Setting("lock range", "LOCK_RANGE", 10.0, 200.0, 1.0, "%.0f"),
-        Setting("lock width", "LOCK_WIDTH", 0.5, 20.0, 0.5, "%.1f"),
+        bend, slope, depth, count, aiming,
+        Setting("lock range", "LOCK_RANGE", 10.0, 200.0, 1.0, "%.0f", show=auto),
+        Setting("lock width", "LOCK_WIDTH", 0.5, 20.0, 0.5, "%.1f", show=auto),
         Setting("shot speed", "BULLET_SPEED", 50.0, 600.0, 5.0, "%.0f"),
         Setting("shot life", "BULLET_LIFE", 0.2, 2.0, 0.05, "%.2f s"),
         Setting("fire interval", "FIRE_INTERVAL", 0.04, 0.5, 0.01, "%.2f s"),
         Setting("gun spread", "GUN_SPREAD", 0.0, 3.0, 0.05),
         Setting("hit radius", "DRONE_HIT_R", 0.5, 6.0, 0.1, "%.1f"),
-        Setting("free aim slope", "AIM_SLOPE", 0.0, 0.3, 0.005, "%.3f"),
-        Setting("free aim swing", "AIM_RATE", 0.5, 10.0, 0.1, "%.1f / s"),
+        Setting("free aim slope", "AIM_SLOPE", 0.0, 0.3, 0.005, "%.3f", show=free),
+        Setting("free aim swing", "AIM_RATE", 0.5, 10.0, 0.1, "%.1f / s", show=free),
         Setting("crash box behind", "CRASH_BACK", 0.0, 8.0, 0.1, "%.1f"),
         Setting("crash box ahead", "CRASH_FRONT", 0.0, 10.0, 0.1, "%.1f"),
         Setting("crash box width", "CRASH_WIDTH", 0.5, 8.0, 0.1, "%.1f"),
@@ -335,7 +348,10 @@ def main():
             img = big.render("HIT", True, RED)
             view.blit(img, ((SCREEN[0] - img.get_width()) // 2, 60))
         views.draw(screen, game, depth.value, can_hit, course)
-        line = "%d of %d drones can be hit" % (len(can_hit), len(drones))
+        if game_mod.AUTO_AIM:
+            line = "%d of %d drones can be hit" % (len(can_hit), len(drones))
+        else:
+            line = "free shot: aim with Up / Down"    # no lock-on, so nothing to mark
         view.blit(font.render(line, True, GREEN if can_hit else tuner.TEXT), (16, 14))
         line = "%d on a collision course%s" % (len(course), ", %d hitting the sled" % len(hitting) if hitting else "")
         view.blit(font.render(line, True, RED if course else tuner.TEXT), (16, 38))

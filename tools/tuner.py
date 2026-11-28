@@ -1,7 +1,8 @@
 """A panel of sliders for the tuning tools (engine_sound.py, sound_mix.py, aim_tuner.py).
 
 Each slider shows one setting: a constant of neon_conduit/config.py, or a value of the tool's
-own (not saved). A config setting is changed live in every module of the game that has
+own (not saved). A setting can also be a switch between two choices (a True / False constant),
+and a setting can show only while another has some value (show). A config setting is changed live in every module of the game that has
 imported it, so the game uses the new value at once; save() writes the values back into
 config.py, rounded to the slider's step, with the comments kept and lined up.
 """
@@ -36,14 +37,41 @@ TOOL_DIM = (80, 130, 170)   # ...and the others
 class Setting:
     """One slider: label, config constant (None: a value of the tool's own, start value
     given), lowest and highest values, step (Left / Right; Shift: x10), and how to show
-    the value: a % format or a function of the value."""
+    the value: a % format or a function of the value. show: a function saying whether the
+    slider is shown now (None: always)."""
 
-    def __init__(self, label, name, lo, hi, step, fmt="%.2f", value=None):
+    choices = None
+
+    def __init__(self, label, name, lo, hi, step, fmt="%.2f", value=None, show=None):
         self.label, self.name, self.lo, self.hi, self.step, self.fmt = label, name, lo, hi, step, fmt
         self.value = float(getattr(config, name) if name else value)
+        self.show = show
 
     def text(self):
         return self.fmt(self.value) if callable(self.fmt) else self.fmt % self.value
+
+    def live(self):
+        """The value as the game takes it."""
+        return self.value
+
+    def visible(self):
+        return self.show is None or self.show()
+
+
+class Switch(Setting):
+    """A switch between two choices (their names, False's first): a True / False config
+    constant, or a value of the tool's own. Clicking a choice picks it; Left / Right flip."""
+
+    def __init__(self, label, name, choices, value=None, show=None):
+        super().__init__(label, name, 0.0, 1.0, 1.0, value=value, show=show)
+        self.value = 1.0 if self.value else 0.0
+        self.choices = choices
+
+    def text(self):
+        return self.choices[int(self.value)]
+
+    def live(self):
+        return bool(self.value)
 
 
 def apply(name, value):
@@ -61,16 +89,20 @@ def decimals(step):
 
 def save_config(values, steps):
     """Write {name: value} into config.py in place of the numbers there, each rounded to its
-    step (with no trailing zeros), the comment after it kept and lined up at COMMENT_COL."""
+    step (with no trailing zeros), or True / False for a bool; the comment after it kept and
+    lined up at COMMENT_COL."""
     lines = open(CONFIG).read().split("\n")
     for name, v in values.items():
-        pat = re.compile(r"^(%s\s*=\s*)[-+0-9.eE]+(\s*(#.*))?$" % re.escape(name))
+        pat = re.compile(r"^(%s\s*=\s*)(?:[-+0-9.eE]+|True|False)(\s*(#.*))?$" % re.escape(name))
         hits = [i for i, line in enumerate(lines) if pat.match(line)]
         if len(hits) != 1:
             raise RuntimeError("%s: %d lines found in %s" % (name, len(hits), CONFIG))
         m = pat.match(lines[hits[0]])
-        num = ("%.*f" % (decimals(steps[name]), round(v / steps[name]) * steps[name])).rstrip("0")
-        head = m.group(1) + num + ("0" if num.endswith(".") else "")
+        if isinstance(v, bool):
+            head = m.group(1) + str(v)
+        else:
+            num = ("%.*f" % (decimals(steps[name]), round(v / steps[name]) * steps[name])).rstrip("0")
+            head = m.group(1) + num + ("0" if num.endswith(".") else "")
         if m.group(3):
             head += " " * max(3, COMMENT_COL - len(head)) + m.group(3)
         lines[hits[0]] = head
@@ -84,7 +116,8 @@ class Panel:
 
     The sliders come in two groups, each under its heading (titles): the tool's own, which
     only change what is shown or heard and are not saved (in blue), then the game's settings,
-    which S saves into config.py."""
+    which S saves into config.py. Sliders hidden for now (Setting.show) leave no gap: the
+    others close up."""
 
     def __init__(self, settings, rect, keys=True, on_change=None,
                  titles=("THE TOOL'S OWN  -  not saved", "GAME SETTINGS  -  S saves them in config.py")):
@@ -94,14 +127,30 @@ class Panel:
         self.sel, self.dragging = 0, None
         self.saved = {s.name: s.value for s in settings if s.name}     # as in config.py
         self.font, self.head_font = pygame.font.Font(None, 25), pygame.font.Font(None, 22)
-        # Where each slider sits, and each group's heading (only for groups with sliders).
-        self.heads, self.ys, y = [], [], rect.y
-        for i, s in enumerate(self.settings):
-            if i == 0 or (s.name is None) != (self.settings[i - 1].name is None):
-                self.heads.append((y, titles[0] if s.name is None else titles[1], s.name is None))
+        self.titles = titles
+        self._layout()
+
+    def _layout(self):
+        """Where each shown slider sits (ys: None if hidden), and each group's heading (only
+        for groups with sliders shown)."""
+        self.heads, self.ys, y, last = [], [], self.rect.y, None
+        for s in self.settings:
+            if not s.visible():
+                self.ys.append(None)
+                continue
+            own = s.name is None
+            if last is None or last != own:
+                self.heads.append((y, self.titles[0] if own else self.titles[1], own))
                 y += HEAD_H
+            last = own
             self.ys.append(y + 16)
             y += ROW
+        if self.ys[self.sel] is None:                   # the picked slider got hidden
+            self.sel = next(i for i, sy in enumerate(self.ys) if sy is not None)
+
+    def shown(self):
+        """The indices of the sliders shown now."""
+        return [i for i, sy in enumerate(self.ys) if sy is not None]
 
     @property
     def selected(self):
@@ -110,10 +159,13 @@ class Panel:
     def set(self, s, v):
         """Move slider s to value v (kept in its range), and apply it."""
         s.value = max(s.lo, min(s.hi, v))
+        if s.choices:
+            s.value = float(round(s.value))
         if s.name:
-            apply(s.name, s.value)
+            apply(s.name, s.live())
         if self.on_change:
             self.on_change(s)
+        self._layout()                                  # a switch may show or hide others
 
     def changed(self, s):
         return s.name is not None and abs(s.value - self.saved[s.name]) > 1e-9
@@ -121,7 +173,7 @@ class Panel:
     def save(self):
         """Write the changed settings into config.py; afterwards they are the saved ones."""
         changed = [s for s in self.settings if self.changed(s)]
-        save_config({s.name: s.value for s in changed}, {s.name: s.step for s in changed})
+        save_config({s.name: s.live() for s in changed}, {s.name: s.step for s in changed})
         for s in self.settings:
             if s.name:
                 self.set(s, round(s.value / s.step) * s.step)   # as written
@@ -140,6 +192,8 @@ class Panel:
 
     def _value_at(self, i, x):
         s, (x0, x1, _) = self.settings[i], self._track(i)
+        if s.choices:                                   # a switch: which half was clicked
+            return 0.0 if x < (x0 + x1 + VALUE_W) / 2 else 1.0
         return s.lo + (x - x0) / (x1 - x0) * (s.hi - s.lo)
 
     def handle(self, ev):
@@ -147,10 +201,13 @@ class Panel:
         if ev.type == pygame.KEYDOWN and self.keys:
             s = self.selected
             step = s.step * (10 if ev.mod & pygame.KMOD_SHIFT else 1)
+            shown = self.shown()
             if ev.key == pygame.K_UP:
-                self.sel = (self.sel - 1) % len(self.settings)
+                self.sel = shown[(shown.index(self.sel) - 1) % len(shown)]
             elif ev.key == pygame.K_DOWN:
-                self.sel = (self.sel + 1) % len(self.settings)
+                self.sel = shown[(shown.index(self.sel) + 1) % len(shown)]
+            elif s.choices and ev.key in (pygame.K_LEFT, pygame.K_RIGHT):
+                self.set(s, 1.0 - s.value)
             elif ev.key == pygame.K_RIGHT:
                 self.set(s, s.value + step)
             elif ev.key == pygame.K_LEFT:
@@ -163,10 +220,12 @@ class Panel:
                 return False
             return True
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
-            for i in range(len(self.settings)):
+            for i in self.shown():
                 x0, x1, y = self._track(i)
-                if abs(ev.pos[1] - y) < ROW // 2 - 4 and x0 - 12 <= ev.pos[0] <= x1 + 12:
-                    self.sel = self.dragging = i
+                right = x1 + (VALUE_W if self.settings[i].choices else 12)   # a switch reaches further
+                if abs(ev.pos[1] - y) < ROW // 2 - 4 and x0 - 12 <= ev.pos[0] <= right:
+                    self.sel = i
+                    self.dragging = None if self.settings[i].choices else i
                     self.set(self.settings[i], self._value_at(i, ev.pos[0]))
                     return True
         elif ev.type == pygame.MOUSEBUTTONUP and ev.button == 1 and self.dragging is not None:
@@ -188,14 +247,14 @@ class Panel:
     def row_at(self, y):
         """The slider at height y, or None."""
         for i, sy in enumerate(self.ys):
-            if abs(y - sy) < ROW // 2 - 4:
+            if sy is not None and abs(y - sy) < ROW // 2 - 4:
                 return i
         return None
 
     @property
     def bottom(self):
-        """Just below the last slider."""
-        return self.ys[-1] + ROW // 2
+        """Just below the last slider shown."""
+        return max(sy for sy in self.ys if sy is not None) + ROW // 2
 
     def draw(self, screen):
         for y, title, own in self.heads:
@@ -204,7 +263,8 @@ class Panel:
             screen.blit(img, (self.rect.x, y + 6))
             pygame.draw.line(screen, col, (self.rect.x + img.get_width() + 10, y + 13),
                              (self.rect.right, y + 13), 1)
-        for i, s in enumerate(self.settings):
+        for i in self.shown():
+            s = self.settings[i]
             x0, x1, y = self._track(i)
             on = i == self.sel and self.keys
             if s.name is None:
@@ -213,10 +273,28 @@ class Panel:
                 col = TEXT if on else DIM
             label = s.label + (" *" if self.changed(s) else "")
             screen.blit(self.font.render(label, True, col), (self.rect.x, y - 8))
+            if s.choices:
+                self._draw_switch(screen, s, x0, x1, y, col)
+                continue
             pygame.draw.line(screen, col, (x0, y), (x1, y), 3 if on else 2)
             pygame.draw.circle(screen, ACCENT if on or self.dragging == i else col,
                                (self.x_of(i, s.value), y), 8)
             screen.blit(self.font.render(s.text(), True, col), (x1 + 14, y - 8))
+
+
+    def _draw_switch(self, screen, s, x0, x1, y, col):
+        """A switch: its two choices side by side over the slider's track, the one picked
+        lit up in a filled box."""
+        end = x1 + VALUE_W
+        mid = (x0 + end) // 2
+        for k, (a, b) in enumerate(((x0, mid), (mid, end))):
+            box = pygame.Rect(a, y - 13, b - a - 4, 26)
+            on = int(s.value) == k
+            if on:
+                pygame.draw.rect(screen, ACCENT, box, border_radius=6)
+            pygame.draw.rect(screen, ACCENT if on else col, box, 2, border_radius=6)
+            img = self.font.render(s.choices[k], True, BACK if on else col)
+            screen.blit(img, img.get_rect(center=box.center))
 
 
 def hints(screen, font, lines, y):
