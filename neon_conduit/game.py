@@ -311,9 +311,7 @@ class Game:
                 if aimed:                                       # locked: straight at the drone
                     vx, vy = aimed
                 else:                                           # free: along the slope, Up / Down aim
-                    ux, uy = wall_xy(self.theta, side, 2.0, True, self.flat)   # one unit up
-                    lift = self.aim * AIM_SLOPE * SEG                    # sideways drift per segment
-                    vx, vy = (ux - x) * lift, (uy - y) * lift
+                    vx, vy = self.free_aim(side, x, y)
                 self.bullets.append({"z": pz + MUZZLE, "pz": pz + MUZZLE, "x": x, "y": y,
                                      "vx": vx, "vy": vy, "v": v, "life": BULLET_LIFE})
             self.audio.play("shot")
@@ -322,6 +320,13 @@ class Game:
             self._fly(b, b["v"] * dt)
             b["life"] -= dt
         self.bullets = [b for b in self.bullets if b["life"] > 0]
+
+    def free_aim(self, side, x, y):
+        """Drift (vx, vy) of a shot from the gun at side (at x, y) with nothing locked on:
+        along the slope, raised or lowered by the Up / Down aim."""
+        ux, uy = wall_xy(self.theta, side, 2.0, True, self.flat)   # one unit up
+        lift = self.aim * AIM_SLOPE * SEG                          # sideways drift per segment
+        return (ux - x) * lift, (uy - y) * lift
 
     # ------------------------------------------------------------ lock-on
     def _drone_later(self, o, wait, dt):

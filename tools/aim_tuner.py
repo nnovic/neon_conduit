@@ -11,7 +11,8 @@ crosshair; the one the guns are locked on to also gets the game's pink brackets.
 
 Under the race, a top view and a side view, forward to the right: the tube's walls, the sled,
 the auto-aim's lock tube (from the front of the crash box to the lock range, as wide as the
-lock width), how far a shot
+lock width) or, with free shots, the path each gun's shots would fly (also drawn in the
+race; the drones a volley fired now would down get the green crosshair), how far a shot
 reaches in its life, the drones (green: can be hit) and the shots in flight. They are drawn
 as a shot sees them: straight ahead from the guns, the tube curving away.
 
@@ -21,11 +22,12 @@ drones are drawn to scale and the sled's crash box (CRASH_BACK, CRASH_FRONT, CRA
 shows in red. Set the ring depth inside the box (0: right on the sled) and those drones hit
 the sled: it shows red with "HIT" (on the bench nothing crashes, so the ring stays to look at).
 
-The other sliders are the guns' settings in neon_conduit/config.py. First a switch between
-the two ways of aiming: auto aim (the guns lock on; its lock range and width show) or free
-shot (no lock-on, Up / Down aim; its slope and swing show). Then shot speed, life and rate,
-the guns' spread, how close a shot must pass to down a drone, and the crash zone. Every
-change is used at once.
+The other sliders are the guns' settings in neon_conduit/config.py, in three pages picked
+with a switch: general (shot speed, life and rate, the guns' spread, how close a shot must
+pass to down a drone, and the crash box), free shot (no lock-on, Up / Down aim: its slope and
+swing) and auto aim (the guns lock on: lock range and width). Picking free shot or auto aim
+also switches the guns to that way of aiming; on the general page it stays as it was,
+outlined in pink. Every change is used at once.
 
 Left / Right move the sled round the tube, Up / Down aim, Space fires, F fires on its own.
 Enter brings back the drones shot down. Click or drag the sliders. S saves the guns'
@@ -57,6 +59,7 @@ PINK = (255, 80, 160)
 WALL = (90, 140, 255)
 CONE = (255, 210, 90)
 SHOT = (255, 255, 160)
+PATH_STEP = 2.5            # free shots' paths are drawn as lines between points this far apart
 DRONE_R = 1.0               # a drone's half-size as the game draws it (world units)
 RED = (255, 60, 60)
 
@@ -97,6 +100,62 @@ def hittable(game, o, dt):
         return False
     x, y = wall_xy(game.theta, 0.0, 1.0, True, game.flat)
     return bool(game._intercept(o, x, y, pz + game_mod.MUZZLE, game.speed + game_mod.BULLET_SPEED, dt))
+
+
+def free_hits(game, dt):
+    """With free shots: the drones a volley fired now would down, as ids. Drone by drone, the
+    nearest first (in the track's order when level, as Game._objects goes through them): the
+    first shot still flying whose place, when it reaches the drone's depth (the drone moving
+    on meanwhile, as in Game._intercept), is within the hit radius of the drone's middle downs
+    it and is spent; the other flies on. A shot ends at a wall or when its life runs out."""
+    z0 = game.sled_z + game_mod.MUZZLE
+    v = game.speed + game_mod.BULLET_SPEED
+    objs = game.track.objects
+    drones = sorted((k for k, o in enumerate(objs) if o["kind"] == "drone" and o["z"] > z0),
+                    key=lambda k: (objs[k]["z"], k))
+    shots = []                                  # each gun's shot, in the order they are fired
+    for side in (-game_mod.GUN_SPREAD, game_mod.GUN_SPREAD):
+        x, y = wall_xy(game.theta, side, 1.0, True, game.flat)
+        vx, vy = game.free_aim(side, x, y)
+        shots.append({"z": z0, "x": x, "y": y, "vx": vx, "vy": vy, "life": 1.0})
+    hits = set()
+    for k in drones:
+        o = objs[k]
+        closing = v - o.get("v", game_mod.DRONE_SPEED) * game.max_speed
+        if closing <= 0:
+            continue
+        wait = (o["z"] - z0) / closing
+        if wait >= game_mod.BULLET_LIFE:
+            continue                            # out of the shots' reach
+        z1, (tx, ty) = game._drone_later(o, wait, dt)
+        for b in shots:
+            while b["z"] < z1 and b["life"] > 0:
+                game._fly(b, min(SEG, z1 - b["z"]))
+        for b in shots:
+            if b["life"] > 0 and math.hypot(b["x"] - tx, b["y"] - ty) < game_mod.DRONE_HIT_R:
+                hits.add(id(o))
+                b["life"] = 0                   # spent on this drone
+                break
+    return hits
+
+
+def free_paths(game):
+    """The paths free shots fired now would fly, one per gun: (z, x, y) points (cross-section
+    frame) every few units, from the muzzle to where a shot hits a wall or fizzles out."""
+    pz = game.sled_z
+    z0 = pz + game_mod.MUZZLE
+    end = z0 + (game.speed + game_mod.BULLET_SPEED) * game_mod.BULLET_LIFE
+    paths = []
+    for side in (-game_mod.GUN_SPREAD, game_mod.GUN_SPREAD):
+        x, y = wall_xy(game.theta, side, 1.0, True, game.flat)
+        vx, vy = game.free_aim(side, x, y)
+        b = {"z": z0, "x": x, "y": y, "vx": vx, "vy": vy, "life": 1.0}
+        pts = [(z0, x, y)]
+        while b["z"] < end and b["life"] > 0:
+            game._fly(b, min(PATH_STEP, end - b["z"]))
+            pts.append((b["z"], b["x"], b["y"]))
+        paths.append(pts)
+    return paths
 
 
 def on_course(game, o):
@@ -158,7 +217,7 @@ class Views:
         self.rect = rect
         self.font = pygame.font.Font(None, 20)
 
-    def draw(self, screen, game, ring_depth, can_hit, course):
+    def draw(self, screen, game, ring_depth, can_hit, course, paths):
         pz = game.sled_z
         z0 = pz + game_mod.MUZZLE
         reach = (game.speed + game_mod.BULLET_SPEED) * (game_mod.BULLET_LIFE - 0.05)
@@ -225,6 +284,11 @@ class Views:
                     pygame.draw.circle(screen, GREEN, pt, rad + 2, 2)
                 if o is game.lock:
                     pygame.draw.circle(screen, PINK, pt, rad + 5, 2)
+            for pts in paths:                   # free shots' paths, one per gun
+                line = [clip(at(z, (x, y)[axis] - game._drift(z0, z)[axis])) for z, x, y in pts
+                        if z <= zmax]
+                if len(line) > 1:
+                    pygame.draw.lines(screen, SHOT, False, line, 1)
             for b in game.bullets:
                 c = (b["x"], b["y"])[axis] - game._drift(z0, b["z"])[axis]
                 p = clip(at(b["z"], c))
@@ -264,28 +328,28 @@ def main():
         elif s is depth or s is count:
             make_ring()
 
-    aiming = Switch("aiming", "AUTO_AIM", ("free shot", "auto aim"))
+    # The gameplay settings come in three pages: the guns and the crash box in general, then
+    # each way of aiming; picking free shot or auto aim also switches the guns to it.
+    aiming = Switch("page", "AUTO_AIM", (("general", None), ("free shot", False), ("auto aim", True)))
 
-    def auto():
-        return aiming.value > 0
+    def page(name):
+        return lambda: aiming.on(name)
 
-    def free():
-        return aiming.value == 0
-
+    general, free, auto = page("general"), page("free shot"), page("auto aim")
     panel = tuner.Panel([
         bend, slope, depth, count, aiming,
-        Setting("lock range", "LOCK_RANGE", 10.0, 200.0, 1.0, "%.0f", show=auto),
-        Setting("lock width", "LOCK_WIDTH", 0.5, 20.0, 0.5, "%.1f", show=auto),
-        Setting("shot speed", "BULLET_SPEED", 50.0, 600.0, 5.0, "%.0f"),
-        Setting("shot life", "BULLET_LIFE", 0.2, 2.0, 0.05, "%.2f s"),
-        Setting("fire interval", "FIRE_INTERVAL", 0.04, 0.5, 0.01, "%.2f s"),
-        Setting("gun spread", "GUN_SPREAD", 0.0, 3.0, 0.05),
-        Setting("hit radius", "DRONE_HIT_R", 0.5, 6.0, 0.1, "%.1f"),
+        Setting("shot speed", "BULLET_SPEED", 50.0, 600.0, 5.0, "%.0f", show=general),
+        Setting("shot life", "BULLET_LIFE", 0.2, 2.0, 0.05, "%.2f s", show=general),
+        Setting("fire interval", "FIRE_INTERVAL", 0.04, 0.5, 0.01, "%.2f s", show=general),
+        Setting("gun spread", "GUN_SPREAD", 0.0, 3.0, 0.05, show=general),
+        Setting("hit radius", "DRONE_HIT_R", 0.5, 6.0, 0.1, "%.1f", show=general),
+        Setting("crash box behind", "CRASH_BACK", 0.0, 8.0, 0.1, "%.1f", show=general),
+        Setting("crash box ahead", "CRASH_FRONT", 0.0, 10.0, 0.1, "%.1f", show=general),
+        Setting("crash box width", "CRASH_WIDTH", 0.5, 8.0, 0.1, "%.1f", show=general),
         Setting("free aim slope", "AIM_SLOPE", 0.0, 0.3, 0.005, "%.3f", show=free),
         Setting("free aim swing", "AIM_RATE", 0.5, 10.0, 0.1, "%.1f / s", show=free),
-        Setting("crash box behind", "CRASH_BACK", 0.0, 8.0, 0.1, "%.1f"),
-        Setting("crash box ahead", "CRASH_FRONT", 0.0, 10.0, 0.1, "%.1f"),
-        Setting("crash box width", "CRASH_WIDTH", 0.5, 8.0, 0.1, "%.1f"),
+        Setting("lock range", "LOCK_RANGE", 10.0, 200.0, 1.0, "%.0f", show=auto),
+        Setting("lock width", "LOCK_WIDTH", 0.5, 20.0, 0.5, "%.1f", show=auto),
     ], pygame.Rect(SCREEN[0] + 16, 12, PANEL_W - 24, 16 * tuner.ROW), keys=False, on_change=changed,
         titles=("BENCH  -  what you look at, not saved", "GAMEPLAY  -  S saves it in config.py"))
     make_ring()
@@ -331,10 +395,19 @@ def main():
         game.track.objects += hitting
         game._effects(dt)
         drones = [o for o in game.track.objects if o["kind"] == "drone"]
-        can_hit = {id(o) for o in drones if hittable(game, o, dt)}
+        if game_mod.AUTO_AIM:
+            can_hit = {id(o) for o in drones if hittable(game, o, dt)}
+        else:
+            can_hit = free_hits(game, dt)
         course = {id(o) for o in drones if on_course(game, o)}
 
         renderer.draw(game)
+        # With free shots, the paths they would fly, one per gun, in the race and in the views.
+        paths = [] if game_mod.AUTO_AIM else free_paths(game)
+        for pts in paths:
+            line = [p[:2] for p in (renderer.proj_xy(z, x, y) for z, x, y in pts) if p]
+            if len(line) > 1:
+                pygame.draw.lines(view, SHOT, False, line, 2)
         for o in drones:
             if id(o) in can_hit:
                 crosshair(view, renderer, o)
@@ -347,11 +420,11 @@ def main():
                 pygame.draw.circle(view, RED, (int(p[0]), int(p[1])), int(max(30, p[2] * 5)), 4)
             img = big.render("HIT", True, RED)
             view.blit(img, ((SCREEN[0] - img.get_width()) // 2, 60))
-        views.draw(screen, game, depth.value, can_hit, course)
+        views.draw(screen, game, depth.value, can_hit, course, paths)
         if game_mod.AUTO_AIM:
             line = "%d of %d drones can be hit" % (len(can_hit), len(drones))
         else:
-            line = "free shot: aim with Up / Down"    # no lock-on, so nothing to mark
+            line = "%d of %d drones in the line of fire" % (len(can_hit), len(drones))
         view.blit(font.render(line, True, GREEN if can_hit else tuner.TEXT), (16, 14))
         line = "%d on a collision course%s" % (len(course), ", %d hitting the sled" % len(hitting) if hitting else "")
         view.blit(font.render(line, True, RED if course else tuner.TEXT), (16, 38))

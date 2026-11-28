@@ -1,8 +1,8 @@
 """A panel of sliders for the tuning tools (engine_sound.py, sound_mix.py, aim_tuner.py).
 
 Each slider shows one setting: a constant of neon_conduit/config.py, or a value of the tool's
-own (not saved). A setting can also be a switch between two choices (a True / False constant),
-and a setting can show only while another has some value (show). A config setting is changed live in every module of the game that has
+own (not saved). A setting can also be a switch between a few choices, each a page of
+sliders shown with it (show), and most also a value of a True / False constant. A config setting is changed live in every module of the game that has
 imported it, so the game uses the new value at once; save() writes the values back into
 config.py, rounded to the slider's step, with the comments kept and lined up.
 """
@@ -59,19 +59,25 @@ class Setting:
 
 
 class Switch(Setting):
-    """A switch between two choices (their names, False's first): a True / False config
-    constant, or a value of the tool's own. Clicking a choice picks it; Left / Right flip."""
+    """A switch between a few choices, (name, value) each, side by side; the one picked is
+    the page shown (other sliders' show tests it). Picking one with a value (True / False)
+    also sets the config constant to it; one with None only shows its page, the constant kept
+    as it was (and outlined among the choices). Clicking a choice picks it; Left / Right step."""
 
-    def __init__(self, label, name, choices, value=None, show=None):
-        super().__init__(label, name, 0.0, 1.0, 1.0, value=value, show=show)
-        self.value = 1.0 if self.value else 0.0
-        self.choices = choices
+    def __init__(self, label, name, choices, page=0, show=None):
+        super().__init__(label, name, 0.0, 1.0, 1.0, show=show)
+        self.value = 1.0 if self.value else 0.0         # the config constant, as 0 / 1
+        self.choices, self.page = choices, page
 
     def text(self):
-        return self.choices[int(self.value)]
+        return self.choices[self.page][0]
 
     def live(self):
         return bool(self.value)
+
+    def on(self, name):
+        """True while the choice of that name is the page shown."""
+        return self.choices[self.page][0] == name
 
 
 def apply(name, value):
@@ -161,6 +167,9 @@ class Panel:
         s.value = max(s.lo, min(s.hi, v))
         if s.choices:
             s.value = float(round(s.value))
+            if s.choices[s.page][1] is not None and s.choices[s.page][1] != bool(s.value):
+                # back to a value its page does not have: show the page that has it
+                s.page = next(k for k, (_, cv) in enumerate(s.choices) if cv == bool(s.value))
         if s.name:
             apply(s.name, s.live())
         if self.on_change:
@@ -190,10 +199,19 @@ class Panel:
         x0 = self.rect.x + LABEL_W
         return x0, self.rect.right - VALUE_W - 12, self.ys[i]
 
+    def pick(self, s, k):
+        """Show switch s's choice k, and set its value if it has one."""
+        s.page = k % len(s.choices)
+        value = s.choices[s.page][1]
+        self.set(s, s.value if value is None else float(value))
+
+    def _boxes(self, s, x0, x1, y):
+        """A switch's choices' boxes, side by side over the slider's track and value."""
+        n, w = len(s.choices), (x1 + VALUE_W - x0) / len(s.choices)
+        return [pygame.Rect(int(x0 + k * w), y - 13, int(w) - 4, 26) for k in range(n)]
+
     def _value_at(self, i, x):
         s, (x0, x1, _) = self.settings[i], self._track(i)
-        if s.choices:                                   # a switch: which half was clicked
-            return 0.0 if x < (x0 + x1 + VALUE_W) / 2 else 1.0
         return s.lo + (x - x0) / (x1 - x0) * (s.hi - s.lo)
 
     def handle(self, ev):
@@ -207,7 +225,7 @@ class Panel:
             elif ev.key == pygame.K_DOWN:
                 self.sel = shown[(shown.index(self.sel) + 1) % len(shown)]
             elif s.choices and ev.key in (pygame.K_LEFT, pygame.K_RIGHT):
-                self.set(s, 1.0 - s.value)
+                self.pick(s, s.page + (1 if ev.key == pygame.K_RIGHT else -1))
             elif ev.key == pygame.K_RIGHT:
                 self.set(s, s.value + step)
             elif ev.key == pygame.K_LEFT:
@@ -224,9 +242,13 @@ class Panel:
                 x0, x1, y = self._track(i)
                 right = x1 + (VALUE_W if self.settings[i].choices else 12)   # a switch reaches further
                 if abs(ev.pos[1] - y) < ROW // 2 - 4 and x0 - 12 <= ev.pos[0] <= right:
-                    self.sel = i
-                    self.dragging = None if self.settings[i].choices else i
-                    self.set(self.settings[i], self._value_at(i, ev.pos[0]))
+                    self.sel, s = i, self.settings[i]
+                    if s.choices:                       # a switch: the choice clicked
+                        w = (right - x0) / len(s.choices)
+                        self.pick(s, min(len(s.choices) - 1, max(0, int((ev.pos[0] - x0) // w))))
+                        return True
+                    self.dragging = i
+                    self.set(s, self._value_at(i, ev.pos[0]))
                     return True
         elif ev.type == pygame.MOUSEBUTTONUP and ev.button == 1 and self.dragging is not None:
             self.dragging = None
@@ -283,17 +305,16 @@ class Panel:
 
 
     def _draw_switch(self, screen, s, x0, x1, y, col):
-        """A switch: its two choices side by side over the slider's track, the one picked
-        lit up in a filled box."""
-        end = x1 + VALUE_W
-        mid = (x0 + end) // 2
-        for k, (a, b) in enumerate(((x0, mid), (mid, end))):
-            box = pygame.Rect(a, y - 13, b - a - 4, 26)
-            on = int(s.value) == k
-            if on:
+        """A switch: its choices side by side, the page shown lit up in a filled box; the
+        choice whose value the constant has, if another page is shown, outlined in pink."""
+        for k, box in enumerate(self._boxes(s, x0, x1, y)):
+            name, value = s.choices[k]
+            shown = k == s.page
+            current = value is not None and value == bool(s.value)
+            if shown:
                 pygame.draw.rect(screen, ACCENT, box, border_radius=6)
-            pygame.draw.rect(screen, ACCENT if on else col, box, 2, border_radius=6)
-            img = self.font.render(s.choices[k], True, BACK if on else col)
+            pygame.draw.rect(screen, ACCENT if shown or current else col, box, 2, border_radius=6)
+            img = self.head_font.render(name, True, BACK if shown else ACCENT if current else col)
             screen.blit(img, img.get_rect(center=box.center))
 
 
