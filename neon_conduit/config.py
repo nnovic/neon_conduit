@@ -113,8 +113,8 @@ STAR_SCORE = 25         # points for riding through one
 # ---------------------------------------------------------------- objects
 SLED_HW = 1.5           # half-widths, in world units
 BOOST_HW = 2.2
-AUTO_AIM = True         # the guns lock on to drones (True), or shoot straight, aimed with Up / Down (False)
-AIM_UP = 4.5            # full aim raises free shots by this angle (Down key), in degrees...
+AUTO_AIM = False        # the guns lock on to drones (True), or shoot straight, aimed with Up / Down (False)
+AIM_UP = 20.0           # full aim raises free shots by this angle (Down key), in degrees...
 AIM_DOWN = 4.5          # ...and lowers them by this one (Up key)
 AIM_RATE = 4.0          # how fast the aim swings, in full ranges per second
 GUN_SPREAD = 1.2        # each twin gun sits this far left / right of the sled's middle
