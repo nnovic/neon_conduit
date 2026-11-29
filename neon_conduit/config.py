@@ -113,7 +113,7 @@ STAR_SCORE = 25         # points for riding through one
 # ---------------------------------------------------------------- objects
 SLED_HW = 1.5           # half-widths, in world units
 BOOST_HW = 2.2
-AUTO_AIM = False        # the guns lock on to drones (True), or shoot straight, aimed with Up / Down (False)
+AUTO_AIM = True         # the guns lock on to drones (True), or shoot straight, aimed with Up / Down (False)
 AIM_UP = 15.0           # full aim raises free shots by this angle (Down key), in degrees...
 AIM_DOWN = 4.5          # ...and lowers them by this one (Up key)
 AIM_RATE = 4.0          # how fast the aim swings, in full ranges per second
@@ -125,7 +125,7 @@ MUZZLE = 3.0            # shots leave the guns this far ahead of the sled's posi
 # The guns lock on to a drone inside a tube round their line of fire (straight ahead from
 # the sled's middle), from the front of the sled's crash box (CRASH_FRONT, below) to the lock
 # range: a drone already hitting the sled is no target.
-LOCK_RANGE = 60.0       # how far ahead of the sled the lock tube ends (world units)...
+LOCK_RANGE = 30.0       # how far ahead of the sled the lock tube ends (world units)...
 LOCK_WIDTH = 3.0        # ...and its radius round the line of fire (world units)
 DRONE_HIT_R = 2.0       # a shot passing this close to a drone's middle (world units) downs it
 # A drone hits the sled when its middle is inside this box round the sled's position (world
