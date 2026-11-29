@@ -24,8 +24,8 @@ the sled: it shows red with "HIT" (on the bench nothing crashes, so the ring sta
 
 The other sliders are the guns' settings in neon_conduit/config.py, in three pages picked
 with a switch: general (shot speed, life and rate, the guns' spread, how close a shot must
-pass to down a drone, and the crash box), free shot (no lock-on, Up / Down aim: its slope and
-swing) and auto aim (the guns lock on: lock range and width). Picking free shot or auto aim
+pass to down a drone, and the crash box), free shot (no lock-on, Up / Down aim: its max
+angles up and down, and swing) and auto aim (the guns lock on: lock range and width). Picking free shot or auto aim
 also switches the guns to that way of aiming; on the general page it stays as it was,
 outlined in pink. Every change is used at once.
 
@@ -346,7 +346,8 @@ def main():
         Setting("crash box behind", "CRASH_BACK", 0.0, 8.0, 0.1, "%.1f", show=general),
         Setting("crash box ahead", "CRASH_FRONT", 0.0, 10.0, 0.1, "%.1f", show=general),
         Setting("crash box width", "CRASH_WIDTH", 0.5, 8.0, 0.1, "%.1f", show=general),
-        Setting("free aim slope", "AIM_SLOPE", 0.0, 0.3, 0.005, "%.3f", show=free),
+        Setting("max angle up", "AIM_UP", 0.0, 45.0, 0.5, "%.1f deg", show=free),
+        Setting("max angle down", "AIM_DOWN", 0.0, 45.0, 0.5, "%.1f deg", show=free),
         Setting("free aim swing", "AIM_RATE", 0.5, 10.0, 0.1, "%.1f / s", show=free),
         Setting("lock range", "LOCK_RANGE", 10.0, 200.0, 1.0, "%.0f", show=auto),
         Setting("lock width", "LOCK_WIDTH", 0.5, 20.0, 0.5, "%.1f", show=auto),

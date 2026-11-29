@@ -8,7 +8,7 @@ import random
 from collections import namedtuple
 
 from .audio import Silent
-from .config import (BASE_SPEED, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_HW, BOOST_MULT, AIM_RATE, AUTO_AIM, AIM_SLOPE, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DIVE_SETTLE, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
+from .config import (BASE_SPEED, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_HW, BOOST_MULT, AIM_RATE, AUTO_AIM, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DIVE_SETTLE, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
                      DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, FLAT_MAX, FLOOR_A, BULLET_LIFE, BULLET_SPEED, GUN_SPREAD, LINE_FALLOFF, LOCK_RANGE, LOCK_WIDTH, MUZZLE, LINE_SLOW, LINE_TOL, PLAYER_D, SCRAPE_DRAG,
                      SCRAPE_FLOOR, SEG, SLED_HW, SPEED_CAP, STAR_SCORE, START_TIME,
                      DRONE_SPEED, RACE_MUSIC_DELAY, RACE_MUSIC_FADE, RING_AHEAD, RING_DRONES)
@@ -323,9 +323,10 @@ class Game:
 
     def free_aim(self, side, x, y):
         """Drift (vx, vy) of a shot from the gun at side (at x, y) with nothing locked on:
-        along the slope, raised or lowered by the Up / Down aim."""
+        along the slope, raised or lowered by the Up / Down aim, each way up to its own angle."""
         ux, uy = wall_xy(self.theta, side, 2.0, True, self.flat)   # one unit up
-        lift = self.aim * AIM_SLOPE * SEG                          # sideways drift per segment
+        most = AIM_UP if self.aim > 0 else AIM_DOWN                # full aim's angle that way
+        lift = self.aim * math.tan(math.radians(most)) * SEG       # sideways drift per segment
         return (ux - x) * lift, (uy - y) * lift
 
     # ------------------------------------------------------------ lock-on
