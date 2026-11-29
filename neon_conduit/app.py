@@ -194,6 +194,7 @@ class App:
             if game.state == "play" and not self.paused:
                 game.update(dt, game.autopilot() if auto else read_controls(pygame.key.get_pressed(), fire))
             self.engine_sound()
+            self.audio.tick()                       # the next race song, once one is over
             self.draw()
             self.work_ms += ((time.perf_counter() - t0) * 1000 - self.work_ms) * 0.05
             if self.show_fps:

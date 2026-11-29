@@ -153,6 +153,10 @@ def main():
         else:
             speed = max(target, speed - SLOW_DOWN * dt)
         sound.engine(speed if engine_on else None)
+        sound.tick()                            # the race music: the next song once one is over
+        tags = sound.new_song()
+        if tags and music["which"] == "race":
+            music["song"] = '"%s"  %s' % (tags["title"], tags["artist"])
 
         screen.fill(tuner.BACK)
         line = "RACE DEMO" if demo else "Space: race demo"

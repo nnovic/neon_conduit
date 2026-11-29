@@ -30,6 +30,16 @@ def engine_tone(speed):
             ENGINE_IDLE_VOLUME + (ENGINE_VOLUME - ENGINE_IDLE_VOLUME) * k)
 
 
+def race_playlist():
+    """The race music's files (paths), in a random order; empty if there are none."""
+    try:
+        names = [n for n in os.listdir(RACE_MUSIC_DIR) if n.lower().endswith(RACE_MUSIC_EXTS)]
+    except OSError:
+        names = []
+    random.shuffle(names)
+    return [os.path.join(RACE_MUSIC_DIR, n) for n in names]
+
+
 def sound_volumes():
     """Each sound effect's loudness, 0 .. 1, as the mix in config.py sets it. Read when
     called, so tools/sound_mix.py can change them as they play."""
@@ -44,6 +54,12 @@ class Audio:
     def __init__(self):
         self.ok = False
         self.sounds = {}
+        # The race music: every file in the folder, listed once at start-up and shuffled, then
+        # played through in that order, round and round (no song again before all have played).
+        self.playlist = race_playlist()
+        self.song = 0               # the next song on the playlist...
+        self.race_on = False        # ...whether the race music is on (songs follow each other)...
+        self.new_tags = None        # ...and the tags of a song started since new_song() last looked
         try:
             pygame.mixer.init(self.RATE, -16, 1, 512)
             # pygame.init() may have started the mixer already, in a format of its own
@@ -209,36 +225,61 @@ class Audio:
             return self.sounds[name].play()
         return None
 
-    def music(self, path, volume=1.0, fade=0.0):
-        """Loop the music file at path, fading in over fade seconds. A file that can't be
-        played is skipped: the game goes on without it. True if it plays."""
+    def music(self, path, volume=1.0, fade=0.0, loops=-1):
+        """Play the music file at path, over and over (or loops + 1 times), fading in over
+        fade seconds. A file that can't be played is skipped: the game goes on without it.
+        True if it plays. It ends the race music's run of songs."""
+        self.race_on = False
+        return self._play(path, volume, fade, loops)
+
+    def _play(self, path, volume, fade, loops):
         if not self.ok:
             return False
         try:
             pygame.mixer.music.load(path)
             pygame.mixer.music.set_volume(volume)
-            pygame.mixer.music.play(loops=-1, fade_ms=int(fade * 1000))
+            pygame.mixer.music.play(loops=loops, fade_ms=int(fade * 1000))
         except (pygame.error, OSError) as e:
             print("No music (%s): %s" % (path, e))
             return False
         return True
 
     def race_music(self):
-        """Loop one music file picked at random from the race music folder, and return its
-        tags (see nowplaying.read_tags); None if none plays (an empty or missing folder)."""
-        try:
-            names = [n for n in os.listdir(RACE_MUSIC_DIR) if n.lower().endswith(RACE_MUSIC_EXTS)]
-        except OSError:
-            names = []
-        if not names:
-            return None
-        path = os.path.join(RACE_MUSIC_DIR, random.choice(names))
-        if not self.music(path, RACE_MUSIC_VOLUME, RACE_MUSIC_FADE):
-            return None
-        return read_tags(path)
+        """Start the race music: the next song on the playlist, fading in, the others to
+        follow (see tick). Its tags (see nowplaying.read_tags); None if none plays (an empty
+        or missing folder, or no file that plays)."""
+        tags = self._next_song(RACE_MUSIC_FADE)
+        self.race_on = tags is not None
+        self.new_tags = None                # this one is the caller's already
+        return tags
+
+    def _next_song(self, fade):
+        """Play the next song on the playlist once (skipping files that won't play); its tags,
+        or None."""
+        for _ in range(len(self.playlist)):
+            path = self.playlist[self.song]
+            self.song = (self.song + 1) % len(self.playlist)
+            if self._play(path, RACE_MUSIC_VOLUME, fade, 0):
+                return read_tags(path)
+        return None
+
+    def tick(self):
+        """Each frame (paused or not: the music plays on in pause): once a race song is
+        over, the next one on the playlist starts."""
+        if self.race_on and self.ok and not pygame.mixer.music.get_busy():
+            self.new_tags = self._next_song(0.0)
+            self.race_on = self.new_tags is not None
+
+    def new_song(self):
+        """The tags of a race song that started on its own since the last call (the one
+        before it ended), or None: for the panel that shows the song playing."""
+        tags, self.new_tags = self.new_tags, None
+        return tags
 
     def stop_music(self, fade=0.0):
-        """Fade the music out over fade seconds, or stop it at once."""
+        """Fade the music out over fade seconds, or stop it at once; the race music's run of
+        songs ends (the next race goes on with the playlist where it stopped)."""
+        self.race_on = False
         if self.ok:
             pygame.mixer.music.fadeout(int(fade * 1000))
 
@@ -256,6 +297,12 @@ class Silent:
         return False
 
     def race_music(self):
+        return None
+
+    def tick(self):
+        pass
+
+    def new_song(self):
         return None
 
     def stop_music(self, fade=0.0):

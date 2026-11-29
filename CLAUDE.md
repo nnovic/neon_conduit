@@ -63,8 +63,10 @@ These were settled with the user; don't change them without asking.
 - The sled is invincible while it boosts.
 
 ### Music and HUD
-- The race music is a random file from `neon_conduit/music/`. In Voyage it starts 1 s after
-  the first door (the end of the tutorial); in a level, 1 s after the start.
+- The race music comes from `neon_conduit/music/`: its files are listed once at start-up and
+  shuffled, then played in that order, one after the other, round and round (no song again
+  before all have played; the next race goes on where the last stopped). In Voyage it starts
+  1 s after the first door (the end of the tutorial); in a level, 1 s after the start.
 - As a song starts, a panel bottom-left, about the speedometer's size, shows its title in
   quotation marks (big), artist (medium), and album + release date (small). It comes back
   every minute while the song plays. No border, except an orange outline the first time it

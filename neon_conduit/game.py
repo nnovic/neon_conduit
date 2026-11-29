@@ -210,7 +210,7 @@ class Game:
 
     def _race_music(self, pz):
         """The race music starts a little after the sled passes the race's first door (the
-        tutorial's, in the first race)."""
+        tutorial's, in the first race); songs then follow each other (Audio.tick)."""
         if self.music_at is None:
             if self.course:                         # a level: soon after the start
                 self.music_at = self.t + RACE_MUSIC_DELAY
@@ -219,6 +219,10 @@ class Game:
         elif self.music_at <= self.t:
             self.music_at = float("inf")            # once only
             self.now_playing, self.music_t = self.audio.race_music(), self.t
+        if self.now_playing is not None:            # the next song on: its panel comes up
+            tags = self.audio.new_song()
+            if tags is not None:
+                self.now_playing, self.music_t = tags, self.t
 
     def _move(self, dt):
         """Speed up or slow down towards the target speed, then move along the track."""
