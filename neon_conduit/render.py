@@ -11,7 +11,7 @@ import random
 import pygame
 
 from . import config
-from .config import (BOOST_FOCAL, BOOST_WARP, FLOOR_HW, PLAYER_D, BOOST_HW, CAM_H, CAM_LAG, DOOR_OPEN_AT, DOOR_SLIDE, DRAW, FLOOR_A, FLOOR_Y,
+from .config import (BULLET_LIFE, BOOST_FOCAL, BOOST_WARP, FLOOR_HW, PLAYER_D, BOOST_HW, CAM_H, CAM_LAG, DOOR_OPEN_AT, DOOR_SLIDE, DRAW, FLOOR_A, FLOOR_Y,
                      FOCAL, HORIZON, LINE_HW, NEAR, R, SEG, SIDES,
                      SKY_RISE_GAIN, SKY_RISE_MAX, SLED_HW, SPEED_CAP, STAR_R,
                      STAR_REACH, STAR_STRETCH, WALL_H, WALL_T)
@@ -89,6 +89,7 @@ def ring_around(inner, outer):
 
 GATE_FACE = ring_around(TUBE_XS, GATE_SLAB)                     # the slab's face, mouth cut out
 GATE_COLLAR_RING = ring_around(TUBE_XS, [(x * GATE_COLLAR, y * GATE_COLLAR) for x, y in TUBE_XS])
+TRACER = 11.0               # a shot's tracer trails this far behind it along its path (world units)
 FLAME_BASE = 0.4            # exhaust flame length when standing still
 FLAME_STRETCH = 3.0         # ...plus this much at top cruising speed
 FLAME_BOOST = 2.2           # ...and the stretch is this much longer while boosting
@@ -492,12 +493,36 @@ class Renderer:
                 pygame.draw.circle(scr, mix(c0, c1, t), p[:2],
                                    max(2, k * (0.6 + 3.5 * t)), max(1, int(k * 0.5 * (1 - t)) + 1))
         else:                                                 # bullet
-            x, y, k = o["x"], o["y"], 11 / SEG                # trail runs along the bullet's own path
-            p0, p1 = self.proj_xy(z, x, y), self.proj_xy(z + 11, x + o["vx"] * k, y + o["vy"] * k)
-            if p0 and p1:
-                w = max(4, int(p0[2] * 0.26))
-                pygame.draw.line(scr, (255, 220, 60), p0[:2], p1[:2], w)
-                pygame.draw.line(scr, (255, 255, 210), p0[:2], p1[:2], max(2, w // 2))
+            pts = [p for p in (self.proj_xy(*q) for q in self._tracer(o)) if p]
+            if len(pts) > 1:
+                w = max(4, int(pts[0][2] * 0.26))
+                line = [p[:2] for p in pts]
+                pygame.draw.lines(scr, (255, 220, 60), False, line, w)
+                pygame.draw.lines(scr, (255, 255, 210), False, line, max(2, w // 2))
+
+    def _tracer(self, b):
+        """Points (z, x, y) of shot b's tracer: from the shot back along the path it flew,
+        TRACER long (less for a shot just fired: it starts at the guns). A shot flies
+        straight, but the tube turns under it at each ring (Game._fly), so going back over
+        a ring takes that turn off again: the trail bends there, as the shot's path does."""
+        tr = self.game.track
+        z, x, y, vx, vy = b["z"], b["x"], b["y"], b["vx"], b["vy"]
+        end = z - min(TRACER, b["v"] * (BULLET_LIFE - b["life"]))
+        pts = [(z, x, y)]
+        if z > end and z % SEG == 0 and z > 0:                # right on a ring: its turn is in
+            vx += tr.curv[int(z // SEG) - 1]
+            vy += tr.pitch[int(z // SEG) - 1]
+        while z > end:
+            ring = math.ceil(z / SEG) - 1                     # the ring at or just behind z
+            back = max(end, ring * SEG)
+            x -= vx * (z - back) / SEG
+            y -= vy * (z - back) / SEG
+            z = back
+            pts.append((z, x, y))
+            if z > end and ring > 0:                          # back over that ring: undo its turn
+                vx += tr.curv[ring - 1]
+                vy += tr.pitch[ring - 1]
+        return pts
 
     def _hint_stars(self, tr, si):
         """The parts of hint stars that lie on segment si, painted on its surface.
