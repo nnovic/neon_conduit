@@ -114,7 +114,7 @@ STAR_SCORE = 25         # points for riding through one
 SLED_HW = 1.5           # half-widths, in world units
 BOOST_HW = 2.2
 AUTO_AIM = False        # the guns lock on to drones (True), or shoot straight, aimed with Up / Down (False)
-AIM_UP = 20.0           # full aim raises free shots by this angle (Down key), in degrees...
+AIM_UP = 15.0           # full aim raises free shots by this angle (Down key), in degrees...
 AIM_DOWN = 4.5          # ...and lowers them by this one (Up key)
 AIM_RATE = 4.0          # how fast the aim swings, in full ranges per second
 GUN_SPREAD = 1.2        # each twin gun sits this far left / right of the sled's middle
@@ -127,7 +127,7 @@ MUZZLE = 3.0            # shots leave the guns this far ahead of the sled's posi
 # range: a drone already hitting the sled is no target.
 LOCK_RANGE = 60.0       # how far ahead of the sled the lock tube ends (world units)...
 LOCK_WIDTH = 3.0        # ...and its radius round the line of fire (world units)
-DRONE_HIT_R = 3.0       # a shot passing this close to a drone's middle (world units) downs it
+DRONE_HIT_R = 2.0       # a shot passing this close to a drone's middle (world units) downs it
 # A drone hits the sled when its middle is inside this box round the sled's position (world
 # units): the ship's own size (from 1.5 behind to 4.5 ahead, 1.5 to either side), widened by
 # a drone's size (1 each way). It is 8 long so a drone can't slip through it between two
