@@ -147,6 +147,7 @@ other settings in that file control the tube, the track, the physics and the tim
 | [`tools/aim_tuner.py`](tools/aim_tuner.py) | A test bench for the guns' auto-aim: the sled still in a tube of any bend and slope, a ring of drones at any depth, crosshairs on the drones it can hit, red marks on those that would hit the sled, top and side views of the lock tube; sliders in three pages (general: the shots and the crash box; free shot; auto aim, which also switch the guns to that aiming), S saves them in `config.py` |
 | [`tools/make_panoramas.py`](tools/make_panoramas.py) | Paints the 360° outdoor backdrops, `neon_conduit/assets/sky_*.jpg` | numpy |
 | [`promo/make_ad.py`](promo/make_ad.py) | Renders a short vertical promo video, using the game's own engine | GStreamer (`gst-launch-1.0`, x264enc, mp4mux) |
+| [`promo/make_tools_video.py`](promo/make_tools_video.py) | Renders a 30-second landscape video of the tuning tools and the level editor at work, each driven by a script with a visible pointer, with captions | GStreamer (`gst-launch-1.0`, x264enc, mp4mux) |
 
 ## Project layout
 
@@ -174,7 +175,7 @@ neon_conduit/
   geometry.py, palette.py, config.py
   assets/               the racer model, the backdrops, the title font and music
 tools/                  scripts that build the assets
-promo/                  the promo video generator
+promo/                  the promo video generators
 ```
 
 ## Credits
