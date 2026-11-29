@@ -59,6 +59,8 @@ PINK = (255, 80, 160)
 WALL = (90, 140, 255)
 CONE = (255, 210, 90)
 SHOT = (255, 255, 160)
+MIN_LOCK_RANGE = 20.0       # the lock range slider's lowest value, world units (see main)...
+MAX_LOCK_RANGE = 60.0       # ...and its highest
 PATH_STEP = 2.5            # free shots' paths are drawn as lines between points this far apart
 DRONE_R = 1.0               # a drone's half-size as the game draws it (world units)
 RED = (255, 60, 60)
@@ -349,7 +351,9 @@ def main():
         Setting("max angle up", "AIM_UP", 0.0, 45.0, 0.5, "%.1f deg", show=free),
         Setting("max angle down", "AIM_DOWN", 0.0, 45.0, 0.5, "%.1f deg", show=free),
         Setting("free aim swing", "AIM_RATE", 0.5, 10.0, 0.1, "%.1f / s", show=free),
-        Setting("lock range", "LOCK_RANGE", 10.0, 200.0, 1.0, "%.0f", show=auto),
+        # Below 20 a lone drone can reach the sled before a locked volley downs it, at top
+        # cruising speed with the fire held (a worst case found by simulation): no lower.
+        Setting("lock range", "LOCK_RANGE", MIN_LOCK_RANGE, MAX_LOCK_RANGE, 1.0, "%.0f", show=auto),
         Setting("lock width", "LOCK_WIDTH", 0.5, 20.0, 0.5, "%.1f", show=auto),
     ], pygame.Rect(SCREEN[0] + 16, 12, PANEL_W - 24, 16 * tuner.ROW), keys=False, on_change=changed,
         titles=("BENCH  -  what you look at, not saved", "GAMEPLAY  -  S saves it in config.py"))
