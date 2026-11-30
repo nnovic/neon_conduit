@@ -2,7 +2,7 @@
 import math
 import os
 
-DEVELOPER_MODE = False  # True draws the fast line through bends on the track, and the guns' lock-on
+DEVELOPER_MODE = True   # True draws the fast line through bends on the track, the guns' lock-on, and the drones they could hit
 
 # ----------------------------------------------------------------- screen
 SCREEN = (1024, 640)
@@ -123,9 +123,9 @@ AIM_BEND = 0.5          # the share of the tunnel's turn made up (0: none, 1: al
 AIM_AHEAD = 25.0        # ...as measured this far ahead of the guns (world units)...
 AIM_BEND_UP = 12.0      # ...tilting them up (away from the surface the sled is on) by no more
 AIM_BEND_DOWN = 3.5     # than this, and down by no more than this, in degrees (sideways: free)
-GUN_SPREAD = 0.3        # each twin gun sits this far left / right of the sled's middle
+GUN_SPREAD = 0.7        # each twin gun sits this far left / right of the sled's middle
 FIRE_INTERVAL = 0.16    # seconds between two volleys while Space is held
-BULLET_SPEED = 260.0    # shots fly this much faster than the sled was going when they left
+BULLET_SPEED = 600.0    # shots fly this much faster than the sled was going when they left
 BULLET_LIFE = 0.9       # seconds before a shot fizzles out
 MUZZLE = 3.0            # shots leave the guns this far ahead of the sled's position (world units)
 # The guns lock on to a drone inside a tube round their line of fire (straight ahead from
