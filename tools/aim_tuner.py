@@ -95,54 +95,14 @@ def bench_game():
 
 
 def hittable(game, o, dt):
-    """True if the auto-aim could hit drone o from where the sled is: in lock range, and
-    a straight shot from the sled's middle meets it inside the lock tube, in its life,
-    with nothing in the way (the game's own test, Game._target and Game._intercept).
+    """True if the auto-aim could hit drone o from where the sled is (Game.auto_can_hit).
     Never with free shots: nothing is locked on to."""
-    pz = game.sled_z
-    if not game_mod.AUTO_AIM:
-        return False
-    if not pz + game_mod.CRASH_FRONT < o["z"] < pz + game_mod.LOCK_RANGE:
-        return False
-    x, y = wall_xy(game.theta, 0.0, 1.0, True, game.flat)
-    return bool(game._intercept(o, x, y, pz + game_mod.MUZZLE, game.speed + game_mod.BULLET_SPEED, dt))
+    return game_mod.AUTO_AIM and game.auto_can_hit(o, dt)
 
 
 def free_hits(game, dt):
-    """With free shots: the drones a volley fired now would down, as ids. Drone by drone, the
-    nearest first (in the track's order when level, as Game._objects goes through them): the
-    first shot still flying whose place, when it reaches the drone's depth (the drone moving
-    on meanwhile, as in Game._intercept), is within the hit radius of the drone's middle downs
-    it and is spent; the other flies on. A shot ends at a wall or when its life runs out."""
-    z0 = game.sled_z + game_mod.MUZZLE
-    v = game.speed + game_mod.BULLET_SPEED
-    objs = game.track.objects
-    drones = sorted((k for k, o in enumerate(objs) if o["kind"] == "drone" and o["z"] > z0),
-                    key=lambda k: (objs[k]["z"], k))
-    shots = []                                  # each gun's shot, in the order they are fired
-    for side in (-game_mod.GUN_SPREAD, game_mod.GUN_SPREAD):
-        x, y = wall_xy(game.theta, side, 1.0, True, game.flat)
-        vx, vy = game.free_aim(side, x, y)
-        shots.append({"z": z0, "x": x, "y": y, "vx": vx, "vy": vy, "life": 1.0})
-    hits = set()
-    for k in drones:
-        o = objs[k]
-        closing = v - o.get("v", game_mod.DRONE_SPEED) * game.max_speed
-        if closing <= 0:
-            continue
-        wait = (o["z"] - z0) / closing
-        if wait >= game_mod.BULLET_LIFE:
-            continue                            # out of the shots' reach
-        z1, (tx, ty) = game._drone_later(o, wait, dt)
-        for b in shots:
-            while b["z"] < z1 and b["life"] > 0:
-                game._fly(b, min(SEG, z1 - b["z"]))
-        for b in shots:
-            if b["life"] > 0 and math.hypot(b["x"] - tx, b["y"] - ty) < game_mod.DRONE_HIT_R:
-                hits.add(id(o))
-                b["life"] = 0                   # spent on this drone
-                break
-    return hits
+    """With free shots: the drones a volley fired now would down, as ids (Game.free_hits)."""
+    return game.free_hits(dt)
 
 
 def free_paths(game, make_up=True):

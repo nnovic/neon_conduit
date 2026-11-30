@@ -134,7 +134,9 @@ explains the format.
 ## Developer mode
 
 Set `DEVELOPER_MODE = True` in [`neon_conduit/config.py`](neon_conduit/config.py) to draw
-the fast line on the track, and brackets round the drone your guns are locked on to. The
+the fast line on the track, brackets round the drone your guns are locked on to, and a
+crosshair on every drone you could hit right now, whichever way the guns aim: a green ring
+if a volley of free shots would down it, pink ticks if the auto aim could hit it. The
 other settings in that file control the tube, the track, the physics and the timing.
 
 ## Tools

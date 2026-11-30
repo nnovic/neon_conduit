@@ -73,6 +73,7 @@ class Game:
         self.dive = 0.0         # how far the track has tipped downhill lately (< 0: uphill)
         self.steer = 0.0
         self.t = 0.0
+        self.dt = 0.0
         self.sparks = []
         self.flat = 0.0         # 0 in the tube, 1 on the flat floor of an open section
         self.off_line = 0.0     # 0 on the fast line (or on a straight), 1 far off it in a bend
@@ -164,6 +165,7 @@ class Game:
 
     # -------------------------------------------------------------- update
     def update(self, dt, controls):
+        self.dt = dt            # the last frame's length (developer mode's aim marks)
         self.t += dt
         self.race_t += dt
         if self.skipping is not None:
@@ -408,6 +410,56 @@ class Game:
         while b["z"] < z1 and b["life"] > 0:
             self._fly(b, min(SEG, z1 - b["z"]))
         return (vx, vy) if b["life"] > 0 else None
+
+    def auto_can_hit(self, o, dt):
+        """True if the auto-aim could hit drone o from where the sled is, whether it is on or
+        not: in lock range, and a straight shot from the sled's middle meets it inside the lock
+        tube, in its life, with nothing in the way (the test _target makes)."""
+        pz = self.sled_z
+        if not pz + CRASH_FRONT < o["z"] < pz + LOCK_RANGE:
+            return False
+        x, y = wall_xy(self.theta, 0.0, 1.0, True, self.flat)
+        return bool(self._intercept(o, x, y, pz + MUZZLE, self.speed + BULLET_SPEED, dt))
+
+    def free_hits(self, dt):
+        """The drones a volley of free shots fired now would down, as ids, whether the guns
+        are on free shots or not. Drone by drone, the nearest first (in the track's order when
+        level, as _objects goes through them): the first shot still flying whose place, when
+        it reaches the drone's depth (the drone moving on meanwhile, as in _intercept), is
+        within the hit radius of the drone's middle downs it and is spent; the other flies on.
+        A shot ends at a wall or when its life runs out."""
+        z0 = self.sled_z + MUZZLE
+        v = self.speed + BULLET_SPEED
+        objs = self.track.objects
+        drones = sorted((k for k, o in enumerate(objs) if o["kind"] == "drone" and o["z"] > z0),
+                        key=lambda k: (objs[k]["z"], k))
+        shots = []                                  # each gun's shot, in the order they are fired
+        for side in (-GUN_SPREAD, GUN_SPREAD):
+            x, y = wall_xy(self.theta, side, 1.0, True, self.flat)
+            vx, vy = self.free_aim(side, x, y)
+            shots.append({"z": z0, "x": x, "y": y, "vx": vx, "vy": vy, "life": 1.0})
+        hits = set()
+        end = (len(self.track.open) - 1) * SEG     # the end of the track generated so far
+        for k in drones:
+            o = objs[k]
+            closing = v - o.get("v", DRONE_SPEED) * self.max_speed
+            if closing <= 0:
+                continue
+            wait = (o["z"] - z0) / closing
+            if wait >= BULLET_LIFE:
+                continue                            # out of the shots' reach
+            if o["z"] + o.get("v", DRONE_SPEED) * self.max_speed * wait >= end:
+                break                               # it would meet the shots past the track made so far
+            z1, (tx, ty) = self._drone_later(o, wait, dt)
+            for b in shots:
+                while b["z"] < z1 and b["life"] > 0:
+                    self._fly(b, min(SEG, z1 - b["z"]))
+            for b in shots:
+                if b["life"] > 0 and math.hypot(b["x"] - tx, b["y"] - ty) < DRONE_HIT_R:
+                    hits.add(id(o))
+                    b["life"] = 0                   # spent on this drone
+                    break
+        return hits
 
     def _target(self, pz, dt):
         """The drone to lock on to: the nearest one ahead in range that a straight shot from
