@@ -230,6 +230,7 @@ class Editor:
         self.game = Game(1, Silent())
         self.game.state = "play"
         self.game.track.tube_style = lambda i: self.cur.name
+        self.game.track.look = 0        # the preview's colours are the zone picked here
         self.game.speed = self.game.max_speed
         self.prepared = 0
 

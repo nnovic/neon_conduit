@@ -6,17 +6,21 @@ from .config import (AIR_CHANCE, BOOST_CHANCE, BOOST_HW, FLOOR_HW, FLOOR_Y, GATE
                      LINE_MAX, OPEN_CHANCE, OPEN_RUN, SEG, SLED_HW, STAR_BEND, STAR_EVERY, STAR_REACH,
                      START_PATTERN, START_STRAIGHT, TUNNEL_MIN, WIDE_CHANCE, WIDE_HW, WIDE_TAPER)
 from .geometry import floor_limit, lat_pos, snap
-from .palette import kerb_cols
+from .palette import PALETTES, kerb_cols
 from .patterns import BY_NAME, PATTERNS
 from .themes import THEMES, of_kind
+
+LOOK_BITS = 32          # size of the random number that sets a track's decoration
 
 
 class Track:
     """Endless track: per-segment curvature, pitch and open/closed flag, plus the objects on it.
 
     Sections are generated on demand (see ensure) from the track's own rng, so a seed
-    always gives the same course. Purely decorative choices (patterns, colours, door
-    tilts) use separate generators and never disturb it.
+    always gives the same course. Purely decorative choices (patterns, colours, themes,
+    ground or air, door tilts) use separate generators and never disturb it; they are
+    seeded with the stretch or door number plus the track's look (see __init__), so each
+    new track also looks different.
     """
 
     def __init__(self, rng, intro=()):
@@ -24,6 +28,10 @@ class Track:
         with nothing on them, before the random track (the tutorial's course)."""
         self.rng = rng
         self._clear()
+        # One draw that sets every decorative choice, so two races don't show the same
+        # patterns, colours and outdoor runs in the same order (taken from the track's rng,
+        # so a fixed seed still gives the same look).
+        self.look = rng.getrandbits(LOOK_BITS)
         # The start: a long straight with nothing on it, in the first tunnel's own pattern.
         if START_PATTERN in BY_NAME:
             self.tube_styles[0] = START_PATTERN
@@ -56,6 +64,7 @@ class Track:
         self.tube_styles = {}
         self.no_star = set()       # segments whose star would overlap a boost pad
         self.runs = 0
+        self.look = 0              # decoration seed (see __init__): 0 keeps a level's look fixed
         self.tube_start = 0        # where the current stretch of tube began
         self.next_gate = GATE_SEGS
 
@@ -111,15 +120,22 @@ class Track:
         """Tilt of door i's split line: vertical, horizontal or either diagonal, picked at
         random once per door (and kept off the track's own rng)."""
         if i not in self.door_angles:
-            self.door_angles[i] = random.Random(i).choice((0.0, 0.5, 0.25, 0.75)) * math.pi
+            self.door_angles[i] = random.Random(i + self.look).choice((0.0, 0.5, 0.25, 0.75)) * math.pi
         return self.door_angles[i]
 
     def tube_style(self, i):
         """Name of the wall pattern of tube segment i: one random pattern per stretch of tube."""
         run = self.stretch[i]
         if run not in self.tube_styles:
-            self.tube_styles[run] = random.Random(run * 104729 + 7).choice(PATTERNS).name
+            self.tube_styles[run] = random.Random(run * 104729 + 7 + self.look).choice(PATTERNS).name
         return self.tube_styles[run]
+
+    def zone(self, i):
+        """Colour scheme (index into PALETTES) of segment i: the opening stretch always has
+        the first, and the later ones follow in turn from a place set by the track's look,
+        never the opening one's straight after it."""
+        run = self.stretch[i]
+        return run and run + self.look % (len(PALETTES) - 1)
 
     def outdoor_kind(self, i):
         """Kind of outdoor segment i: "ground" (a flat road) or "air" (a see-through tube)."""
@@ -129,14 +145,14 @@ class Track:
         """Name of the theme of the outdoor run that segment i belongs to: one random theme
         per run, from the themes of its kind, by their weights (kept off the track's own rng)."""
         names, weights = of_kind(self.outdoor_kind(i))
-        return random.Random(self.stretch[i] * 7349 + 5).choices(names, weights)[0]
+        return random.Random(self.stretch[i] * 7349 + 5 + self.look).choices(names, weights)[0]
 
     def kerb_col(self, i, band):
         """Kerb colour in open segment i, striped by band: the run's theme's pair, or else
         one random pair per open run."""
         run = self.stretch[i]
         if run not in self.kerb_cols:
-            self.kerb_cols[run] = THEMES[self.outdoor_theme(i)].kerbs or kerb_cols(run)
+            self.kerb_cols[run] = THEMES[self.outdoor_theme(i)].kerbs or kerb_cols(run + self.look)
         return self.kerb_cols[run][band & 1]
 
     # --------------------------------------------------------- generation
@@ -157,7 +173,7 @@ class Track:
         rng = self.rng
         self.runs += 1
         # Ground or air: picked off the track's own rng, so the course is the same either way.
-        air = random.Random(self.runs * 7349 + 3).random() < AIR_CHANCE
+        air = random.Random(self.runs * 7349 + 3 + self.look).random() < AIR_CHANCE
         shapes = [self._shape(level) for _ in range(rng.randint(*OPEN_RUN))]
         total = sum(n for n, _, _ in shapes)
         peak = rng.uniform(*WIDE_HW) if rng.random() < WIDE_CHANCE else FLOOR_HW

@@ -362,7 +362,7 @@ class Renderer:
         gate_glow = tr.gate_glow(si)
         # One colour scheme and pattern per stretch of tube: they only change out in the open.
         pattern = BY_NAME[tr.tube_style(si)]
-        pal = tube_palette(tr.stretch[si], pattern.contrast)
+        pal = tube_palette(tr.zone(si), pattern.contrast)
         for s in range(SIDES):
             if gate_glow:
                 c = GATE_GLOW
@@ -397,7 +397,7 @@ class Renderer:
         if fog >= 1.0:
             return
         scr = self.screen
-        pal = tube_palette(tr.stretch[si])
+        pal = tube_palette(tr.zone(si))
         wall = mix(pal[1], (255, 255, 255), 0.3)
         floor = mix(pal[1], (255, 255, 255), 0.75)
         near = (1.0 - fog) ** 2
@@ -656,7 +656,7 @@ class Renderer:
                 fill(fogged(col, 0.55 + 0.6 * up, fog, fc), quad)
             return front
 
-        pal = tube_palette(self.game.track.stretch[si])
+        pal = tube_palette(self.game.track.zone(si))
         neon = mix(pal[1], (255, 255, 255), 0.35)
 
         def glow_line(surf, pts, width, closed=False):
