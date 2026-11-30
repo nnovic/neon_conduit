@@ -20,6 +20,8 @@ ARTIST_COL = (255, 120, 220)
 ALBUM_COL = (170, 180, 210)
 PAD = 14                        # text's left margin inside the frame, along its slant
 RIGHT = W - 46                  # text stops short of this, before the frame's right edge
+TOP = 7                         # pixels from the panel's top to the title, with all three lines
+LINE_STEP = (33, 22, 0)         # pixels from the top of the title, artist, album to the next line
 
 
 # ------------------------------------------------------------------- tags
@@ -199,15 +201,24 @@ class NowPlaying:
         s = pygame.Surface((W, H), pygame.SRCALPHA)
         pygame.draw.polygon(s, BG, self.frame)
         album = "  •  ".join(v for v in (tags["album"], tags["date"]) if v)
-        for font, text, col, y, form in ((self.big, tags["title"], TITLE_COL, 7, "“%s”"),
-                                         (self.mid, tags["artist"], ARTIST_COL, 40, "%s"),
-                                         (self.small, album, ALBUM_COL, 62, "%s")):
-            if not text:
-                continue
+        lines = [(self.big, tags["title"], TITLE_COL, "“%s”"),
+                 (self.mid, tags["artist"], ARTIST_COL, "%s"),
+                 (self.small, album, ALBUM_COL, "%s")]
+        # Only the lines with something to say are stacked, one under the other, and the
+        # stack is centred where the full three lines would sit: a missing album or artist
+        # leaves no hole in the panel.
+        full = sum(LINE_STEP[:-1]) + self.small.get_height()
+        shown = [(line, step) for line, step in zip(lines, LINE_STEP) if line[1]]
+        if not shown:
+            return s
+        height = sum(step for _, step in shown[:-1]) + shown[-1][0][0].get_height()
+        y = TOP + (full - height) // 2
+        for (font, text, col, form), step in shown:
             x = PAD + (H - y - font.get_height() / 2) * SLANT   # each line set in along the slant
             img, shadow = _fit(font, text, RIGHT - x, col, form)
             s.blit(shadow, (x + 2, y + 2))
             s.blit(img, (x, y))
+            y += step
         return s
 
     def draw(self, screen, pos, tags, age):
