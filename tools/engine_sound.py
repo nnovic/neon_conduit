@@ -38,7 +38,10 @@ def main():
     sound = engine.Audio()
     if not sound.ok:
         print("No sound device: nothing to hear.")
-    speed_set = Setting("speed", None, 0.0, engine.ENGINE_TOP_SPEED, 1.0, "%.0f", value=0.0)
+    speed_set = Setting("speed", None, 0.0, engine.ENGINE_TOP_SPEED, 1.0, "%.0f", value=0.0,
+                        help=("The speed the engine is heard at: not saved. The marks show the "
+                              "speeds met in a race. With glide on (G) the engine gets there at "
+                              "the game's own rates of speeding up and slowing down."))
 
     def changed(s):
         if s.name == "ENGINE_BUZZ" and sound.ok:      # the tone's waveform, made again
@@ -46,13 +49,25 @@ def main():
 
     panel = tuner.Panel([
         speed_set,
-        Setting("pitch standing", "ENGINE_IDLE_HZ", 20.0, 150.0, 1.0, "%.0f Hz"),
-        Setting("pitch top speed", "ENGINE_TOP_HZ", 60.0, 600.0, 2.0, "%.0f Hz"),
-        Setting("volume standing", "ENGINE_IDLE_VOLUME", 0.0, 1.0, 0.01),
-        Setting("volume top speed", "ENGINE_VOLUME", 0.0, 1.0, 0.01),
-        Setting("buzz", "ENGINE_BUZZ", 0.0, 1.0, 0.01),
-        Setting("shimmer", "ENGINE_SHIMMER", 0.0, 6.0, 0.05, "%.2f %%"),
-        Setting("throb", "ENGINE_THROB", 0.0, 1.0, 0.01),
+        Setting("pitch standing", "ENGINE_IDLE_HZ", 20.0, 150.0, 1.0, "%.0f Hz",
+                help="The engine's pitch at a standstill, at the start line, in Hz."),
+        Setting("pitch top speed", "ENGINE_TOP_HZ", 60.0, 600.0, 2.0, "%.0f Hz",
+                help=("Its pitch at the engine's top speed (a boost at top cruising speed), "
+                      "in Hz. In between, the pitch rises evenly in musical steps.")),
+        Setting("volume standing", "ENGINE_IDLE_VOLUME", 0.0, 1.0, 0.01,
+                help="How loud the engine is at a standstill, 0 to 1."),
+        Setting("volume top speed", "ENGINE_VOLUME", 0.0, 1.0, 0.01,
+                help=("How loud it is at its top speed, 0 to 1; in between, the loudness "
+                      "follows the speed.")),
+        Setting("buzz", "ENGINE_BUZZ", 0.0, 1.0, 0.01,
+                help=("The engine's tone: 0 a soft, round hum, 1 a harsh buzz with strong "
+                      "overtones (which small speakers still carry).")),
+        Setting("shimmer", "ENGINE_SHIMMER", 0.0, 6.0, 0.05, "%.2f %%",
+                help=("A second voice this many percent higher than the first: the two beat "
+                      "against each other, a slow shimmer. 0: one plain voice.")),
+        Setting("throb", "ENGINE_THROB", 0.0, 1.0, 0.01,
+                help=("How deep the engine pulses, at half its pitch: 0 a steady drone, 1 a "
+                      "strong throb.")),
     ], pygame.Rect(20, 70, SIZE[0] - 40, 400), on_change=changed,
         titles=("LISTENING  -  not saved", "ENGINE SOUND  -  S saves it in config.py"))
     big, small = pygame.font.Font(None, 34), pygame.font.Font(None, 21)
@@ -104,6 +119,7 @@ def main():
             "Up / Down  pick      Left / Right  move (Shift: x10)      Home / End      click / drag",
             "G  glide: %s      Space  pause      S  save      R  revert      Esc  quit"
             % ("on" if glide else "off")), SIZE[1] - 46)
+        panel.draw_tip(screen)
         pygame.display.flip()
 
 

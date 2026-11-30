@@ -34,20 +34,25 @@ SLOW_DOWN = 55.0            # ...when speeding up and slowing down
 DEMO_RATES = {"boom": 0.35, "star": 0.7, "gate": 1 / 14, "boost": 1 / 9, "scrape": 0.25,
               "hit": 1 / 16, "door": 1 / 25}
 BURST, BURST_EVERY = 1.2, 3.0
-# The sliders' sounds: the effect each one plays (None: music; "engine": the engine).
+# The sliders' sounds: the effect each one plays (None: music; "engine": the engine), and
+# when it is heard in the game (for the slider's help).
 SLIDERS = (
-    ("title music", "TITLE_MUSIC_VOLUME", "title"),
-    ("race music", "RACE_MUSIC_VOLUME", "race"),
-    ("engine standing", "ENGINE_IDLE_VOLUME", "engine"),
-    ("engine top speed", "ENGINE_VOLUME", "engine"),
-    ("shot", "SHOT_SOUND_VOLUME", "shot"),
-    ("drone shot down", "BOOM_SOUND_VOLUME", "boom"),
-    ("drone hits you", "HIT_SOUND_VOLUME", "hit"),
-    ("boost pad", "BOOST_SOUND_VOLUME", "boost"),
-    ("star", "STAR_SOUND_VOLUME", "star"),
-    ("gate", "GATE_SOUND_VOLUME", "gate"),
-    ("kerb scrape", "SCRAPE_SOUND_VOLUME", "scrape"),
-    ("door", "DOOR_SOUND_VOLUME", "door"),
+    ("title music", "TITLE_MUSIC_VOLUME", "title", "on the title screen (\"Hero Immortal\")"),
+    ("race music", "RACE_MUSIC_VOLUME", "race",
+     "during a race: the songs of neon_conduit/music/, one after the other"),
+    ("engine standing", "ENGINE_IDLE_VOLUME", "engine",
+     "standing still at the start line (it rises with the speed from there)"),
+    ("engine top speed", "ENGINE_VOLUME", "engine", "at the engine's top speed, boosting"),
+    ("shot", "SHOT_SOUND_VOLUME", "shot", "at each volley the guns fire"),
+    ("drone shot down", "BOOM_SOUND_VOLUME", "boom", "when a shot downs a drone"),
+    ("drone hits you", "HIT_SOUND_VOLUME", "hit", "when a drone crashes into the sled"),
+    ("boost pad", "BOOST_SOUND_VOLUME", "boost", "when the sled runs over a boost pad"),
+    ("star", "STAR_SOUND_VOLUME", "star", "for each star of the fast line ridden through"),
+    ("gate", "GATE_SOUND_VOLUME", "gate", "when a checkpoint gate is passed"),
+    ("kerb scrape", "SCRAPE_SOUND_VOLUME", "scrape",
+     "while the sled grinds along a kerb, outdoors"),
+    ("door", "DOOR_SOUND_VOLUME", "door",
+     "as a door slides open ahead (here as if right next to it; in the game, by distance)"),
 )
 
 
@@ -80,7 +85,10 @@ def main():
         elif s.name.endswith("_SOUND_VOLUME") and sound.ok:
             sound.apply_mix()
 
-    panel = tuner.Panel([Setting(label, name, 0.0, 1.0, 0.01) for label, name, _ in SLIDERS],
+    panel = tuner.Panel([Setting(label, name, 0.0, 1.0, 0.01,
+                                 help="How loud this is in the mix, 0 to 1: heard %s. Click its "
+                                      "name (or Enter) to hear it." % when)
+                         for label, name, _, when in SLIDERS],
                         pygame.Rect(20, 100, SIZE[0] - 40, 12 * tuner.ROW), on_change=changed)
 
     def play(i):
@@ -172,6 +180,7 @@ def main():
             "Enter or click a name  play",
             "Space  race demo      E  engine      M  music      S  save      R  revert      Esc  quit"),
             SIZE[1] - 46)
+        panel.draw_tip(screen)
         pygame.display.flip()
 
 

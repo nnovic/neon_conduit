@@ -1,8 +1,10 @@
 """A panel of sliders for the tuning tools (engine_sound.py, sound_mix.py, aim_tuner.py).
 
-Each slider shows one setting: a constant of neon_conduit/config.py, or a value of the tool's
-own (not saved). A setting can also be a switch between a few choices, each a page of
-sliders shown with it (show), and most also a value of a True / False constant. A config setting is changed live in every module of the game that has
+Each slider shows one setting: a constant of neon_conduit/config.py, or a value of the
+tool's own (not saved). Resting the pointer on a setting's row pops up its help: what it
+does in the game, and the value saved in config.py. A setting can also be a switch between a
+few choices, each a page of sliders shown with it (show), and most also a value of a True /
+False constant. A config setting is changed live in every module of the game that has
 imported it, so the game uses the new value at once; save() writes the values back into
 config.py, rounded to the slider's step, with the comments kept and lined up.
 """
@@ -33,20 +35,24 @@ ACCENT = (255, 50, 170)
 NOTE = (120, 230, 140)
 TOOL = (110, 200, 255)      # the tool's own sliders (not saved): their heading, picked slider...
 TOOL_DIM = (80, 130, 170)   # ...and the others
+TIP_DELAY = 400             # ms the pointer rests on a row before its help pops up...
+TIP_W = 380                 # ...in a box this many pixels wide (text wrapped to fit)...
+TIP_PAD = 10                # ...with this margin round the text
+TIP_BACK = (24, 27, 52)
 
 
 class Setting:
     """One slider: label, config constant (None: a value of the tool's own, start value
     given), lowest and highest values, step (Left / Right; Shift: x10), and how to show
     the value: a % format or a function of the value. show: a function saying whether the
-    slider is shown now (None: always)."""
+    slider is shown now (None: always). help: what it does, for the popup on its row."""
 
     choices = None
 
-    def __init__(self, label, name, lo, hi, step, fmt="%.2f", value=None, show=None):
+    def __init__(self, label, name, lo, hi, step, fmt="%.2f", value=None, show=None, help=""):
         self.label, self.name, self.lo, self.hi, self.step, self.fmt = label, name, lo, hi, step, fmt
         self.value = float(getattr(config, name) if name else value)
-        self.show = show
+        self.show, self.help = show, help
 
     def text(self):
         return self.fmt(self.value) if callable(self.fmt) else self.fmt % self.value
@@ -65,8 +71,8 @@ class Switch(Setting):
     also sets the config constant to it; one with None only shows its page, the constant kept
     as it was (and outlined among the choices). Clicking a choice picks it; Left / Right step."""
 
-    def __init__(self, label, name, choices, page=0, show=None):
-        super().__init__(label, name, 0.0, 1.0, 1.0, show=show)
+    def __init__(self, label, name, choices, page=0, show=None, help=""):
+        super().__init__(label, name, 0.0, 1.0, 1.0, show=show, help=help)
         self.value = 1.0 if self.value else 0.0         # the config constant, as 0 / 1
         self.choices, self.page = choices, page
 
@@ -137,6 +143,8 @@ class Panel:
         self.saved = {s.name: s.value for s in settings if s.name}     # as in config.py
         self.start = {id(s): s.value for s in settings if not s.name}  # the tool's own, at first
         self.font, self.head_font = pygame.font.Font(None, 25), pygame.font.Font(None, 22)
+        self.tip_font = pygame.font.Font(None, 22)
+        self.hover = None           # (row, since when, in ms) the pointer rests on, if any
         self.titles = titles
         self._layout()
 
@@ -231,6 +239,14 @@ class Panel:
 
     def handle(self, ev):
         """Deal with a pygame event if it is for the panel; True if it was."""
+        if ev.type == pygame.MOUSEMOTION:           # the row under the pointer, for its help
+            i = self.row_at(ev.pos[1]) if self.rect.x <= ev.pos[0] <= self.rect.right else None
+            if i is None:
+                self.hover = None
+            elif not self.hover or self.hover[0] != i:
+                self.hover = (i, pygame.time.get_ticks(), ev.pos)
+            else:
+                self.hover = (i, self.hover[1], ev.pos)
         if ev.type == pygame.KEYDOWN and self.keys:
             s = self.selected
             step = s.step * (10 if ev.mod & pygame.KMOD_SHIFT else 1)
@@ -325,6 +341,34 @@ class Panel:
                                (self.x_of(i, s.value), y), 8)
             screen.blit(self.font.render(s.text(), True, col), (x1 + 14, y - 8))
 
+    def draw_tip(self, screen):
+        """The help of the row the pointer has rested on for TIP_DELAY: a box by the pointer,
+        kept on screen. Draw it last, over everything."""
+        if not self.hover or self.dragging is not None:
+            return
+        i, since, pos = self.hover
+        s = self.settings[i]
+        if pygame.time.get_ticks() - since < TIP_DELAY or not s.help or self.ys[i] is None:
+            return
+        width = TIP_W - 2 * TIP_PAD
+        lines = [(line, TEXT) for line in wrap(s.help, self.tip_font, width)]
+        if s.name:
+            saved = "%s   saved in config.py: %s" % (s.name, fmt_value(s, self.saved[s.name]))
+            lines += [("", DIM)] + [(line, DIM) for line in wrap(saved, self.tip_font, width)]
+        h = self.tip_font.get_linesize()
+        box = pygame.Rect(0, 0, TIP_W, len(lines) * h + 2 * TIP_PAD)
+        # Just under the row (or over it, near the bottom), never hiding the row itself.
+        box.centerx = pos[0]
+        box.top = self.ys[i] + ROW // 2 - 4
+        if box.bottom > screen.get_height():
+            box.bottom = self.ys[i] - ROW // 2 + 4
+        box.clamp_ip(screen.get_rect())
+        pygame.draw.rect(screen, TIP_BACK, box, border_radius=6)
+        pygame.draw.rect(screen, TOOL if s.name is None else ACCENT, box, 1, border_radius=6)
+        for k, (line, col) in enumerate(lines):
+            screen.blit(self.tip_font.render(line, True, col),
+                        (box.x + TIP_PAD, box.y + TIP_PAD + k * h))
+
     def _draw_reset(self, screen, i, live):
         """A reset button: a circling arrow, bright while the setting is off its default,
         faint otherwise (nothing to reset)."""
@@ -348,6 +392,29 @@ class Panel:
             pygame.draw.rect(screen, ACCENT if shown or current else col, box, 2, border_radius=6)
             img = self.head_font.render(name, True, BACK if shown else ACCENT if current else col)
             screen.blit(img, img.get_rect(center=box.center))
+
+
+def wrap(text, font, width):
+    """text in lines no wider than width pixels, broken between words."""
+    lines = []
+    for para in text.split("\n"):
+        line = ""
+        for word in para.split():
+            test = (line + " " + word).strip()
+            if font.size(test)[0] <= width or not line:
+                line = test
+            else:
+                lines.append(line)
+                line = word
+        lines.append(line)
+    return lines
+
+
+def fmt_value(s, v):
+    """Value v as setting s shows it (a switch: True / False)."""
+    if s.choices:
+        return str(bool(v))
+    return s.fmt(v) if callable(s.fmt) else s.fmt % v
 
 
 def hints(screen, font, lines, y):

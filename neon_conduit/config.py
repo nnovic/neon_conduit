@@ -117,6 +117,12 @@ AUTO_AIM = True         # the guns lock on to drones (True), or shoot straight, 
 AIM_UP = 15.0           # full aim raises free shots by this angle (Down key), in degrees...
 AIM_DOWN = 4.5          # ...and lowers them by this one (Up key)
 AIM_RATE = 4.0          # how fast the aim swings, in full ranges per second
+# Free shots fly straight, so in a bend or on a slope they drift towards a wall, the floor or
+# the ceiling as the tunnel turns away under them. They are aimed to make up part of that:
+AIM_BEND = 0.5          # the share of the tunnel's turn made up (0: none, 1: all of it)...
+AIM_AHEAD = 40.0        # ...as measured this far ahead of the guns (world units)...
+AIM_BEND_UP = 12.0      # ...tilting them up (away from the surface the sled is on) by no more
+AIM_BEND_DOWN = 6.0     # than this, and down by no more than this, in degrees (sideways: free)
 GUN_SPREAD = 1.2        # each twin gun sits this far left / right of the sled's middle
 FIRE_INTERVAL = 0.16    # seconds between two volleys while Space is held
 BULLET_SPEED = 260.0    # shots fly this much faster than the sled was going when they left
