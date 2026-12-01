@@ -22,6 +22,10 @@ PAD = 14                        # text's left margin inside the frame, along its
 RIGHT = W - 46                  # text stops short of this, before the frame's right edge
 TOP = 7                         # pixels from the panel's top to the title, with all three lines
 LINE_STEP = (33, 22, 0)         # pixels from the top of the title, artist, album to the next line
+# The panel's outline: the speedometer's frame, mirrored left to right (before it is leaned,
+# so it leans the same way), the tab on top at the left. The tally panel (tally.py) shares it.
+PANEL = lean([(W - 30 - x, y) for x, y in
+              [(2, 2), (W - 86, 2), (W - 74, 0), (W - 30, 0), (W - 30, H - 2), (12, H - 2), (0, H - 12)]])
 
 
 # ------------------------------------------------------------------- tags
@@ -187,12 +191,7 @@ class NowPlaying:
         self.big = pygame.font.Font(TITLE_FONT, 24)
         self.mid = pygame.font.Font(None, 26)
         self.small = pygame.font.Font(None, 19)
-        # The speedometer's frame, mirrored left to right (before it is leaned, so it leans the
-        # same way): the tab on top is at the left.
-        edge = W - 30
-        self.frame = lean([(edge - x, y) for x, y in
-                           [(2, 2), (W - 86, 2), (W - 74, 0), (W - 30, 0), (W - 30, H - 2),
-                            (12, H - 2), (0, H - 12)]])
+        self.frame = PANEL
         self.tags = None
         self.plain = None           # the panel for self.tags...
         self.framed = None          # ...and the same in the speedometer's orange frame
@@ -221,22 +220,25 @@ class NowPlaying:
             y += step
         return s
 
-    def draw(self, screen, pos, tags, age):
-        """The panel for tags at pos, age seconds after its track started: it fades in, stays
-        a while and fades out; and comes back every NOW_PLAYING_EVERY seconds. Only the first
-        time is it framed in orange, like the speedometer: after that it has no border."""
+    def shown(self, tags, age):
+        """How much the panel for tags shows, age seconds after its track started, 0 to 1: it
+        comes in, stays a while and goes; and comes back every NOW_PLAYING_EVERY seconds."""
         if tags is None:
-            return
+            return 0.0
         fade, hold = NOW_PLAYING_FADE, NOW_PLAYING_HOLD
-        first = age < NOW_PLAYING_EVERY
         age %= NOW_PLAYING_EVERY
-        if age >= 2 * fade + hold:
+        return max(0.0, min(1.0, age / fade, (2 * fade + hold - age) / fade))
+
+    def draw(self, screen, pos, tags, age, alpha):
+        """The panel for tags at pos, age seconds after its track started, alpha (0 to 1)
+        opaque. Only the first time round is it framed in orange, like the speedometer:
+        after that it has no border."""
+        if tags is None or alpha <= 0:
             return
         if tags is not self.tags:
             self.tags, self.plain = tags, self._build(tags)
             self.framed = self.plain.copy()
             pygame.draw.lines(self.framed, FRAME, True, self.frame, 2)
-        surf = self.framed if first else self.plain
-        alpha = min(1.0, age / fade, (2 * fade + hold - age) / fade)
-        surf.set_alpha(int(255 * max(0.0, alpha)))
+        surf = self.framed if age < NOW_PLAYING_EVERY else self.plain
+        surf.set_alpha(int(255 * alpha))
         screen.blit(surf, pos)

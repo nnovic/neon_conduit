@@ -22,6 +22,9 @@ drones, and reach the next gate before the clock runs out.
   - *in the air*: a see-through wireframe tube with a planet far below.
 - **Sliding doors** close the tube off behind each outdoor run, opening as you arrive.
 - **Boost pads, drones and twin guns**, with Up / Down to aim your shots.
+- **A tally, bottom left**, of the stars, boost pads and drones you have taken, each a count by
+  its picture. As a song starts, its title drops into that corner, pushing the tally down
+  out of sight for a while.
 - **An engine you can hear:** a low hum while the sled stands still, rising in pitch as it
   speeds up and highest at full boost.
 - **A pattern editor** to design your own tunnel walls, with a live preview.
@@ -168,6 +171,7 @@ neon_conduit/
                         backdrop, ground or air, horizon, fog, weight, kerb colours
   title.py              the title screen: flag and wireframe tunnel
   hud.py, speedo.py     head-up display and speedometer
+  tally.py, nowplaying.py  the HUD's tally (stars, boosts, drones) and its song panel
   patterns.py           tunnel wall patterns, read from conduit_patterns.txt
   editor.py             the pattern editor
   level.py              hand-made levels: the file format, and their tracks

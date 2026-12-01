@@ -71,6 +71,9 @@ These were settled with the user; don't change them without asking.
   quotation marks (big), artist (medium), and album + release date (small). It comes back
   every minute while the song plays. No border, except an orange outline the first time it
   shows for each song.
+- The same corner holds the tally when no song panel is up: stars, boosts and drones downed,
+  each a count beside a picture (no words). The song panel drops in from above and pushes
+  the tally down off the screen, and the other way round as it goes.
 
 ### Boost view effect
 - Above cruising speed (~400) the view widens (focal) and bends (perspective warp), eased in

@@ -63,6 +63,9 @@ class Game:
         self.bullets = []
         self.effects = []
         self.stars_taken = set()    # segments whose hint star has been scored (it stays on the track)
+        self.stars_got = 0          # this race's tally, shown bottom left: hint stars picked up,
+        self.boosts_got = 0         # boost pads run over,
+        self.drones_down = 0        # and drones shot down or rammed out of the way while boosting
         self.cooldown = 0.0
         self.aim = 0.0          # gun elevation off the track slope, -1 (low) .. 1 (high)
         self.lock = None        # the drone the guns are locked on to, if any
@@ -540,6 +543,7 @@ class Game:
                         b["life"] = 0
                         alive = False
                         self.score += 500
+                        self.drones_down += 1
                         self.effects.append({"z": z, "a": o["a"], "age": 0.0})
                         self.audio.play("boom")
                         break
@@ -548,6 +552,7 @@ class Game:
                     alive = False
                     if self.invincible > 0:             # rammed out of the way: scores like a shot
                         self.score += 500
+                        self.drones_down += 1
                         self.shake = max(self.shake, 0.15)
                         self.audio.play("boom")
                     else:
@@ -559,6 +564,7 @@ class Game:
                         self.chain = self.chain + 1 if self.boost > 0 else 1
                         self.audio.play("boost")
                         self.score += 100
+                        self.boosts_got += 1
                         # The exhaust bursts: an explosion ring that rides along on the nozzle.
                         self.effects.append({"z": pz - 1.5, "a": self.theta, "age": 0.0,
                                              "follow": -1.5, "drift": 4.0, "h": 0.55, "size": 1.5, "life": 0.22,
@@ -598,6 +604,7 @@ class Game:
                     and lat_dist(self.theta, tr.line(i), tr.open[i]) < LINE_TOL):
                 self.stars_taken.add(i)
                 self.score += STAR_SCORE
+                self.stars_got += 1
                 self.audio.play("star")
 
     def _effects(self, dt):

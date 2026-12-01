@@ -6,6 +6,7 @@ import pygame
 
 from .nowplaying import NowPlaying
 from .speedo import H as SPEEDO_H, W as SPEEDO_W, Speedo
+from .tally import Tally
 
 TEXT = (235, 240, 255)
 # The title's lettering: Russo One (SIL Open Font License, see assets/RussoOne-OFL.txt).
@@ -29,6 +30,8 @@ MENU_GAP = 60                   # pixels between two modes' names
 MENU_DIM = (150, 160, 200)      # modes not selected, and the keys' hint
 MENU_DESC = (255, 220, 150)     # the selected mode's description
 MENU_OFF = (75, 78, 95)         # a mode not playable yet: its name and its frame
+SWAP_DROP = SPEEDO_H + 12       # pixels the tally panel drops, off the bottom of the screen, as the
+                                # now-playing panel drops into its place from as far above
 BRIEF = ["Left / Right  steer      Up / Down  aim      Space  fire",
          "P  pause      F11  full screen      Esc  quit",
          "",
@@ -86,6 +89,7 @@ class Hud:
         self.mid = pygame.font.Font(None, 44)
         self.speedo = Speedo()
         self.now_playing = NowPlaying()
+        self.tally = Tally()
         self.band = None            # the title screen's darkened band behind its tunnel
         self.title_layer = None     # the title screen's text, to fade out at launch
         self.credits_strip = None   # the credits banner's strip, and its line of text
@@ -113,8 +117,15 @@ class Hud:
         self.text(self.font, "SCORE %07d" % game.score, (20, 16))
         self.text(self.font, "GATE %d" % game.level, (20, 44))
         self.speedo.draw(self.screen, (w - SPEEDO_W - 8, self.h - SPEEDO_H - 8), game)
-        self.now_playing.draw(self.screen, (8, self.h - SPEEDO_H - 8), game.now_playing,
-                              game.t - game.music_t)
+        # Bottom left, the tally and the now-playing panel take turns: as a song's panel comes,
+        # it drops into the corner from above, pushing the tally down off the screen, and goes
+        # back up as the tally rises again, both fading on the way.
+        y = self.h - SPEEDO_H - 8
+        age = game.t - game.music_t
+        k = self.now_playing.shown(game.now_playing, age)
+        k = k * k * (3 - 2 * k)                                     # eased in and out
+        self.tally.draw(self.screen, (8, y + round(SWAP_DROP * k)), game, 1.0 - k)
+        self.now_playing.draw(self.screen, (8, y - round(SWAP_DROP * (1.0 - k))), game.now_playing, age, k)
         if game.tutorial.clock:             # no gates to run for while the tutorial is on
             prog = game.gate_progress
             pygame.draw.rect(self.screen, (40, 44, 70), (w // 2 - 150, 56, 300, 8))
