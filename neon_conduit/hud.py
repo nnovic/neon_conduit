@@ -6,7 +6,8 @@ import pygame
 
 from .nowplaying import NowPlaying
 from .speedo import H as SPEEDO_H, W as SPEEDO_W, Speedo
-from .tally import Tally
+from .odometer import Odometer
+from .tally import H as TALLY_H, Tally
 
 TEXT = (235, 240, 255)
 # The title's lettering: Russo One (SIL Open Font License, see assets/RussoOne-OFL.txt).
@@ -31,6 +32,8 @@ MENU_GAP = 60                   # pixels between two modes' names
 MENU_DIM = (150, 160, 200)      # modes not selected, and the keys' hint
 MENU_DESC = (255, 220, 150)     # the selected mode's description
 MENU_OFF = (75, 78, 95)         # a mode not playable yet: its name and its frame
+ODO_GAP = 30                    # the distance counter ends this far left of the speedometer (it grows leftwards)...
+ODO_BOTTOM = 18                 # ...and its digits' bottom, this far up from the screen's bottom
 SWAP_DROP = SPEEDO_H + 12       # pixels the tally panel drops, off the bottom of the screen, as the
                                 # now-playing panel drops into its place from as far above
 BRIEF = ["Left / Right  steer      Up / Down  aim      Space  fire",
@@ -91,6 +94,7 @@ class Hud:
         self.speedo = Speedo()
         self.now_playing = NowPlaying()
         self.tally = Tally()
+        self.odometer = Odometer()
         self.band = None            # the title screen's darkened band behind its tunnel
         self.title_layer = None     # the title screen's text, to fade out at launch
         self.credits_strip = None   # the credits banner's strip, and its line of text
@@ -110,14 +114,14 @@ class Hud:
         self.screen.blit(img, r)
 
     def draw(self, game):
-        """Clock, score, gate, speed and progress to the next gate."""
+        """Clock, gate, speed, distance, tally and progress to the next gate."""
         w = self.w
         if game.tutorial.clock:             # hidden while the tutorial holds it back
             tcol = (255, 70, 60) if game.time_left < 6 and int(game.t * 4) % 2 else TEXT
             self.text(self.mid, "%04.1f" % game.time_left, (w // 2, 30), tcol, center=True)
-        self.text(self.font, "SCORE %07d" % game.score, (20, 16))
-        self.text(self.font, "GATE %d" % game.level, (20, 44))
+        self.text(self.font, "GATE %d" % game.level, (20, 16))
         self.speedo.draw(self.screen, (w - SPEEDO_W - 8, self.h - SPEEDO_H - 8), game)
+        self.odometer.draw(self.screen, w - SPEEDO_W - 8 - ODO_GAP, self.h - ODO_BOTTOM, game)
         # Bottom left, the tally and the now-playing panel take turns: as a song's panel comes,
         # it drops into the corner from above, pushing the tally down off the screen, and goes
         # back up as the tally rises again, both fading on the way.
@@ -125,7 +129,8 @@ class Hud:
         age = game.t - game.music_t
         k = self.now_playing.shown(game.now_playing, age)
         k = k * k * (3 - 2 * k)                                     # eased in and out
-        self.tally.draw(self.screen, (8, y + round(SWAP_DROP * k)), game, 1.0 - k)
+        ty = y + SPEEDO_H - TALLY_H                                 # bottom in line with the speedometer's
+        self.tally.draw(self.screen, (8, ty + round(SWAP_DROP * k)), game, 1.0 - k)
         self.now_playing.draw(self.screen, (8, y - round(SWAP_DROP * (1.0 - k))), game.now_playing, age, k)
         if game.tutorial.clock:             # no gates to run for while the tutorial is on
             prog = game.gate_progress

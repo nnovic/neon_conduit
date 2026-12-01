@@ -6,16 +6,18 @@ import os
 
 import pygame
 
-from .nowplaying import BG, PANEL
-from .speedo import H, SLANT, W
+from .nowplaying import BG
+from .speedo import SLANT
 
 NUM_FONT = os.path.join(os.path.dirname(__file__), "assets", "RussoOne-Regular.ttf")
-NUM_SIZE = 28                   # the counts' font size, in points
-ICON = 38                       # icon size, in pixels (square)
+W, H = 312, 52                  # panel size, before the lean: smaller than the speedometer's,
+                                # leaving room between the two
+NUM_SIZE = 21                   # the counts' font size, in points
+ICON = 28                       # icon size, in pixels (square)
 ICON_AA = 3                     # icons are drawn this many times bigger, then scaled down smooth
-SLOT_X = 20                     # left edge of the first slot, before the lean, in pixels...
-SLOT_W = 122                    # ...and the width of each of the three slots
-GAP = 8                         # pixels between an icon and its count
+SLOT_X = 12                     # left edge of the first slot, before the lean, in pixels...
+SLOT_W = 100                    # ...and the width of each of the three slots
+GAP = 6                         # pixels between an icon and its count
 POP = 0.5                       # seconds a count glows white after it goes up
 SHADOW = (0, 0, 0)
 
@@ -27,6 +29,16 @@ DRONE_COL = (255, 120, 30)      # the drones' orange...
 DRONE_CORE = (255, 240, 200)    # ...and their pale eye
 # The counts' colours: the icon's, lightened to read well on the dark panel.
 NUM_COLS = ((255, 225, 110), (130, 255, 170), (255, 165, 90))
+
+
+def lean(pts):
+    """Lean points right by the speedometer's SLANT, measured from the panel's bottom edge."""
+    return [(x + (H - y) * SLANT, y) for x, y in pts]
+
+
+# The panel's outline: the now-playing panel's shape (tab on top at the left, corner cut
+# bottom right), at this panel's size.
+PANEL = lean([(W - 2, 2), (56, 2), (44, 0), (0, 0), (0, H - 2), (W - 12, H - 2), (W, H - 12)])
 
 
 def _star(size):
@@ -77,7 +89,7 @@ class Tally:
         self.font = pygame.font.Font(NUM_FONT, NUM_SIZE)
         big = ICON * ICON_AA
         self.icons = [pygame.transform.smoothscale(make(big), (ICON, ICON)) for make in (_star, _boost, _drone)]
-        self.base = pygame.Surface((W, H), pygame.SRCALPHA)     # the panel and its icons, once
+        self.base = pygame.Surface((W + int(H * SLANT) + 1, H), pygame.SRCALPHA)  # the panel and its icons, once
         pygame.draw.polygon(self.base, BG, PANEL)
         for k, icon in enumerate(self.icons):
             x, y = self._slot(k)

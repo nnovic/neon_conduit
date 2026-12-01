@@ -58,6 +58,7 @@ class Game:
         self.invincible = 0.0   # seconds left during which drones can't hurt the sled
         self.time_left = self.course.start_time if self.course else START_TIME
         self.race_t = 0.0       # seconds since the start (a level's finishing time)
+        self.distance = 0.0     # world units travelled this race (skipping the tutorial adds none)
         self.level = 0
         self.score = 0
         self.bullets = []
@@ -245,6 +246,7 @@ class Game:
 
         self.prev_z = self.sled_z
         self.cam_z += self.speed * dt
+        self.distance += self.speed * dt
         pz = self.sled_z
         tr.ensure(int(pz // SEG) + DRAW + 80, self.level)
         # Doors back into the tube start sliding open as the sled draws near.
