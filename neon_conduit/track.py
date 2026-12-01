@@ -5,6 +5,7 @@ import random
 from .config import (AIR_CHANCE, BOOST_CHANCE, BOOST_HW, FLOOR_HW, FLOOR_Y, GATE_SEGS, LINE_BEND, LINE_GAIN,
                      LINE_MAX, OPEN_CHANCE, OPEN_RUN, SEG, SLED_HW, STAR_BEND, STAR_EVERY, STAR_REACH,
                      START_PATTERN, START_STRAIGHT, TUNNEL_MIN, WIDE_CHANCE, WIDE_HW, WIDE_TAPER)
+from . import drones
 from .geometry import floor_limit, lat_pos, snap
 from .palette import PALETTES, kerb_cols
 from .patterns import BY_NAME, PATTERNS
@@ -231,8 +232,4 @@ class Track:
                 for k in range(int((z - STAR_REACH) // SEG), int((z + 10 + STAR_REACH) // SEG) + 1):
                     self.no_star.add(k)
             else:
-                self.objects.append({
-                    "kind": "drone", "z": z, "a0": rng.uniform(-0.9, 0.9),
-                    "a": 0.0, "amp": rng.uniform(0.2, 0.7),
-                    "w": rng.uniform(1.0, 2.5), "ph": rng.uniform(0, 6.28),
-                })
+                self.objects.append(drones.new(drones.pick(rng, level), z, rng))

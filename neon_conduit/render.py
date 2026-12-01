@@ -17,7 +17,7 @@ from .config import (BULLET_LIFE, BOOST_FOCAL, BOOST_WARP, FLOOR_HW, PLAYER_D, B
                      STAR_REACH, STAR_STRETCH, WALL_H, WALL_T)
 from .geometry import (FLOOR_SIDES, OPEN_X, SIDE_A, SIDE_COS, SIDE_LIGHT, SIDE_MID, SIDE_R, SIDE_SIN,
                        TUBE_XS, WALL_COLUMN, bank, clip, wall_xy, wrap)
-from . import decor
+from . import decor, drones
 from .themes import THEMES
 from .palette import DOOR_COL, DOOR_EDGE, FLOOR_COLS, FOG, GATE_GLOW, fogged, mix, tube_palette
 from .patterns import BY_NAME
@@ -452,13 +452,7 @@ class Renderer:
                 if tip and l and r_:
                     pygame.draw.polygon(scr, (10, 60, 30), (tip[:2], l[:2], r_[:2]))
         elif kind == "drone":
-            p = proj(z, o["a"], 0.0, 1.5, True)
-            if p:
-                s = max(2, p[2] * 1.0)
-                x, y = p[0], p[1]
-                pygame.draw.polygon(scr, (255, 120, 30),
-                                    ((x - s, y), (x, y - s * 0.6), (x + s, y), (x, y + s * 0.6)))
-                pygame.draw.circle(scr, (255, 240, 200), (x, y), max(1, s * 0.3))
+            drones.draw(self, o)
         elif kind == "gate":
             tr = self.game.track
             if tr.open[int(z // SEG)]:

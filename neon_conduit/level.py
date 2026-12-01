@@ -11,6 +11,7 @@
       "objects": [                          what is on it, anywhere along it
         {"kind": "boost", "seg": 75, "angle": 0.0},
         {"kind": "drone", "seg": 120, "angle": 0.5, "sway": 0.4, "rate": 1.6, "speed": 0.5},
+        {"kind": "stinger", "seg": 150},
         {"kind": "gate", "seg": 200},
         ...
       ]
@@ -34,6 +35,7 @@ import json
 import math
 import random
 
+from . import drones
 from .config import (BOOST_HW, DRONE_SPEED, FLOOR_HW, SEG, STAR_REACH, WIDE_HW, WIDE_TAPER)
 from .geometry import floor_limit, snap
 from .patterns import BY_NAME
@@ -69,6 +71,9 @@ OBJECT_KINDS = {
         "rate": (1.6, 0.0, 4.0, 0.2),       # how fast it swings
         "speed": (DRONE_SPEED, 0.0, 1.0, 0.1),   # flying forward, as a fraction of top speed
     }),
+    # Overtakes from behind as the sled passes it, then cuts across (drones.py): no angle of
+    # its own, it picks its lane from the sled's.
+    "stinger": ObjectKind("Stinger", "t", (40, 220, 255), angle=False),
     "gate": ObjectKind("Gate", "g", (255, 255, 160), angle=False),
 }
 
@@ -300,6 +305,8 @@ class CourseTrack(Track):
             return [{"kind": "drone", "z": z, "a0": o["angle"], "a": o["angle"], "amp": o["sway"],
                      "w": o["rate"], "ph": random.Random(i).uniform(0, 2 * math.pi),
                      "v": o["speed"]}]
+        if kind == "stinger":
+            return [drones.new("stinger", z, random.Random(i))]
         if kind == "gate":
             self.gates.update((o["seg"], o["seg"] - 1))
             return [{"kind": "gate", "z": z}]

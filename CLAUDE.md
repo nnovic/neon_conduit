@@ -75,6 +75,17 @@ These were settled with the user; don't change them without asking.
   each a count beside a picture (no words). The song panel drops in from above and pushes
   the tally down off the screen, and the other way round as it goes.
 
+### Drones
+- Neon Conduit has drones, not "enemies". Each kind of drone is a module of its own in
+  `neon_conduit/drones/` (when the random track brings it, its set-up, moves and look; the
+  interface is described in `drones/__init__.py`), registered in `TYPES` there. Shots,
+  crashes and the lock-on are shared (`Game._objects`). A boost lets the sled ram through
+  any drone unharmed.
+- Kinds: **wisp** (the basic one, met from the front, 1 shot) and **stinger** (overtakes from
+  behind out of reach, then cuts across ahead, 1 shot). Planned: **chain** (3 linked pods,
+  1 shot each), **warden** (can't be shot, dodge it; a boost passes through), **hauler**
+  (flies high: aim up with the Down key; drops mines that take 1 shot and crash the sled).
+
 ### Boost view effect
 - Above cruising speed (~400) the view widens (focal) and bends (perspective warp), eased in
   and out with the boost, scaled by the chain of boosts: barely noticeable for one, very
@@ -86,8 +97,8 @@ These were settled with the user; don't change them without asking.
   ground or air track with length, bend, slope, width and pattern / theme, plus objects, and a
   finish line. They are raced with `--level FILE [--from SEG]`, without the tutorial; time left
   at the finish scores 100 points a second.
-- Object types (boost, drone, gate, and future obstacles) are entries in `OBJECT_KINDS`
-  (level.py); a new one also needs its behaviour in `Game._objects` and its look in
-  `Renderer._object`.
+- Object types (boost, drone, stinger, gate, and future obstacles) are entries in
+  `OBJECT_KINDS` (level.py); a new one also needs its behaviour in `Game._objects` and its
+  look in `Renderer._object`, or for a drone, its module in `drones/`.
 - The level editor shows the course as a map (sections, bend and slope curves, the tube
   unrolled, the ruler) with a live 3D preview; P races the level as it stands.

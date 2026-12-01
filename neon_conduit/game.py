@@ -7,6 +7,7 @@ import math
 import random
 from collections import namedtuple
 
+from . import drones
 from .audio import Silent
 from .config import (BASE_SPEED, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_HW, BOOST_MULT, AIM_AHEAD, AIM_BEND, AIM_BEND_DOWN, AIM_BEND_UP, AIM_RATE, AUTO_AIM, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DIVE_SETTLE, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
                      DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, FLAT_MAX, FLOOR_A, BULLET_LIFE, BULLET_SPEED, GUN_SPREAD, LINE_FALLOFF, LOCK_RANGE, LOCK_WIDTH, MUZZLE, LINE_SLOW, LINE_TOL, PLAYER_D, SCRAPE_DRAG,
@@ -436,8 +437,9 @@ class Game:
         z0 = self.sled_z + MUZZLE
         v = self.speed + BULLET_SPEED
         objs = self.track.objects
-        drones = sorted((k for k, o in enumerate(objs) if o["kind"] == "drone" and o["z"] > z0),
-                        key=lambda k: (objs[k]["z"], k))
+        targets = sorted((k for k, o in enumerate(objs)
+                          if o["kind"] == "drone" and o["z"] > z0 and not drones.harmless(o)),
+                         key=lambda k: (objs[k]["z"], k))
         shots = []                                  # each gun's shot, in the order they are fired
         for side in (-GUN_SPREAD, GUN_SPREAD):
             x, y = wall_xy(self.theta, side, 1.0, True, self.flat)
@@ -445,7 +447,7 @@ class Game:
             shots.append({"z": z0, "x": x, "y": y, "vx": vx, "vy": vy, "life": 1.0})
         hits = set()
         end = (len(self.track.open) - 1) * SEG     # the end of the track generated so far
-        for k in drones:
+        for k in targets:
             o = objs[k]
             closing = v - o.get("v", DRONE_SPEED) * self.max_speed
             if closing <= 0:
@@ -474,7 +476,7 @@ class Game:
             return None
         x, y = wall_xy(self.theta, 0.0, 1.0, True, self.flat)
         v = self.speed + BULLET_SPEED
-        ahead = sorted((o for o in self.track.objects if o["kind"] == "drone"
+        ahead = sorted((o for o in self.track.objects if o["kind"] == "drone" and not drones.harmless(o)
                         and pz + CRASH_FRONT < o["z"] < pz + LOCK_RANGE), key=lambda o: o["z"])
         for o in ahead:
             if self._intercept(o, x, y, pz + MUZZLE, v, dt):
@@ -532,9 +534,16 @@ class Game:
             alive = True
             flat = kind != "gate" and tr.open[int(z // SEG)]
             if kind == "drone":
-                if z - pz < 320:
-                    o["z"] = z = z + o.get("v", DRONE_SPEED) * self.max_speed * dt
-                o["a"] = o["a0"] + o["amp"] * math.sin(self.t * o["w"] + o["ph"])
+                if drones.move(o, self, dt, pz):            # a type with moves of its own
+                    z = o["z"]
+                    flat = tr.open[int(z // SEG)]
+                    if drones.harmless(o):
+                        keep.append(o)
+                        continue
+                else:
+                    if z - pz < 320:
+                        o["z"] = z = z + o.get("v", DRONE_SPEED) * self.max_speed * dt
+                    o["a"] = o["a0"] + o["amp"] * math.sin(self.t * o["w"] + o["ph"])
                 if flat:
                     lim = floor_limit(1.0, tr.hw_at(z))
                     o["a"] = max(-lim, min(lim, o["a"]))

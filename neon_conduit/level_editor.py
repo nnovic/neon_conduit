@@ -707,6 +707,12 @@ class LevelEditor:
             pygame.draw.polygon(scr, col, ((x - 7, y), (x, y - 5), (x + 7, y), (x, y + 5)))
             if selected:
                 pygame.draw.circle(scr, (255, 255, 255), (x, y), 11, 2)
+        elif o["kind"] == "stinger":                          # a dart, coming from behind
+            pygame.draw.line(scr, col, (x - 26, TUBE.centery), (x, TUBE.centery), 1)
+            pygame.draw.polygon(scr, col, ((x + 9, TUBE.centery), (x - 5, TUBE.centery - 5),
+                                           (x - 2, TUBE.centery), (x - 5, TUBE.centery + 5)))
+            if selected:
+                pygame.draw.circle(scr, (255, 255, 255), (x, TUBE.centery), 12, 2)
         elif o["kind"] == "gate":
             pygame.draw.line(scr, col, (x, TUBE.y), (x, TUBE.bottom), 3)
             if selected:
