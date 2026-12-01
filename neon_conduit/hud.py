@@ -18,6 +18,7 @@ TITLE_STROKE = (20, 0, 40)
 TITLE_GLOW = (255, 50, 170)
 TIP_COL = (255, 255, 160)        # the tutorial's tips (see tutorial.py)...
 TIP_Y = 150                     # ...centred this far down the screen
+SKIP_COL = (170, 180, 210)      # "TAB  skip tutorial", shown there between two tips
 BAND_Y = 110                    # the title screen's dark band leaves this much clear above and below
 # The title screen's credits banner, scrolling along the bottom: a summary of CREDITS.md.
 CREDITS_LINE = ('Music: "Hero Immortal" by Trevor Lentz (CC BY-SA 3.0, opengameart.org)     \u2022     '
@@ -135,16 +136,20 @@ class Hud:
         self.tip(game)
 
     def tip(self, game):
-        """The tutorial's tip, if one is up, under the clock; and while it can be skipped,
-        how to."""
-        if game.can_skip:
-            self.text(self.font, "TAB  skip tutorial", (20, self.h - 36), (170, 180, 210))
+        """The tutorial's tip, if one is up, under the clock; and in between, while the
+        tutorial can be skipped, how to, in the same place: it fades out as a tip fades in,
+        and back as the tip goes."""
         up = game.tutorial.current()
-        if up is None:
-            return
-        tip, alpha = up
-        img = self.mid.render(tip.text, True, TIP_COL)
-        shadow = self.mid.render(tip.text, True, (0, 0, 0))
+        tip_alpha = up[1] if up else 0.0
+        if game.can_skip and tip_alpha < 1.0:
+            self._faded(self.font, "TAB  skip tutorial", SKIP_COL, 1.0 - tip_alpha)
+        if up:
+            self._faded(self.mid, up[0].text, TIP_COL, tip_alpha)
+
+    def _faded(self, font, text, col, alpha):
+        """text centred at the tutorial tips' place, with a drop shadow, alpha (0 to 1) opaque."""
+        img = font.render(text, True, col)
+        shadow = font.render(text, True, (0, 0, 0))
         r = img.get_rect(center=(self.w // 2, TIP_Y))
         for surf, pos in ((shadow, r.move(2, 2)), (img, r)):
             surf.set_alpha(int(255 * alpha))
