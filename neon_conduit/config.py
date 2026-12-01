@@ -2,7 +2,7 @@
 import math
 import os
 
-DEVELOPER_MODE = True   # True draws the fast line through bends on the track, the guns' lock-on, and the drones they could hit
+DEVELOPER_MODE = False  # True draws the fast line through bends on the track, the guns' lock-on, and the drones they could hit
 
 # ----------------------------------------------------------------- screen
 SCREEN = (1024, 640)
