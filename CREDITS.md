@@ -30,6 +30,13 @@ project's own code.
 - License: [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
   The file is used unmodified.
 
+**"Energy Shot_v2_01_001"**, from **"JC Sounds Sci-Fi Pack Vol 1"** by **JC Sounds** (2025)
+- Played at each volley the guns fire
+- File: [`neon_conduit/assets/Single_SciFi Pack Vol 1_Energy Shot_v2_01_001.wav`](<neon_conduit/assets/Single_SciFi Pack Vol 1_Energy Shot_v2_01_001.wav>)
+- Source: [opengameart.org/content/jc-sounds-sci-fi-pack-vol-1](https://opengameart.org/content/jc-sounds-sci-fi-pack-vol-1)
+- License: [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+  The file is used unmodified.
+
 **"Rock/Metal Slide"** by **Varkalandar** (2019)
 - Played when a door in the tube slides open, louder as the racer draws near
 - File: [`neon_conduit/assets/rock_metal_slide_2.wav`](neon_conduit/assets/rock_metal_slide_2.wav)
