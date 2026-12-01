@@ -10,6 +10,7 @@ from ..config import CRASH_BACK, DRONE_SPEED, SEG
 from ..geometry import floor_limit
 from ..palette import mix
 
+ARMOURED = False                # shots down it
 UNLOCK = (2, 0.4)               # from gate 2
 PODS = 3                        # pods in a chain...
 GAP = 6.0                       # ...this far apart along the track (world units)

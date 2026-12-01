@@ -4,6 +4,7 @@ import math
 
 import pygame
 
+ARMOURED = False                # shots down it
 UNLOCK = (0, 1.0)               # from the start, and the most common
 COL = (255, 120, 30)            # its orange diamond...
 CORE = (255, 240, 200)          # ...and pale eye

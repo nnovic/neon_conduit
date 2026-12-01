@@ -9,6 +9,11 @@
     harmless(o)    True while it can neither hit the sled nor be hit
     hit(o)         it is shot, rammed or crashed into (where o["z"], o["a"] say it is):
                    True if that downs it, False if it takes more (a piece of it goes)
+    HALF_W         (optional) its half-width along the wall, in world units: 1 if not given.
+                   Bigger drones are hit, and hit the sled, that much further out
+    ARMOURED       True: shots glance off it, nothing downs it; the sled crashing into it
+                   (or ramming through, boosting) calls hit(o), which should then make it
+                   harmless, not to be met twice
     draw(r, o)     draws it, with the Renderer r
 
 Every drone is a track object of kind "drone", with a "type" naming its module (none: a
@@ -17,10 +22,11 @@ wisp). Shots, crashes and the lock-on are the same for all (Game._objects).
     wisp     met from the front, swaying on the wall: the basic drone
     stinger  comes from behind, overtakes the sled out of reach, then cuts across its way
     chain    three pods in a line, flying straight forward: each shot pops the nearest one
+    warden   can't be shot down: steer round it, or boost through it
 """
-from . import chain, stinger, wisp
+from . import chain, stinger, warden, wisp
 
-TYPES = {"wisp": wisp, "stinger": stinger, "chain": chain}
+TYPES = {"wisp": wisp, "stinger": stinger, "chain": chain, "warden": warden}
 
 
 def kind(o):
@@ -57,6 +63,15 @@ def harmless(o):
 
 def hit(o):
     return kind(o).hit(o)
+
+
+def reach(o):
+    """How much further out than a wisp drone o is hit, and hits the sled (world units)."""
+    return getattr(kind(o), "HALF_W", 1.0) - 1.0
+
+
+def armoured(o):
+    return kind(o).ARMOURED
 
 
 def draw(r, o):

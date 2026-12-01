@@ -9,6 +9,7 @@ import pygame
 
 from ..palette import mix
 
+ARMOURED = False                # shots down it
 UNLOCK = (1, 0.5)               # from gate 1, about one for every two wisps
 FROM = 30.0                     # it shows up this far behind the sled (behind the camera too)...
 LANE = 1.3                      # ...this far round the tube from it (radians), out of its way...

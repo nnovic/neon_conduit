@@ -46,6 +46,7 @@ SLIDERS = (
     ("shot", "SHOT_SOUND_VOLUME", "shot", "at each volley the guns fire"),
     ("drone shot down", "BOOM_SOUND_VOLUME", "boom", "when a shot downs a drone"),
     ("drone hits you", "HIT_SOUND_VOLUME", "hit", "when a drone crashes into the sled"),
+    ("shot glances off", "SPARK_SOUND_VOLUME", "spark", "when a shot hits a warden, which can't be shot down"),
     ("boost pad", "BOOST_SOUND_VOLUME", "boost", "when the sled runs over a boost pad"),
     ("star", "STAR_SOUND_VOLUME", "star", "for each star of the fast line ridden through"),
     ("gate", "GATE_SOUND_VOLUME", "gate", "when a checkpoint gate is passed"),

@@ -714,6 +714,15 @@ class LevelEditor:
             pygame.draw.line(scr, col, (x - step, y), (x + step, y), 1)
             if selected:
                 pygame.draw.circle(scr, (255, 255, 255), (x, y), 11 + int(step), 2)
+        elif o["kind"] == "warden":                           # a hexagon, on its strip of wall
+            sway = o["sway"] / math.pi * (TUBE.h / 2)
+            if sway > 1:
+                pygame.draw.line(scr, col, (x, y - sway), (x, y + sway), 1)
+            hexa = [(x + 8 * math.cos(j * math.pi / 3), y + 7 * math.sin(j * math.pi / 3)) for j in range(6)]
+            pygame.draw.polygon(scr, (18, 20, 38), hexa)
+            pygame.draw.polygon(scr, col, hexa, 2)
+            if selected:
+                pygame.draw.circle(scr, (255, 255, 255), (x, y), 13, 2)
         elif o["kind"] == "stinger":                          # a dart, coming from behind
             pygame.draw.line(scr, col, (x - 26, TUBE.centery), (x, TUBE.centery), 1)
             pygame.draw.polygon(scr, col, ((x + 9, TUBE.centery), (x - 5, TUBE.centery - 5),

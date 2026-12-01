@@ -22,6 +22,10 @@ Controls = namedtuple("Controls", "steer fire aim", defaults=(0,))
 IDLE = Controls(0, False)
 
 
+# A shot glancing off a warden (or the sled crashing into one): a small white-blue flash.
+SPARK = {"cols": ((255, 255, 255), (120, 190, 255)), "size": 0.5, "life": 0.2}
+
+
 class Game:
     def __init__(self, seed=None, audio=None, course=None, start_seg=0):
         """course: a level (see level.py) to race to its finish line, instead of the endless
@@ -438,7 +442,8 @@ class Game:
         v = self.speed + BULLET_SPEED
         objs = self.track.objects
         targets = sorted((k for k, o in enumerate(objs)
-                          if o["kind"] == "drone" and o["z"] > z0 and not drones.harmless(o)),
+                          if o["kind"] == "drone" and o["z"] > z0 and not drones.harmless(o)
+                          and not drones.armoured(o)),
                          key=lambda k: (objs[k]["z"], k))
         shots = []                                  # each gun's shot, in the order they are fired
         for side in (-GUN_SPREAD, GUN_SPREAD):
@@ -477,6 +482,7 @@ class Game:
         x, y = wall_xy(self.theta, 0.0, 1.0, True, self.flat)
         v = self.speed + BULLET_SPEED
         ahead = sorted((o for o in self.track.objects if o["kind"] == "drone" and not drones.harmless(o)
+                        and not drones.armoured(o)
                         and pz + CRASH_FRONT < o["z"] < pz + LOCK_RANGE), key=lambda o: o["z"])
         for o in ahead:
             if self._intercept(o, x, y, pz + MUZZLE, v, dt):
@@ -534,24 +540,29 @@ class Game:
             alive = True
             flat = kind != "gate" and tr.open[int(z // SEG)]
             if kind == "drone":
-                if drones.move(o, self, dt, pz):            # a type with moves of its own
-                    z = o["z"]
-                    flat = tr.open[int(z // SEG)]
-                    if drones.harmless(o):
-                        keep.append(o)
-                        continue
-                else:
+                if not drones.move(o, self, dt, pz):        # a type with moves of its own, or:
                     if z - pz < 320:
-                        o["z"] = z = z + o.get("v", DRONE_SPEED) * self.max_speed * dt
+                        o["z"] = z + o.get("v", DRONE_SPEED) * self.max_speed * dt
                     o["a"] = o["a0"] + o["amp"] * math.sin(self.t * o["w"] + o["ph"])
+                z = o["z"]
+                flat = tr.open[int(z // SEG)]
+                if drones.harmless(o):
+                    keep.append(o)
+                    continue
+                armoured = drones.armoured(o)
+                reach = drones.reach(o)                     # bigger than a wisp: hit further out
                 if flat:
                     lim = floor_limit(1.0, tr.hw_at(z))
                     o["a"] = max(-lim, min(lim, o["a"]))
                 ox, oy = wall_xy(o["a"], 0.0, 1.5, True, 1.0 if flat else 0.0)
                 for b in self.bullets:
                     if (b["life"] > 0 and b["pz"] - 2 <= z <= b["z"] + 2
-                            and math.hypot(b["x"] - ox, b["y"] - oy) < DRONE_HIT_R):
+                            and math.hypot(b["x"] - ox, b["y"] - oy) < DRONE_HIT_R + reach):
                         b["life"] = 0
+                        if armoured:                        # it glances off
+                            self.effects.append({"z": z, "a": o["a"], "age": 0.0, **SPARK})
+                            self.audio.play("spark")
+                            break
                         self.effects.append({"z": z, "a": o["a"], "age": 0.0})
                         self.audio.play("boom")
                         if drones.hit(o):                   # downed (or only a piece of it)
@@ -560,8 +571,13 @@ class Game:
                             self.drones_down += 1
                         break
                 if (alive and -CRASH_BACK < z - pz < CRASH_FRONT
-                        and lat_dist(o["a"], self.theta, flat) < CRASH_WIDTH):
-                    if self.invincible > 0:             # rammed out of the way: scores like a shot
+                        and lat_dist(o["a"], self.theta, flat) < CRASH_WIDTH + reach):
+                    if armoured:                        # nothing downs it: the sled goes through
+                        drones.hit(o)                   # (it is then harmless until left behind)
+                        if self.invincible <= 0:        # ...unharmed only while boosting
+                            self.crash(CRASH_KEEP)
+                            self.effects.append({"z": z, "a": o["a"], "age": 0.0, **SPARK})
+                    elif self.invincible > 0:             # rammed out of the way: scores like a shot
                         self.shake = max(self.shake, 0.15)
                         self.audio.play("boom")
                         if drones.hit(o):

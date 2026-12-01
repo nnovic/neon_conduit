@@ -45,10 +45,11 @@ DOOR_SOUND = os.path.join(os.path.dirname(__file__), "assets", "rock_metal_slide
 DOOR_SOUND_VOLUME = 1.0   # the recording itself is quiet (peaks near -14 dBFS)
 SHOT_SOUND = os.path.join(os.path.dirname(__file__), "assets", "Single_SciFi Pack Vol 1_Energy Shot_v2_01_001.wav")   # see CREDITS.md
 SHOT_SOUND_VOLUME = 0.25    # the guns' energy shot
-HIT_SOUND_VOLUME = 0.45     # the crunch of a drone hitting the sled (made by the game, like the three below)
+HIT_SOUND_VOLUME = 0.45     # the crunch of a drone hitting the sled (made by the game, like the four below)
 BOOM_SOUND_VOLUME = 0.3     # a drone shot down
 GATE_SOUND_VOLUME = 0.3     # a checkpoint gate passed
 SCRAPE_SOUND_VOLUME = 0.22  # grinding along a kerb
+SPARK_SOUND_VOLUME = 0.3    # a shot glancing off a warden (drones/warden.py), which can't be shot down
 # The sled's engine: a synthesized hum whose pitch follows the speed, from a low idle while
 # standing still up to its highest at full boost on top cruising speed (SPEED_CAP x BOOST_MULT).
 ENGINE_IDLE_HZ = 73.106  # its pitch at a standstill, in Hz...

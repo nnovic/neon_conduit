@@ -9,7 +9,7 @@ import pygame
 
 from .config import (BOOM_SOUND_VOLUME, BOOST_MULT, BOOST_SOUND, BOOST_SOUND_VOLUME, DOOR_SOUND,
                      DOOR_SOUND_VOLUME, GATE_SOUND_VOLUME, HIT_SOUND_VOLUME, SCRAPE_SOUND_VOLUME,
-                     SHOT_SOUND, SHOT_SOUND_VOLUME,
+                     SPARK_SOUND_VOLUME, SHOT_SOUND, SHOT_SOUND_VOLUME,
                      ENGINE_BUZZ, ENGINE_FADE, ENGINE_IDLE_HZ, ENGINE_IDLE_VOLUME, ENGINE_LEAD, ENGINE_RING, ENGINE_SHIMMER,
                      ENGINE_THROB, ENGINE_TOP_HZ, ENGINE_VOLUME, RACE_MUSIC_DIR, RACE_MUSIC_EXTS, RACE_MUSIC_FADE, RACE_MUSIC_VOLUME, STAR_SOUND,
                      SPEED_CAP, STAR_SOUND_VOLUME)
@@ -45,7 +45,7 @@ def sound_volumes():
     called, so tools/sound_mix.py can change them as they play."""
     return {"shot": SHOT_SOUND_VOLUME, "boost": BOOST_SOUND_VOLUME, "hit": HIT_SOUND_VOLUME,
             "boom": BOOM_SOUND_VOLUME, "gate": GATE_SOUND_VOLUME, "scrape": SCRAPE_SOUND_VOLUME,
-            "door": DOOR_SOUND_VOLUME, "star": STAR_SOUND_VOLUME}
+            "door": DOOR_SOUND_VOLUME, "star": STAR_SOUND_VOLUME, "spark": SPARK_SOUND_VOLUME}
 
 
 class Audio:
@@ -77,6 +77,7 @@ class Audio:
                 "boom": self._noise(0.22),
                 "gate": self._sweep(500, 1300, 0.45),
                 "scrape": self._noise(0.14),
+                "spark": self._sweep(2600, 1900, 0.06),     # a bright metallic ping
                 "door": self._file(DOOR_SOUND) or self._sweep(160, 60, 0.6),
                 "star": self._file(STAR_SOUND) or self._sweep(1400, 2100, 0.07),
             }
