@@ -18,7 +18,14 @@ ICON_AA = 3                     # icons are drawn this many times bigger, then s
 SLOT_X = 12                     # left edge of the first slot, before the lean, in pixels...
 SLOT_W = 100                    # ...and the width of each of the three slots
 GAP = 6                         # pixels between an icon and its count
-POP = 0.5                       # seconds a count glows white after it goes up
+POP = 0.8                       # seconds a count's pop lasts after it goes up: the count
+                                # glows white and swells, its icon swells and sends out a ring
+POP_RISE = 0.18                 # ...the fraction of it spent swelling, the rest settling back
+POP_NUM = 1.45                  # the count's size at the top of the pop, times its normal size...
+POP_ICON = 1.5                  # ...and the icon's
+RING_R = (0.5, 1.3)             # the ring's radius, in icon sizes, as it starts and as it fades out
+RING_W = 3                      # ...and its thickness, in pixels
+MARGIN = 20                     # room round the panel for the pop to spill into, in pixels
 SHADOW = (0, 0, 0)
 
 STAR_COL = (240, 200, 60)       # the hint stars' gold...
@@ -87,13 +94,13 @@ class Tally:
 
     def __init__(self):
         self.font = pygame.font.Font(NUM_FONT, NUM_SIZE)
+        self.big_font = pygame.font.Font(NUM_FONT, round(NUM_SIZE * POP_NUM))   # counts at the top of a pop
         big = ICON * ICON_AA
-        self.icons = [pygame.transform.smoothscale(make(big), (ICON, ICON)) for make in (_star, _boost, _drone)]
-        self.base = pygame.Surface((W + int(H * SLANT) + 1, H), pygame.SRCALPHA)  # the panel and its icons, once
-        pygame.draw.polygon(self.base, BG, PANEL)
-        for k, icon in enumerate(self.icons):
-            x, y = self._slot(k)
-            self.base.blit(icon, (x, y - ICON // 2))
+        self.big_icons = [make(big) for make in (_star, _boost, _drone)]
+        self.icons = [pygame.transform.smoothscale(i, (ICON, ICON)) for i in self.big_icons]
+        # The panel, once, with room round it for pops to spill into; icons go on per frame.
+        self.base = pygame.Surface((W + int(H * SLANT) + 1 + 2 * MARGIN, H + 2 * MARGIN), pygame.SRCALPHA)
+        pygame.draw.polygon(self.base, BG, [(x + MARGIN, y + MARGIN) for x, y in PANEL])
         self.counts = None              # the counts last drawn...
         self.surf = None                # ...and the panel with them on
         self.raised = [-POP] * 3        # when each count last went up (game seconds)
@@ -103,14 +110,14 @@ class Tally:
     def _slot(self, k):
         """Top-left x of slot k's icon, and the y of the slot's middle line: on the lean."""
         y = H / 2 + 1
-        return int(SLOT_X + k * SLOT_W + (H - y) * SLANT), int(y)
+        return int(SLOT_X + k * SLOT_W + (H - y) * SLANT) + MARGIN, int(y) + MARGIN
 
     def _counts(self, game):
         return game.stars_got, game.boosts_got, game.drones_down
 
     def draw(self, screen, pos, game, alpha):
-        """The panel at pos, alpha (0 to 1) opaque. A count that has just gone up glows white
-        for a moment, then settles back to its icon's colour."""
+        """The panel at pos, alpha (0 to 1) opaque. A count that has just gone up pops: it
+        glows white and swells, its icon swells and sends out a ring, then both settle back."""
         counts = self._counts(game)
         if self.counts is None or game is not self.race or any(c < o for c, o in zip(counts, self.counts)):
             self.race, self.counts = game, counts      # a new race: nothing to make glow
@@ -127,17 +134,55 @@ class Tally:
         if alpha <= 0:
             return
         self.surf.set_alpha(int(255 * alpha))
-        screen.blit(self.surf, pos)
+        screen.blit(self.surf, (pos[0] - MARGIN, pos[1] - MARGIN))
+
+    def _pop(self, k, t):
+        """How far slot k is into its pop: 0 at rest, up to 1 at its peak (eased), and the
+        time since it started as a fraction of POP (1 or more once over)."""
+        u = (t - self.raised[k]) / POP
+        if u >= 1:
+            return 0.0, u
+        if u < POP_RISE:
+            v = u / POP_RISE
+            return math.sin(v * math.pi / 2), u              # quick swell...
+        v = (u - POP_RISE) / (1 - POP_RISE)
+        return (1 - v) ** 2, u                                # ...slower settle
 
     def _build(self, counts, t):
         s = self.base.copy()
+        late = []                       # popping counts, drawn last so they spill over the others
         for k, n in enumerate(counts):
             x, y = self._slot(k)
-            glow = max(0.0, 1.0 - (t - self.raised[k]) / POP)
-            col = tuple(int(c + (255 - c) * glow) for c in NUM_COLS[k])
+            p, u = self._pop(k, t)
+            # The icon: swollen while popping, with a ring in its colour spreading and fading.
+            cx, cy = x + ICON / 2, y
+            if p > 0:
+                size = round(ICON * (1 + (POP_ICON - 1) * p))
+                icon = pygame.transform.smoothscale(self.big_icons[k], (size, size))
+                r = ICON * (RING_R[0] + (RING_R[1] - RING_R[0]) * u)
+                ring = (*NUM_COLS[k], int(255 * (1 - u)))
+                pygame.draw.circle(s, ring, (round(cx), round(cy)), round(r), RING_W)
+            else:
+                icon = self.icons[k]
+            s.blit(icon, icon.get_rect(center=(round(cx), round(cy))))
+            # The count: white-hot and big at the peak, its own colour and size at rest.
+            col = tuple(int(c + (255 - c) * p) for c in NUM_COLS[k])
             text = str(n)
-            img, shadow = self.font.render(text, True, col), self.font.render(text, True, SHADOW)
+            if p > 0:
+                img = self.big_font.render(text, True, col)
+                shadow = self.big_font.render(text, True, SHADOW)
+                scale = (1 + (POP_NUM - 1) * p) / POP_NUM
+                size = (round(img.get_width() * scale), round(img.get_height() * scale))
+                img, shadow = pygame.transform.smoothscale(img, size), pygame.transform.smoothscale(shadow, size)
+            else:
+                img, shadow = self.font.render(text, True, col), self.font.render(text, True, SHADOW)
             ty = y - img.get_height() // 2
-            s.blit(shadow, (x + ICON + GAP + 2, ty + 2))
-            s.blit(img, (x + ICON + GAP, ty))
+            draw = [(shadow, (x + ICON + GAP + 2, ty + 2)), (img, (x + ICON + GAP, ty))]
+            if p > 0:
+                late += draw
+            else:
+                for surf, at in draw:
+                    s.blit(surf, at)
+        for surf, at in late:
+            s.blit(surf, at)
         return s
