@@ -552,22 +552,25 @@ class Game:
                     if (b["life"] > 0 and b["pz"] - 2 <= z <= b["z"] + 2
                             and math.hypot(b["x"] - ox, b["y"] - oy) < DRONE_HIT_R):
                         b["life"] = 0
-                        alive = False
-                        self.score += 500
-                        self.drones_down += 1
                         self.effects.append({"z": z, "a": o["a"], "age": 0.0})
                         self.audio.play("boom")
+                        if drones.hit(o):                   # downed (or only a piece of it)
+                            alive = False
+                            self.score += 500
+                            self.drones_down += 1
                         break
                 if (alive and -CRASH_BACK < z - pz < CRASH_FRONT
                         and lat_dist(o["a"], self.theta, flat) < CRASH_WIDTH):
-                    alive = False
                     if self.invincible > 0:             # rammed out of the way: scores like a shot
-                        self.score += 500
-                        self.drones_down += 1
                         self.shake = max(self.shake, 0.15)
                         self.audio.play("boom")
+                        if drones.hit(o):
+                            alive = False
+                            self.score += 500
+                            self.drones_down += 1
                     else:
                         self.crash(CRASH_KEEP)
+                        alive = not drones.hit(o)
                     self.effects.append({"z": z, "a": o["a"], "age": 0.0})
             elif kind == "boost":
                 if z <= pz <= z + 10 and lat_dist(o["a"], self.theta, flat) < BOOST_HW + 1.0:

@@ -54,6 +54,10 @@ def harmless(o):
     return o["phase"] in ("wait", "pass")
 
 
+def hit(o):
+    return True                 # one shot
+
+
 def draw(r, o):
     """A thin dart pointing ahead along the track, with a fading trail behind it."""
     if o["phase"] == "wait":

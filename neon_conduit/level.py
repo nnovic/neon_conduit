@@ -11,6 +11,7 @@
       "objects": [                          what is on it, anywhere along it
         {"kind": "boost", "seg": 75, "angle": 0.0},
         {"kind": "drone", "seg": 120, "angle": 0.5, "sway": 0.4, "rate": 1.6, "speed": 0.5},
+        {"kind": "chain", "seg": 140, "angle": 0.0, "speed": 0.4},
         {"kind": "stinger", "seg": 150},
         {"kind": "gate", "seg": 200},
         ...
@@ -71,6 +72,10 @@ OBJECT_KINDS = {
         "rate": (1.6, 0.0, 4.0, 0.2),       # how fast it swings
         "speed": (DRONE_SPEED, 0.0, 1.0, 0.1),   # flying forward, as a fraction of top speed
     }),
+    # Three linked pods in a line, flying straight forward, one shot each (drones/chain.py).
+    "chain": ObjectKind("Chain", "c", (255, 60, 200), settings={
+        "speed": (0.4, 0.0, 1.0, 0.1),
+    }, length=12.0),
     # Overtakes from behind as the sled passes it, then cuts across (drones.py): no angle of
     # its own, it picks its lane from the sled's.
     "stinger": ObjectKind("Stinger", "t", (40, 220, 255), angle=False),
@@ -305,6 +310,8 @@ class CourseTrack(Track):
             return [{"kind": "drone", "z": z, "a0": o["angle"], "a": o["angle"], "amp": o["sway"],
                      "w": o["rate"], "ph": random.Random(i).uniform(0, 2 * math.pi),
                      "v": o["speed"]}]
+        if kind == "chain":
+            return [drones.new("chain", z, random.Random(i), a0=o["angle"], v=o["speed"])]
         if kind == "stinger":
             return [drones.new("stinger", z, random.Random(i))]
         if kind == "gate":

@@ -7,6 +7,8 @@
                    moves it and returns True; or returns False to leave it to the moves all
                    drones share (forward at its speed, swaying on its sine: Game._objects)
     harmless(o)    True while it can neither hit the sled nor be hit
+    hit(o)         it is shot, rammed or crashed into (where o["z"], o["a"] say it is):
+                   True if that downs it, False if it takes more (a piece of it goes)
     draw(r, o)     draws it, with the Renderer r
 
 Every drone is a track object of kind "drone", with a "type" naming its module (none: a
@@ -14,10 +16,11 @@ wisp). Shots, crashes and the lock-on are the same for all (Game._objects).
 
     wisp     met from the front, swaying on the wall: the basic drone
     stinger  comes from behind, overtakes the sled out of reach, then cuts across its way
+    chain    three pods in a line, flying straight forward: each shot pops the nearest one
 """
-from . import stinger, wisp
+from . import chain, stinger, wisp
 
-TYPES = {"wisp": wisp, "stinger": stinger}
+TYPES = {"wisp": wisp, "stinger": stinger, "chain": chain}
 
 
 def kind(o):
@@ -50,6 +53,10 @@ def move(o, game, dt, pz):
 
 def harmless(o):
     return kind(o).harmless(o)
+
+
+def hit(o):
+    return kind(o).hit(o)
 
 
 def draw(r, o):

@@ -707,6 +707,13 @@ class LevelEditor:
             pygame.draw.polygon(scr, col, ((x - 7, y), (x, y - 5), (x + 7, y), (x, y + 5)))
             if selected:
                 pygame.draw.circle(scr, (255, 255, 255), (x, y), 11, 2)
+        elif o["kind"] == "chain":                            # three pods along the track
+            step = max(5, k.length / SEG / 2 * self.zoom)
+            for j in (-1, 0, 1):
+                pygame.draw.circle(scr, col, (x + j * step, y), 4)
+            pygame.draw.line(scr, col, (x - step, y), (x + step, y), 1)
+            if selected:
+                pygame.draw.circle(scr, (255, 255, 255), (x, y), 11 + int(step), 2)
         elif o["kind"] == "stinger":                          # a dart, coming from behind
             pygame.draw.line(scr, col, (x - 26, TUBE.centery), (x, TUBE.centery), 1)
             pygame.draw.polygon(scr, col, ((x + 9, TUBE.centery), (x - 5, TUBE.centery - 5),

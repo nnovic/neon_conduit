@@ -22,6 +22,10 @@ def harmless(o):
     return False
 
 
+def hit(o):
+    return True                 # one shot
+
+
 def draw(r, o):
     p = r.proj(o["z"], o["a"], 0.0, 1.5, True)
     if p:
