@@ -12,8 +12,7 @@ crosshair; the one the guns are locked on to also gets the game's pink brackets.
 Under the race, a top view and a side view, forward to the right: the tube's walls, the sled,
 the auto-aim's lock tube (from the front of the crash box to the lock range, as wide as the
 lock width) or, with free shots, the path each gun's shots would fly (also drawn in the
-race; the drones a volley fired now would down get the green crosshair; in grey, the path
-they would fly with no bend make-up), how far a shot
+race; the drones a volley fired now would down get the green crosshair), how far a shot
 reaches in its life, the drones (green: can be hit) and the shots in flight. They are drawn
 as a shot sees them: straight ahead from the guns, the tube curving away.
 
@@ -62,7 +61,6 @@ PINK = (255, 80, 160)
 WALL = (90, 140, 255)
 CONE = (255, 210, 90)
 SHOT = (255, 255, 160)
-BARE = (175, 175, 190)      # free shots' paths as they would be with no bend make-up
 MIN_LOCK_RANGE = 20.0       # the lock range slider's lowest value, world units (see main)...
 MAX_LOCK_RANGE = 60.0       # ...and its highest
 PATH_STEP = 2.5            # free shots' paths are drawn as lines between points this far apart
@@ -105,20 +103,9 @@ def free_hits(game, dt):
     return game.free_hits(dt)
 
 
-def free_paths(game, make_up=True):
+def free_paths(game):
     """The paths free shots fired now would fly, one per gun: (z, x, y) points (cross-section
-    frame) every few units, from the muzzle to where a shot hits a wall or fizzles out.
-    Without make_up: as they would fly with no bend make-up (AIM_BEND at 0)."""
-    share = game_mod.AIM_BEND
-    if not make_up:
-        game_mod.AIM_BEND = 0.0
-    try:
-        return _paths(game)
-    finally:
-        game_mod.AIM_BEND = share
-
-
-def _paths(game):
+    frame) every few units, from the muzzle to where a shot hits a wall or fizzles out."""
     pz = game.sled_z
     z0 = pz + game_mod.MUZZLE
     end = z0 + (game.speed + game_mod.BULLET_SPEED) * game_mod.BULLET_LIFE
@@ -261,7 +248,7 @@ class Views:
                     pygame.draw.circle(screen, GREEN, pt, rad + 2, 2)
                 if o is game.lock:
                     pygame.draw.circle(screen, PINK, pt, rad + 5, 2)
-            for pts, col in paths:              # free shots' paths, one per gun (and bare)
+            for pts, col in paths:              # free shots' paths, one per gun
                 line = [clip(at(z, (x, y)[axis] - game._drift(z0, z)[axis])) for z, x, y in pts
                         if z <= zmax]
                 if len(line) > 1:
@@ -371,24 +358,6 @@ def main():
                 help=("How fast the free aim moves when Up / Down is pressed or let go, in full"
                       " ranges a second: at 4, level to full takes 0.25 s. Higher is snappier, "
                       "lower smoother.")),
-        Setting("bend make-up", "AIM_BEND", 0.0, 1.0, 0.05, "%.2f", show=free,
-                help=("Free shots fly straight, so in a bend or on a slope the tunnel turns "
-                      "away under them and they hit a wall or the floor early. This is the "
-                      "share of that turn they are aimed to make up: 0 none, 1 all (see the "
-                      "grey 'without' paths). Above about 0.6, steep climbs push shots into the"
-                      " floor unless the tilt cap down holds them.")),
-        Setting("make-up over", "AIM_AHEAD", 10.0, 120.0, 1.0, "%.0f", show=free,
-                help=("How far ahead of the guns the tunnel's turn is measured for the bend "
-                      "make-up, in world units. Further looks further round a long bend and "
-                      "turns the shots more.")),
-        Setting("tilt cap up", "AIM_BEND_UP", 0.0, 30.0, 0.5, "%.1f deg", show=free,
-                help=("The most the bend make-up may tilt free shots upward, away from the "
-                      "surface the sled rides on, in degrees. Its sideways part is never "
-                      "capped.")),
-        Setting("tilt cap down", "AIM_BEND_DOWN", 0.0, 30.0, 0.5, "%.1f deg", show=free,
-                help=("The most the bend make-up may tilt free shots downward, towards the "
-                      "surface the sled rides on, in degrees. Past about 8, shots on steep "
-                      "slopes hit the floor.")),
         # Below 20 a lone drone can reach the sled before a locked volley downs it, at top
         # cruising speed with the fire held (a worst case found by simulation): no lower.
         Setting("lock range", "LOCK_RANGE", MIN_LOCK_RANGE, MAX_LOCK_RANGE, 1.0, "%.0f", show=auto,
@@ -452,21 +421,14 @@ def main():
         course = {id(o) for o in drones if on_course(game, o)}
 
         renderer.draw(game)
-        # With free shots, the paths they would fly, one per gun, in the race and in the views;
-        # with a bend make-up, also (in grey, under them) where they would go without it.
+        # With free shots, the paths they would fly, one per gun, in the race and in the views.
         paths = []
         if not game_mod.AUTO_AIM:
-            if game_mod.AIM_BEND > 0:
-                paths += [(pts, BARE) for pts in free_paths(game, make_up=False)]
             paths += [(pts, SHOT) for pts in free_paths(game)]
         for pts, col in paths:
             line = [p[:2] for p in (renderer.proj_xy(z, x, y) for z, x, y in pts) if p]
             if len(line) > 1:
                 pygame.draw.lines(view, col, False, line, 2)
-        if not game_mod.AUTO_AIM and game_mod.AIM_BEND > 0:
-            legend = (("shots' path", SHOT), ("without the bend make-up", BARE))
-            for k, (text, col) in enumerate(legend):
-                view.blit(small.render(text, True, col), (16, SCREEN[1] - 46 + 20 * k))
         for o in drones:
             if id(o) in can_hit:
                 crosshair(view, renderer, o)

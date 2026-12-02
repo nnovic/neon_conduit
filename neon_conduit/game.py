@@ -9,7 +9,7 @@ from collections import namedtuple
 
 from . import drones
 from .audio import Silent
-from .config import (BASE_SPEED, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_HW, BOOST_MULT, AIM_AHEAD, AIM_BEND, AIM_BEND_DOWN, AIM_BEND_UP, AIM_RATE, AUTO_AIM, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DIVE_SETTLE, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
+from .config import (BASE_SPEED, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_HW, BOOST_MULT, AIM_RATE, AUTO_AIM, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DIVE_SETTLE, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
                      DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, FLAT_MAX, FLOOR_A, BULLET_LIFE, BULLET_SPEED, GUN_SPREAD, LINE_FALLOFF, LOCK_RANGE, LOCK_WIDTH, MUZZLE, LINE_SLOW, LINE_TOL, PLAYER_D, SCRAPE_DRAG,
                      SCRAPE_FLOOR, SEG, SLED_HW, SPEED_CAP, STAR_SCORE, START_TIME,
                      DRONE_SPEED, RACE_MUSIC_DELAY, RACE_MUSIC_FADE, RING_AHEAD, RING_DRONES)
@@ -340,24 +340,13 @@ class Game:
 
     def free_aim(self, side, x, y):
         """Drift (vx, vy) of a shot from the gun at side (at x, y) with nothing locked on:
-        along the slope, raised or lowered by the Up / Down aim, each way up to its own angle,
-        and turned to make up AIM_BEND of how far the tunnel turns away (bend and slope) over
-        the next AIM_AHEAD: so in a bend the shots keep closer to the middle of the tube. That
-        make-up tilts them up or down (from the surface the sled is on) by no more than
-        AIM_BEND_UP / AIM_BEND_DOWN degrees: tilted down too far, they would hit the floor."""
+        along the slope, raised or lowered by the Up / Down aim, each way up to its own angle.
+        They fly straight: in a bend or on a slope the tunnel turns away under them."""
         ux, uy = wall_xy(self.theta, side, 2.0, True, self.flat)
         ux, uy = ux - x, uy - y                                    # one unit up, for the sled
         most = AIM_UP if self.aim > 0 else AIM_DOWN                # full aim's angle that way
         lift = self.aim * math.tan(math.radians(most)) * SEG       # sideways drift per segment
-        z0 = self.sled_z + MUZZLE
-        tx, ty = self._drift(z0, z0 + AIM_AHEAD)                   # the tunnel's turn by then
-        k = AIM_BEND * SEG / AIM_AHEAD
-        mx, my = -tx * k, -ty * k                                  # the make-up's drift...
-        up = mx * ux + my * uy                                     # ...its up part, kept in bounds
-        capped = max(-math.tan(math.radians(AIM_BEND_DOWN)) * SEG,
-                     min(math.tan(math.radians(AIM_BEND_UP)) * SEG, up))
-        mx, my = mx + (capped - up) * ux, my + (capped - up) * uy
-        return ux * lift + mx, uy * lift + my
+        return ux * lift, uy * lift
 
     # ------------------------------------------------------------ lock-on
     def _drone_later(self, o, wait, dt):
