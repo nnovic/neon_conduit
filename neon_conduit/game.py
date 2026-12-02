@@ -68,6 +68,7 @@ class Game:
         self.score = 0
         self.bullets = []
         self.effects = []
+        self.spawned = []           # objects added by drones as they move (a hauler's mines)
         self.stars_taken = set()    # segments whose hint star has been scored (it stays on the track)
         self.stars_got = 0          # this race's tally, shown bottom left: hint stars picked up,
         self.boosts_got = 0         # boost pads run over,
@@ -372,7 +373,7 @@ class Game:
         if flat:
             lim = floor_limit(1.0, self.track.hw_at(z))
             a = max(-lim, min(lim, a))
-        return z, wall_xy(a, 0.0, 1.5, True, 1.0 if flat else 0.0)
+        return z, wall_xy(a, 0.0, drones.height(o), True, 1.0 if flat else 0.0)
 
     def _drift(self, z0, z1):
         """How far a straight shot fired with no drift from z0 moves off its start in the
@@ -467,7 +468,7 @@ class Game:
                 while b["z"] < z1 and b["life"] > 0:
                     self._fly(b, min(SEG, z1 - b["z"]))
             for b in shots:
-                if b["life"] > 0 and math.hypot(b["x"] - tx, b["y"] - ty) < DRONE_HIT_R:
+                if b["life"] > 0 and math.hypot(b["x"] - tx, b["y"] - ty) < DRONE_HIT_R + drones.reach(o):
                     hits.add(id(o))
                     b["life"] = 0                   # spent on this drone
                     break
@@ -551,32 +552,33 @@ class Game:
                     continue
                 armoured = drones.armoured(o)
                 reach = drones.reach(o)                     # bigger than a wisp: hit further out
+                high = drones.height(o)
                 if flat:
                     lim = floor_limit(1.0, tr.hw_at(z))
                     o["a"] = max(-lim, min(lim, o["a"]))
-                ox, oy = wall_xy(o["a"], 0.0, 1.5, True, 1.0 if flat else 0.0)
+                ox, oy = wall_xy(o["a"], 0.0, high, True, 1.0 if flat else 0.0)
                 for b in self.bullets:
                     if (b["life"] > 0 and b["pz"] - 2 <= z <= b["z"] + 2
                             and math.hypot(b["x"] - ox, b["y"] - oy) < DRONE_HIT_R + reach):
                         b["life"] = 0
                         if armoured:                        # it glances off
-                            self.effects.append({"z": z, "a": o["a"], "age": 0.0, **SPARK})
+                            self.effects.append({"z": z, "a": o["a"], "age": 0.0, "h": high, **SPARK})
                             self.audio.play("spark")
                             break
-                        self.effects.append({"z": z, "a": o["a"], "age": 0.0})
+                        self.effects.append({"z": z, "a": o["a"], "age": 0.0, "h": high})
                         self.audio.play("boom")
                         if drones.hit(o):                   # downed (or only a piece of it)
                             alive = False
                             self.score += 500
                             self.drones_down += 1
                         break
-                if (alive and -CRASH_BACK < z - pz < CRASH_FRONT
+                if (alive and high < drones.CRASH_HIGH and -CRASH_BACK < z - pz < CRASH_FRONT
                         and lat_dist(o["a"], self.theta, flat) < CRASH_WIDTH + reach):
                     if armoured:                        # nothing downs it: the sled goes through
                         drones.hit(o)                   # (it is then harmless until left behind)
                         if self.invincible <= 0:        # ...unharmed only while boosting
                             self.crash(CRASH_KEEP)
-                            self.effects.append({"z": z, "a": o["a"], "age": 0.0, **SPARK})
+                            self.effects.append({"z": z, "a": o["a"], "age": 0.0, "h": high, **SPARK})
                     elif self.invincible > 0:             # rammed out of the way: scores like a shot
                         self.shake = max(self.shake, 0.15)
                         self.audio.play("boom")
@@ -616,7 +618,8 @@ class Game:
                     self._finish()
             if alive:
                 keep.append(o)
-        tr.objects = keep
+        tr.objects = keep + self.spawned
+        self.spawned = []
 
     def _finish(self):
         """Over a level's finish line: every second left on the clock scores."""

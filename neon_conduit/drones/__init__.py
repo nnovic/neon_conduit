@@ -1,7 +1,7 @@
 """The kinds of drone. Each has a module of its own here, holding everything about it:
 
     UNLOCK         (gate, weight): the gate from which the random track brings it, and how
-                   often after that, against the other kinds unlocked
+                   often after that, against the other kinds unlocked; None: never
     setup(o, rng)  fills in a new drone of the kind (its sway, its starting state...)
     move(o, game, dt, pz)
                    moves it and returns True; or returns False to leave it to the moves all
@@ -9,6 +9,8 @@
     harmless(o)    True while it can neither hit the sled nor be hit
     hit(o)         it is shot, rammed or crashed into (where o["z"], o["a"] say it is):
                    True if that downs it, False if it takes more (a piece of it goes)
+    height(o)      (optional) how high its middle is above the surface, in world units: 1.5
+                   if not given. Above CRASH_HIGH it can't crash into the sled
     HALF_W         (optional) its half-width along the wall, in world units: 1 if not given.
                    Bigger drones are hit, and hit the sled, that much further out
     ARMOURED       True: shots glance off it, nothing downs it; the sled crashing into it
@@ -23,10 +25,14 @@ wisp). Shots, crashes and the lock-on are the same for all (Game._objects).
     stinger  comes from behind, overtakes the sled out of reach, then cuts across its way
     chain    three pods in a line, flying straight forward: each shot pops the nearest one
     warden   can't be shot down: steer round it, or boost through it
+    hauler   flies high (aim up to hit it), keeps ahead of the sled and drops mines
+    mine     dropped by a hauler: lies on the surface, one shot
 """
-from . import chain, stinger, warden, wisp
+from . import chain, hauler, mine, stinger, warden, wisp
 
-TYPES = {"wisp": wisp, "stinger": stinger, "chain": chain, "warden": warden}
+TYPES = {"wisp": wisp, "stinger": stinger, "chain": chain, "warden": warden, "hauler": hauler,
+         "mine": mine}
+CRASH_HIGH = 3.5                # a drone higher than this above the surface passes over the sled
 
 
 def kind(o):
@@ -36,7 +42,7 @@ def kind(o):
 
 def pick(rng, level):
     """A drone type for the random track at this gate (level)."""
-    open_ = [(name, m.UNLOCK[1]) for name, m in TYPES.items() if level >= m.UNLOCK[0]]
+    open_ = [(name, m.UNLOCK[1]) for name, m in TYPES.items() if m.UNLOCK and level >= m.UNLOCK[0]]
     r = rng.uniform(0, sum(w for _, w in open_))
     for name, w in open_:
         r -= w
@@ -63,6 +69,12 @@ def harmless(o):
 
 def hit(o):
     return kind(o).hit(o)
+
+
+def height(o):
+    """How high drone o's middle is above the surface (world units)."""
+    f = getattr(kind(o), "height", None)
+    return f(o) if f else 1.5
 
 
 def reach(o):

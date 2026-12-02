@@ -14,6 +14,8 @@
         {"kind": "chain", "seg": 140, "angle": 0.0, "speed": 0.4},
         {"kind": "warden", "seg": 145, "angle": 0.5, "sway": 0.6, "rate": 0.7, "speed": 0.25},
         {"kind": "stinger", "seg": 150},
+        {"kind": "hauler", "seg": 170},
+        {"kind": "mine", "seg": 180, "angle": -0.3},
         {"kind": "gate", "seg": 200},
         ...
       ]
@@ -83,6 +85,11 @@ OBJECT_KINDS = {
         "rate": (0.7, 0.0, 4.0, 0.1),
         "speed": (0.25, 0.0, 1.0, 0.05),
     }),
+    # Flies high over the sled's lane (aim up to hit it), keeps ahead and drops mines
+    # (drones/hauler.py): no angle of its own, it follows the sled's lane.
+    "hauler": ObjectKind("Hauler", "h", (255, 210, 40), angle=False),
+    # Lies on the surface: one shot, or steer round it (drones/mine.py).
+    "mine": ObjectKind("Mine", "m", (230, 30, 40)),
     # Overtakes from behind as the sled passes it, then cuts across (drones.py): no angle of
     # its own, it picks its lane from the sled's.
     "stinger": ObjectKind("Stinger", "t", (40, 220, 255), angle=False),
@@ -322,6 +329,10 @@ class CourseTrack(Track):
         if kind == "warden":
             return [drones.new("warden", z, random.Random(i), a0=o["angle"], amp=o["sway"],
                                w=o["rate"], v=o["speed"])]
+        if kind == "hauler":
+            return [drones.new("hauler", z, random.Random(i))]
+        if kind == "mine":
+            return [drones.new("mine", z, None, a0=o["angle"], a=o["angle"])]
         if kind == "stinger":
             return [drones.new("stinger", z, random.Random(i))]
         if kind == "gate":

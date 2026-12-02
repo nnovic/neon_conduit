@@ -85,8 +85,10 @@ These were settled with the user; don't change them without asking.
   behind out of reach, then cuts across ahead, 1 shot) and **chain** (3 linked pods in a
   line, flying straight forward on one line of the wall, no sway; 1 shot each, nearest
   first), **warden** (can't be shot: shots spark off it; dodge it, or boost through it
-  unharmed; it stays, harmless once met). Planned: **hauler**
-  (flies high: aim up with the Down key; drops mines that take 1 shot and crash the sled).
+  unharmed; it stays, harmless once met) and **hauler** (flies high over the sled's lane:
+  aim up with the Down key, 1 shot; keeps ahead and drops a single **mine**, close to the
+  sled (50 units ahead), 1 shot, that crashes the sled; it matches the sled's speed so it
+  always comes at the same slow pace in front of it, whatever the sled's speed).
 
 ### Boost view effect
 - Above cruising speed (~400) the view widens (focal) and bends (perspective warp), eased in

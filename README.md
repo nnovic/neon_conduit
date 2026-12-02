@@ -84,7 +84,16 @@ python3 play.py
 - **Bends:** the fast line runs up the outside wall. The gold stars mark it, and each one you
   ride through is worth points. Cut the inside and you slow down.
 - **Boost pads:** green pads give a few seconds of extra speed.
-- **Drones:** shoot one for 500 points. Fly into one and you lose most of your speed.
+- **Drones:** shoot one for 500 points. Fly into one and you lose most of your speed. More
+  kinds join in as you pass gates:
+  - **Wisps** (orange diamonds) sway on the wall ahead. One shot.
+  - **Stingers** (cyan darts, from gate 1) come from behind, overtake you, then cut across
+    your line ahead. One shot.
+  - **Chains** (from gate 2) are three linked magenta pods in a line. One shot per pod.
+  - **Wardens** (wide dark hexagons, from gate 3) can't be shot down: steer round them, or
+    boost through them.
+  - **Haulers** (yellow wings, from gate 4) fly high: hold Down to aim up at them. Each one
+    drops a **mine** (a red spiked ball, one shot) just ahead of you.
 - **Speed:** each gate raises your cruising speed and brings more drones.
 
 ## The pattern editor
@@ -125,8 +134,8 @@ the right:
   delete sections there too; what is on the track moves along with its section.
 - **The tube unrolled**, as seen from above: the floor along the middle, the left wall above
   it, the right wall below, the ceiling at the edges. It shows the fast line with its hint
-  stars, the doors, and the objects. Pick a tool (boost pad, drone, gate) and click to place
-  one; with the Select tool, click one to edit its settings, drag it to move it. Right-click
+  stars, the doors, and the objects. Pick a tool (boost pad, one of the kinds of drone, a mine, a gate) and click
+  to place one; with the Select tool, click one to edit its settings, drag it to move it. Right-click
   deletes it.
 
 The preview above shows the game's view from the cursor: click the ruler to move it, or
@@ -176,6 +185,7 @@ neon_conduit/
   editor.py             the pattern editor
   level.py              hand-made levels: the file format, and their tracks
   level_editor.py       the level editor
+  drones/               the kinds of drone, one module each: how they move and look
   model.py              loads the racer's OBJ model
   audio.py              generated sound effects, and the music
   geometry.py, palette.py, config.py
