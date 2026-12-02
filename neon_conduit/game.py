@@ -10,7 +10,7 @@ from collections import namedtuple
 from . import drones
 from .audio import Silent
 from .config import (BASE_SPEED, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_HW, BOOST_MULT, AIM_RATE, AUTO_AIM, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DIVE_SETTLE, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
-                     DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, FLAT_MAX, FLOOR_A, BULLET_LIFE, BULLET_SPEED, GUN_SPREAD, LINE_FALLOFF, LOCK_RANGE, LOCK_WIDTH, MUZZLE, LINE_SLOW, LINE_TOL, PLAYER_D, SCRAPE_DRAG,
+                     DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, FLAT_MAX, FLOOR_A, BEAM_TIME, GUN_SPREAD, LINE_FALLOFF, LOCK_RANGE, LOCK_WIDTH, MUZZLE, LINE_SLOW, LINE_TOL, PLAYER_D, SCRAPE_DRAG,
                      SCRAPE_FLOOR, SEG, SLED_HW, SPEED_CAP, STAR_SCORE, START_TIME,
                      DRONE_SPEED, RACE_MUSIC_DELAY, RACE_MUSIC_FADE, RING_AHEAD, RING_DRONES)
 from .geometry import bank, floor_limit, inside, lat_dist, wall_xy, wrap
@@ -22,7 +22,9 @@ Controls = namedtuple("Controls", "steer fire aim", defaults=(0,))
 IDLE = Controls(0, False)
 
 
-# A shot glancing off a warden (or the sled crashing into one): a small white-blue flash.
+BEAM_REACH = (DRAW - 2) * SEG   # how far ahead of the guns a beam can down a drone: the
+                                # whole tube in view (world units)
+# A beam glancing off a warden (or the sled crashing into one): a small white-blue flash.
 SPARK = {"cols": ((255, 255, 255), (120, 190, 255)), "size": 0.5, "life": 0.2}
 
 
@@ -66,7 +68,7 @@ class Game:
         self.distance = 0.0     # world units travelled this race (skipping the tutorial adds none)
         self.level = 0
         self.score = 0
-        self.bullets = []
+        self.beams = []
         self.effects = []
         self.spawned = []           # objects added by drones as they move (a hauler's mines)
         self.stars_taken = set()    # segments whose hint star has been scored (it stays on the track)
@@ -83,7 +85,6 @@ class Game:
         self.dive = 0.0         # how far the track has tipped downhill lately (< 0: uphill)
         self.steer = 0.0
         self.t = 0.0
-        self.dt = 0.0
         self.sparks = []
         self.flat = 0.0         # 0 in the tube, 1 on the flat floor of an open section
         self.off_line = 0.0     # 0 on the fast line (or on a straight), 1 far off it in a bend
@@ -124,7 +125,7 @@ class Game:
         self.prev_z = self.gate_from = self.sled_z
         self.theta = self.omega = self.roll = self.dive = self.flat = self.off_line = 0.0
         self.speed = max(self.speed, self.max_speed)
-        self.bullets, self.effects, self.sparks, self.lock = [], [], [], None
+        self.beams, self.effects, self.sparks, self.lock = [], [], [], None
 
     @property
     def gate_progress(self):
@@ -175,7 +176,6 @@ class Game:
 
     # -------------------------------------------------------------- update
     def update(self, dt, controls):
-        self.dt = dt            # the last frame's length (developer mode's aim marks)
         self.t += dt
         self.race_t += dt
         if self.skipping is not None:
@@ -192,7 +192,7 @@ class Game:
         seg = int(pz // SEG)
         self._steer(dt, controls.steer, pz, seg)
         self.aim += max(-AIM_RATE * dt, min(AIM_RATE * dt, controls.aim - self.aim))
-        self.lock = self._target(pz, dt)
+        self.lock = self._target(pz)
         self._shoot(dt, controls.fire, pz)
         self._objects(dt, pz)
         self._hint_stars(pz)
@@ -316,32 +316,82 @@ class Game:
         self.dive -= self.dive * min(1.0, dt / DIVE_SETTLE)
 
     def _shoot(self, dt, fire, pz):
+        """Fire a volley of laser pulses when fire is set (once per Space press, see app.py;
+        no sooner than FIRE_INTERVAL after the last): a beam from each gun that strikes at
+        once, ending on the first drone in its way (see _beam_target), and glows for BEAM_TIME.
+        The drones are where they are on screen."""
         self.cooldown -= dt
+        for b in self.beams:
+            b["age"] += dt
+        self.beams = [b for b in self.beams if b["age"] < b["life"]]
         if fire and self.cooldown <= 0:
             self.cooldown = FIRE_INTERVAL
-            v = self.speed + BULLET_SPEED
+            z0 = pz + MUZZLE
             for side in (-GUN_SPREAD, GUN_SPREAD):              # twin guns, side by side
                 x, y = wall_xy(self.theta, side, 1.0, True, self.flat)
                 # The lock tube picked the target (from the sled's middle): each gun then aims
                 # straight at it, even if from its own side the drone is outside the tube.
-                aimed = self.lock and self._intercept(self.lock, x, y, pz + MUZZLE, v, dt, zone=False)
+                aimed = self.lock and self._intercept(self.lock, x, y, z0, zone=False)
                 if aimed:                                       # locked: straight at the drone
                     vx, vy = aimed
                 else:                                           # free: along the slope, Up / Down aim
                     vx, vy = self.free_aim(side, x, y)
-                self.bullets.append({"z": pz + MUZZLE, "pz": pz + MUZZLE, "x": x, "y": y,
-                                     "vx": vx, "vy": vy, "v": v, "life": BULLET_LIFE})
+                o = self._beam_target(x, y, vx, vy, z0)
+                # The beam follows the guns while it glows: kept as its gun and its drift.
+                self.beams.append({"side": side, "vx": vx, "vy": vy, "age": 0.0, "life": BEAM_TIME,
+                                   "end": o and o["z"]})
+                if o:
+                    self._zap(o)
             self.audio.play("shot")
-        for b in self.bullets:
-            b["pz"] = b["z"]
-            self._fly(b, b["v"] * dt)
-            b["life"] -= dt
-        self.bullets = [b for b in self.bullets if b["life"] > 0]
+
+    def _beam_at(self, x0, y0, vx, vy, z0, z):
+        """Where a beam from (x0, y0) at depth z0 with drift (vx, vy) is at depth z, in the
+        cross-section frame: its start, plus its drift over the distance, plus the track's
+        turning under it (the same whatever the drift). Walls don't stop it."""
+        tx, ty = self._drift(z0, z)
+        k = (z - z0) / SEG
+        return x0 + vx * k + tx, y0 + vy * k + ty
+
+    def _drone_xy(self, o):
+        """Drone o's middle in the cross-section frame, where it is now (as _objects places it)."""
+        flat = self.track.open[int(o["z"] // SEG)]
+        return wall_xy(o["a"], 0.0, drones.height(o), True, 1.0 if flat else 0.0)
+
+    def _beam_target(self, x0, y0, vx, vy, z0, gone=()):
+        """The first drone a beam from (x0, y0) at depth z0 with drift (vx, vy) meets, within
+        BEAM_REACH: one whose middle it passes within the hit radius of (a warden too, which
+        it glances off). None if it meets none. Drones whose ids are in gone are skipped."""
+        end = min(z0 + BEAM_REACH, (len(self.track.open) - 1) * SEG)
+        best = None
+        for o in self.track.objects:
+            z = o["z"]
+            if (o["kind"] != "drone" or not z0 < z < end or (best and z >= best["z"])
+                    or id(o) in gone or drones.harmless(o)):
+                continue
+            bx, by = self._beam_at(x0, y0, vx, vy, z0, z)
+            ox, oy = self._drone_xy(o)
+            if math.hypot(bx - ox, by - oy) < DRONE_HIT_R + drones.reach(o):
+                best = o
+        return best
+
+    def _zap(self, o):
+        """Drone o hit by a beam: downed (or a piece of it), or, a warden, sparks."""
+        z, high = o["z"], drones.height(o)
+        if drones.armoured(o):                              # it glances off
+            self.effects.append({"z": z, "a": o["a"], "age": 0.0, "h": high, **SPARK})
+            self.audio.play("spark")
+            return
+        self.effects.append({"z": z, "a": o["a"], "age": 0.0, "h": high})
+        self.audio.play("boom")
+        if drones.hit(o):                                   # downed (or only a piece of it)
+            self.track.objects.remove(o)
+            self.score += 500
+            self.drones_down += 1
 
     def free_aim(self, side, x, y):
-        """Drift (vx, vy) of a shot from the gun at side (at x, y) with nothing locked on:
+        """Drift (vx, vy) of a beam from the gun at side (at x, y) with nothing locked on:
         along the slope, raised or lowered by the Up / Down aim, each way up to its own angle.
-        They fly straight: in a bend or on a slope the tunnel turns away under them."""
+        Beams are straight: in a bend or on a slope the tunnel turns away from them."""
         ux, uy = wall_xy(self.theta, side, 2.0, True, self.flat)
         ux, uy = ux - x, uy - y                                    # one unit up, for the sled
         most = AIM_UP if self.aim > 0 else AIM_DOWN                # full aim's angle that way
@@ -349,24 +399,9 @@ class Game:
         return ux * lift, uy * lift
 
     # ------------------------------------------------------------ lock-on
-    def _drone_later(self, o, wait, dt):
-        """Where drone o will be after wait seconds: depth and cross-section point.
-
-        Mirrors the drone's moves in _objects (forward at its share of top speed, swaying
-        on its sine). Shots and drones both move in the frame a shot is fired, but the drone's
-        sway reads the clock already advanced for that frame, hence the - dt.
-        """
-        z = o["z"] + o.get("v", DRONE_SPEED) * self.max_speed * wait
-        a = o["a0"] + o["amp"] * math.sin((self.t + wait - dt) * o["w"] + o["ph"])
-        flat = self.track.open[int(z // SEG)]
-        if flat:
-            lim = floor_limit(1.0, self.track.hw_at(z))
-            a = max(-lim, min(lim, a))
-        return z, wall_xy(a, 0.0, drones.height(o), True, 1.0 if flat else 0.0)
-
     def _drift(self, z0, z1):
-        """How far a straight shot fired with no drift from z0 moves off its start in the
-        cross-section frame by z1 (the track turning under it), as _fly would move it."""
+        """How far a straight line (a beam) with no drift from z0 moves off its start in the
+        cross-section frame by z1 (the track turning under it), as _fly moves a point."""
         tr = self.track
         x = y = vx = vy = 0.0
         z = z0
@@ -381,111 +416,70 @@ class Game:
                 vy -= tr.pitch[s]
         return x, y
 
-    def _intercept(self, o, x0, y0, z0, v, dt, zone=True):
-        """Drift (vx, vy) for a straight shot from (x0, y0) at depth z0, speed v, that meets
-        drone o; None if (with zone) the drone will be outside the lock tube (LOCK_WIDTH round
-        the straight line from (x0, y0), from the front of the sled's crash box to LOCK_RANGE
-        ahead of it), the shot
-        hits a wall on the way or can't catch it in time.
 
-        A shot's place at any depth is its start, plus its drift times the distance, plus
-        the track's turning (the same whatever the drift): solving for the drift is exact.
-        """
-        closing = v - o.get("v", DRONE_SPEED) * self.max_speed
-        if closing <= 0:
+    def _intercept(self, o, x0, y0, z0, zone=True):
+        """Drift (vx, vy) for a beam from (x0, y0) at depth z0 that goes through drone o's
+        middle; None if (with zone) the drone is outside the lock tube (LOCK_WIDTH round the
+        straight line from (x0, y0), from the front of the sled's crash box to LOCK_RANGE
+        ahead of it). A beam's place at any depth is its start, plus its drift times the
+        distance, plus the track's turning: solving for the drift is exact."""
+        z1 = o["z"]
+        if z1 <= z0:
             return None
-        wait = (o["z"] - z0) / closing
-        if not 0 < wait < BULLET_LIFE - 0.05:
-            return None
-        z1, (tx, ty) = self._drone_later(o, wait, dt)
-        segs = (z1 - z0) / SEG
+        tx, ty = self._drone_xy(o)
         cx, cy = self._drift(z0, z1)
-        ox, oy = tx - x0 - cx, ty - y0 - cy         # how far off the guns' straight line it will be
+        ox, oy = tx - x0 - cx, ty - y0 - cy         # how far off the guns' straight line it is
         if zone and (not self.sled_z + CRASH_FRONT < z1 < self.sled_z + LOCK_RANGE
                      or math.hypot(ox, oy) > LOCK_WIDTH):
             return None                             # outside the lock tube
-        vx, vy = ox / segs, oy / segs
-        # A clear line of fire: the shot stays inside the tube all the way.
-        b = {"z": z0, "x": x0, "y": y0, "vx": vx, "vy": vy, "life": 1.0}
-        while b["z"] < z1 and b["life"] > 0:
-            self._fly(b, min(SEG, z1 - b["z"]))
-        return (vx, vy) if b["life"] > 0 else None
+        segs = (z1 - z0) / SEG
+        return ox / segs, oy / segs
 
-    def auto_can_hit(self, o, dt):
+    def auto_can_hit(self, o):
         """True if the auto-aim could hit drone o from where the sled is, whether it is on or
-        not: in lock range, and a straight shot from the sled's middle meets it inside the lock
-        tube, in its life, with nothing in the way (the test _target makes)."""
+        not: in lock range, and a beam from the sled's middle meets it inside the lock tube
+        (the test _target makes)."""
         pz = self.sled_z
         if not pz + CRASH_FRONT < o["z"] < pz + LOCK_RANGE:
             return False
         x, y = wall_xy(self.theta, 0.0, 1.0, True, self.flat)
-        return bool(self._intercept(o, x, y, pz + MUZZLE, self.speed + BULLET_SPEED, dt))
+        return bool(self._intercept(o, x, y, pz + MUZZLE))
 
-    def free_hits(self, dt):
-        """The drones a volley of free shots fired now would down, as ids, whether the guns
-        are on free shots or not. Drone by drone, the nearest first (in the track's order when
-        level, as _objects goes through them): the first shot still flying whose place, when
-        it reaches the drone's depth (the drone moving on meanwhile, as in _intercept), is
-        within the hit radius of the drone's middle downs it and is spent; the other flies on.
-        A shot ends at a wall or when its life runs out."""
+    def free_hits(self):
+        """The drones a volley of free beams fired now would down, as ids, whether the guns
+        are on free aim or not: each gun's beam downs the first drone it meets (as _shoot
+        fires them, the second gun's past what the first downed); a warden stops it."""
         z0 = self.sled_z + MUZZLE
-        v = self.speed + BULLET_SPEED
-        objs = self.track.objects
-        targets = sorted((k for k, o in enumerate(objs)
-                          if o["kind"] == "drone" and o["z"] > z0 and not drones.harmless(o)
-                          and not drones.armoured(o)),
-                         key=lambda k: (objs[k]["z"], k))
-        shots = []                                  # each gun's shot, in the order they are fired
+        hits = set()
         for side in (-GUN_SPREAD, GUN_SPREAD):
             x, y = wall_xy(self.theta, side, 1.0, True, self.flat)
-            vx, vy = self.free_aim(side, x, y)
-            shots.append({"z": z0, "x": x, "y": y, "vx": vx, "vy": vy, "life": 1.0})
-        hits = set()
-        end = (len(self.track.open) - 1) * SEG     # the end of the track generated so far
-        for k in targets:
-            o = objs[k]
-            closing = v - o.get("v", DRONE_SPEED) * self.max_speed
-            if closing <= 0:
-                continue
-            wait = (o["z"] - z0) / closing
-            if wait >= BULLET_LIFE:
-                continue                            # out of the shots' reach
-            if o["z"] + o.get("v", DRONE_SPEED) * self.max_speed * wait >= end:
-                break                               # it would meet the shots past the track made so far
-            z1, (tx, ty) = self._drone_later(o, wait, dt)
-            for b in shots:
-                while b["z"] < z1 and b["life"] > 0:
-                    self._fly(b, min(SEG, z1 - b["z"]))
-            for b in shots:
-                if b["life"] > 0 and math.hypot(b["x"] - tx, b["y"] - ty) < DRONE_HIT_R + drones.reach(o):
-                    hits.add(id(o))
-                    b["life"] = 0                   # spent on this drone
-                    break
+            o = self._beam_target(x, y, *self.free_aim(side, x, y), z0, gone=hits)
+            if o and not drones.armoured(o):
+                hits.add(id(o))
         return hits
 
-    def _target(self, pz, dt):
-        """The drone to lock on to: the nearest one ahead in range that a straight shot from
-        the middle of the sled can reach, roughly in front and in plain sight; none with the
-        auto-aim off (AUTO_AIM)."""
+    def _target(self, pz):
+        """The drone to lock on to: the nearest one ahead in range that a beam from the middle
+        of the sled can reach, roughly in front; none with the auto-aim off (AUTO_AIM)."""
         if not AUTO_AIM:
             return None
         x, y = wall_xy(self.theta, 0.0, 1.0, True, self.flat)
-        v = self.speed + BULLET_SPEED
         ahead = sorted((o for o in self.track.objects if o["kind"] == "drone" and not drones.harmless(o)
                         and not drones.armoured(o)
                         and pz + CRASH_FRONT < o["z"] < pz + LOCK_RANGE), key=lambda o: o["z"])
         for o in ahead:
-            if self._intercept(o, x, y, pz + MUZZLE, v, dt):
+            if self._intercept(o, x, y, pz + MUZZLE):
                 return o
         return None
 
     def _fly(self, b, dz):
-        """Move a bullet dz along the track in a straight line, so it does not follow the bends.
+        """Move point b ({z, x, y, vx, vy, life}) dz along a straight line, so it does not
+        follow the bends (the aim tuner traces beams with it, to see where they leave the tube).
 
-        Bullets live in the cross-section frame, which turns with the track: x, y is the offset
-        from the tube centre and vx, vy its drift per segment. A shot leaves along the slope
-        where it was fired (raised by the aim); at each ring the track turns by curv / pitch,
-        so the straight shot drifts that much the other way. Hitting the wall ends it.
+        It lives in the cross-section frame, which turns with the track: x, y is the offset
+        from the tube centre and vx, vy its drift per segment. At each ring the track turns by
+        curv / pitch, so the straight line drifts that much the other way. Outside the tube
+        (past a wall or the floor), its life is set to 0.
         """
         tr = self.track
         z, end = b["z"], b["z"] + dz
@@ -545,22 +539,6 @@ class Game:
                 if flat:
                     lim = floor_limit(1.0, tr.hw_at(z))
                     o["a"] = max(-lim, min(lim, o["a"]))
-                ox, oy = wall_xy(o["a"], 0.0, high, True, 1.0 if flat else 0.0)
-                for b in self.bullets:
-                    if (b["life"] > 0 and b["pz"] - 2 <= z <= b["z"] + 2
-                            and math.hypot(b["x"] - ox, b["y"] - oy) < DRONE_HIT_R + reach):
-                        b["life"] = 0
-                        if armoured:                        # it glances off
-                            self.effects.append({"z": z, "a": o["a"], "age": 0.0, "h": high, **SPARK})
-                            self.audio.play("spark")
-                            break
-                        self.effects.append({"z": z, "a": o["a"], "age": 0.0, "h": high})
-                        self.audio.play("boom")
-                        if drones.hit(o):                   # downed (or only a piece of it)
-                            alive = False
-                            self.score += 500
-                            self.drones_down += 1
-                        break
                 if (alive and high < drones.CRASH_HIGH and -CRASH_BACK < z - pz < CRASH_FRONT
                         and lat_dist(o["a"], self.theta, flat) < CRASH_WIDTH + reach):
                     if armoured:                        # nothing downs it: the sled goes through

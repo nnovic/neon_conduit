@@ -21,7 +21,8 @@ drones, and reach the next gate before the clock runs out.
   - *ground-level*: a flat road between kerbs, past a neon city, desert dunes or a glacier;
   - *in the air*: a see-through wireframe tube with a planet far below.
 - **Sliding doors** close the tube off behind each outdoor run, opening as you arrive.
-- **Boost pads, drones and twin guns**, with Up / Down to aim your shots.
+- **Boost pads, drones and twin laser guns**, with Up / Down to aim: each volley is a pair of
+  beams that strike at once, out to the vanishing point, each stopping on the first drone it meets.
 - **A tally, bottom left**, of the stars, boost pads and drones you have taken, each a count by
   its picture. As a song starts, its title drops into that corner, pushing the tally down
   out of sight for a while.

@@ -75,6 +75,11 @@ These were settled with the user; don't change them without asking.
   each a count beside a picture (no words). The song panel drops in from above and pushes
   the tally down off the screen, and the other way round as it goes.
 
+### Guns
+- The twin guns fire laser pulses, not bullets: each volley is two straight beams that strike
+  at once (no travel time), drawn from the guns out to their vanishing point, each ending on
+  the first drone it meets (a warden stops it with sparks). Walls don't stop a beam.
+
 ### Drones
 - Neon Conduit has drones, not "enemies". Each kind of drone is a module of its own in
   `neon_conduit/drones/` (when the random track brings it, its set-up, moves and look; the

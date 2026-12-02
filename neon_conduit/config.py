@@ -120,10 +120,11 @@ AIM_UP = 15.0           # full aim raises free shots by this angle (Down key), i
 AIM_DOWN = 4.5          # ...and lowers them by this one (Up key)
 AIM_RATE = 4.0          # how fast the aim swings, in full ranges per second
 GUN_SPREAD = 0.7        # each twin gun sits this far left / right of the sled's middle
-FIRE_INTERVAL = 0.16    # seconds between two volleys while Space is held
-BULLET_SPEED = 600.0    # shots fly this much faster than the sled was going when they left
-BULLET_LIFE = 0.9       # seconds before a shot fizzles out
-MUZZLE = 3.0            # shots leave the guns this far ahead of the sled's position (world units)
+# The guns fire laser pulses: a volley is two straight beams, one per gun, that strike at once
+# all along their length (no travel time, no lead), each ending on the first drone it meets.
+FIRE_INTERVAL = 0.16    # the least seconds between two volleys (one volley per Space press)
+BEAM_TIME = 0.12        # seconds a beam glows after it is fired, thinning out
+MUZZLE = 3.0            # beams leave the guns this far ahead of the sled's position (world units)
 # The guns lock on to a drone inside a tube round their line of fire (straight ahead from
 # the sled's middle), from the front of the sled's crash box (CRASH_FRONT, below) to the lock
 # range: a drone already hitting the sled is no target.
@@ -138,7 +139,7 @@ CRASH_BACK = 2.5        # how far behind...
 CRASH_FRONT = 5.5       # ...and ahead it reaches...
 CRASH_WIDTH = 2.5       # ...and to either side, along the wall
 # The guns, their lock-on and the crash zone can be tuned on a test bench with
-# tools/aim_tuner.py, which writes them back here (with AIM_*, BULLET_* and GUN_SPREAD).
+# tools/aim_tuner.py, which writes them back here (with AIM_*, BEAM_TIME and GUN_SPREAD).
 DRONE_SPEED = 0.5       # drones fly forward at this fraction of top speed
 RING_DRONES = 12        # the tutorial's ring of drones: this many, evenly round the tube
                         # (closer than a sled's width apart: no way through but to shoot one)

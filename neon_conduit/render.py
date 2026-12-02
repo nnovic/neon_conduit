@@ -11,8 +11,8 @@ import random
 import pygame
 
 from . import config
-from .config import (BULLET_LIFE, BOOST_FOCAL, BOOST_WARP, FLOOR_HW, PLAYER_D, BOOST_HW, CAM_H, CAM_LAG, DOOR_OPEN_AT, DOOR_SLIDE, DRAW, FLOOR_A, FLOOR_Y,
-                     FOCAL, HORIZON, LINE_HW, NEAR, R, SEG, SIDES,
+from .config import (BOOST_FOCAL, BOOST_WARP, FLOOR_HW, PLAYER_D, BOOST_HW, CAM_H, CAM_LAG, DOOR_OPEN_AT, DOOR_SLIDE, DRAW, FLOOR_A, FLOOR_Y,
+                     FOCAL, HORIZON, LINE_HW, MUZZLE, NEAR, R, SEG, SIDES,
                      SKY_RISE_GAIN, SKY_RISE_MAX, SLED_HW, SPEED_CAP, STAR_R,
                      STAR_REACH, STAR_STRETCH, WALL_H, WALL_T)
 from .geometry import (FLOOR_SIDES, OPEN_X, SIDE_A, SIDE_COS, SIDE_LIGHT, SIDE_MID, SIDE_R, SIDE_SIN,
@@ -94,7 +94,14 @@ def ring_around(inner, outer):
 
 GATE_FACE = ring_around(TUBE_XS, GATE_SLAB)                     # the slab's face, mouth cut out
 GATE_COLLAR_RING = ring_around(TUBE_XS, [(x * GATE_COLLAR, y * GATE_COLLAR) for x, y in TUBE_XS])
-TRACER = 11.0               # a shot's tracer trails this far behind it along its path (world units)
+BEAM_GLOW = (255, 200, 50)  # a laser beam's glow...
+BEAM_CORE = (255, 255, 220) # ...and its white-hot core
+BEAM_W = 7                  # the glow's width as a beam is fired, in pixels (the core's: a third
+                            # of it), thinning to nothing as the beam fades (BEAM_TIME)
+BEAM_SPAN = 40.0            # a beam's line on screen is read from two of its points this far
+                            # apart (world units, within the tube drawn)...
+BEAM_FAR = 1e5              # ...and drawn on to this depth: as good as its vanishing point...
+BEAM_STEPS = 24             # ...as this many pieces (the boost's warp bends it a little)
 FLAME_BASE = 0.4            # exhaust flame length when standing still
 FLAME_STRETCH = 3.0         # ...plus this much at top cruising speed
 FLAME_BOOST = 2.2           # ...and the stretch is this much longer while boosting
@@ -181,8 +188,6 @@ class Renderer:
                 if o.get("kind") == "boost":
                     si = max(base, si)          # a pad half behind the camera: draw what is left
                 buckets.setdefault(si, []).append(o)
-        for b in game.bullets:
-            buckets.setdefault(int(b["z"] // SEG), []).append(b)
         for e in game.effects:
             if "follow" not in e:                   # bursts riding on the sled are drawn with it
                 buckets.setdefault(int(e["z"] // SEG), []).append(e)
@@ -217,6 +222,7 @@ class Renderer:
                     self._bulkhead(frames, i, si, max(0.0, i - frac) / DRAW)
                 self._door(frames[i], si, max(0.0, i - frac) / DRAW)
 
+        self._beams(game)
         self._sled(game)
         if config.DEVELOPER_MODE:
             self._hit_marks(game)
@@ -492,36 +498,45 @@ class Renderer:
                 k = p[2] * o.get("size", 1.0)
                 pygame.draw.circle(scr, mix(c0, c1, t), p[:2],
                                    max(2, k * (0.6 + 3.5 * t)), max(1, int(k * 0.5 * (1 - t)) + 1))
-        else:                                                 # bullet
-            pts = [p for p in (self.proj_xy(*q) for q in self._tracer(o)) if p]
-            if len(pts) > 1:
-                w = max(4, int(pts[0][2] * 0.26))
-                line = [p[:2] for p in pts]
-                pygame.draw.lines(scr, (255, 220, 60), False, line, w)
-                pygame.draw.lines(scr, (255, 255, 210), False, line, max(2, w // 2))
 
-    def _tracer(self, b):
-        """Points (z, x, y) of shot b's tracer: from the shot back along the path it flew,
-        TRACER long (less for a shot just fired: it starts at the guns). A shot flies
-        straight, but the tube turns under it at each ring (Game._fly), so going back over
-        a ring takes that turn off again: the trail bends there, as the shot's path does."""
-        tr = self.game.track
-        z, x, y, vx, vy = b["z"], b["x"], b["y"], b["vx"], b["vy"]
-        end = z - min(TRACER, b["v"] * (BULLET_LIFE - b["life"]))
-        pts = [(z, x, y)]
-        if z > end and z % SEG == 0 and z > 0:                # right on a ring: its turn is in
-            vx += tr.curv[int(z // SEG) - 1]
-            vy += tr.pitch[int(z // SEG) - 1]
-        while z > end:
-            ring = math.ceil(z / SEG) - 1                     # the ring at or just behind z
-            back = max(end, ring * SEG)
-            x -= vx * (z - back) / SEG
-            y -= vy * (z - back) / SEG
-            z = back
-            pts.append((z, x, y))
-            if z > end and ring > 0:                          # back over that ring: undo its turn
-                vx += tr.curv[ring - 1]
-                vy += tr.pitch[ring - 1]
+    def _beams(self, game):
+        """The laser beams glowing from the guns, drawn over the world: each from its gun's
+        muzzle, as the guns are now, to the drone it hit or on to its vanishing point."""
+        z0 = game.sled_z + MUZZLE
+        for b in game.beams:
+            x, y = wall_xy(game.theta, b["side"], 1.0, True, game.flat)
+            line = self.beam_line(z0, x, y, b["vx"], b["vy"], b["end"])
+            if len(line) < 2:
+                continue
+            w = max(1, round(BEAM_W * (1 - b["age"] / b["life"])))
+            pygame.draw.lines(self.screen, BEAM_GLOW, False, line, w)
+            pygame.draw.lines(self.screen, BEAM_CORE, False, line, max(1, w // 3))
+
+    def beam_line(self, z0, x, y, vx, vy, end=None):
+        """Screen points of a straight beam from cross-section point (x, y) at depth z0 with
+        drift (vx, vy), up to depth end, or with end None on to its vanishing point; [] if it
+        can't be seen. The view draws the tube's centre turning just as the beam drifts back
+        from it, so in the camera's frame the beam is a straight line: read from two points,
+        it is drawn at any depth d at scale(d) times its place there."""
+        game = self.game
+        za = max(z0, game.cam_z + NEAR + 0.5)
+        zb = za + BEAM_SPAN
+        q = []
+        for z in (za, zb):
+            p = self.proj_xy(z, *game._beam_at(x, y, vx, vy, z0, z))
+            if not p:
+                return []
+            q.append(((p[0] - self.pcx) / p[2], (p[1] - self.pcy) / p[2]))
+        da = za - game.cam_z
+        far = end - game.cam_z if end is not None else BEAM_FAR
+        if far <= da:
+            return []
+        pts = []
+        for i in range(BEAM_STEPS + 1):
+            d = da * (far / da) ** (i / BEAM_STEPS)
+            u, k = (d - da) / BEAM_SPAN, self.scale(d)
+            pts.append((self.pcx + k * (q[0][0] + (q[1][0] - q[0][0]) * u),
+                        self.pcy + k * (q[0][1] + (q[1][1] - q[0][1]) * u)))
         return pts
 
     def _hint_stars(self, tr, si):
@@ -865,14 +880,14 @@ class Renderer:
 
     def _hit_marks(self, game):
         """A crosshair on every drone the guns could hit now (developer mode), whichever way
-        they aim: a green ring if a volley of free shots fired now would down it, four pink
+        they aim: a green ring if a volley of free beams fired now would down it, four pink
         ticks pointing in at its middle if the auto aim could hit it; both if both could."""
-        free = game.free_hits(game.dt)
+        free = game.free_hits()
         for o in game.track.objects:
             if o["kind"] != "drone":
                 continue
             by_free = id(o) in free
-            by_auto = game.auto_can_hit(o, game.dt)
+            by_auto = game.auto_can_hit(o)
             if not (by_free or by_auto):
                 continue
             p = self.proj(o["z"], o["a"], 0.0, 1.5, True)
