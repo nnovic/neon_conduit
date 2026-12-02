@@ -64,6 +64,10 @@ SHOT = (255, 255, 160)
 MIN_LOCK_RANGE = 20.0       # the lock range slider's lowest value, world units (see main)...
 MAX_LOCK_RANGE = 60.0       # ...and its highest
 PATH_STEP = 2.5            # free shots' paths are drawn as lines between points this far apart
+SHOT_ON = (150, 150, 100)   # past a path's end, its line drawn on to where the guns' lines meet...
+MEET_R = 4                  # ...marked there by a ring this big (pixels)
+VANISH_SPAN = 40.0          # the two depths a line of fire is projected at to find its vanishing
+                            # point are this far apart (world units, within the drawn tube)
 DRONE_R = 1.0               # a drone's half-size as the game draws it (world units)
 RED = (255, 60, 60)
 
@@ -120,6 +124,52 @@ def free_paths(game):
             pts.append((b["z"], b["x"], b["y"]))
         paths.append(pts)
     return paths
+
+
+def vanishing(renderer, game, x, y, vx, vy, z0):
+    """The race view's vanishing point of a straight shot from (x, y) at depth z0 with drift
+    (vx, vy): where its line, which the view shows straight, would end on the screen if it went
+    on for ever. The renderer shows the tube's centre turning as the shot drifts back from it,
+    so in the camera's frame the shot is a straight line P(d) = A + B d, drawn at
+    centre + f / d * P(d): it goes to centre + f B. B is read from two projected points.
+    None if the line cannot be projected (behind the camera)."""
+    b = {"z": z0, "x": x, "y": y, "vx": vx, "vy": vy, "life": 1.0}
+    z1 = max(z0, game.cam_z + 2.0)                      # in front of the camera
+    game._fly(b, z1 - z0)
+    a = renderer.proj_xy(z1, b["x"], b["y"])
+    game._fly(b, VANISH_SPAN)                           # walls don't stop it: life is ignored
+    c = renderer.proj_xy(z1 + VANISH_SPAN, b["x"], b["y"])
+    if not a or not c:
+        return None
+    pc = renderer.pcx, renderer.pcy
+    qa = [(a[i] - pc[i]) / a[2] for i in (0, 1)]        # camera frame, rotated to the screen
+    qc = [(c[i] - pc[i]) / c[2] for i in (0, 1)]
+    return tuple(pc[i] + renderer.f * (qc[i] - qa[i]) / VANISH_SPAN for i in (0, 1))
+
+
+def meeting(renderer, game, paths):
+    """Where the race view's two lines of fire (one per gun, paths from free_paths) seem to
+    meet: the crossing of their screen lines, from each muzzle to its vanishing point. With
+    the guns' lines parallel it is their shared vanishing point; if they cross no closer, each
+    stops at its own. A list of (start, end) screen points, one per gun, or [] if not shown."""
+    z0 = game.sled_z + game_mod.MUZZLE
+    lines = []
+    for side, pts in zip((-game_mod.GUN_SPREAD, game_mod.GUN_SPREAD), paths):
+        x, y = wall_xy(game.theta, side, 1.0, True, game.flat)
+        vp = vanishing(renderer, game, x, y, *game.free_aim(side, x, y), z0)
+        start = next((p[:2] for p in (renderer.proj_xy(*q) for q in pts) if p), None)
+        if vp is None or start is None:
+            return []
+        lines.append((start, vp))
+    (p, r), (q, s) = [((a[0], a[1]), (b[0] - a[0], b[1] - a[1])) for a, b in lines]
+    cross = r[0] * s[1] - r[1] * s[0]
+    if abs(cross) > 1e-9:
+        t = ((q[0] - p[0]) * s[1] - (q[1] - p[1]) * s[0]) / cross
+        u = ((q[0] - p[0]) * r[1] - (q[1] - p[1]) * r[0]) / cross
+        if 0 < t <= 1 and 0 < u <= 1:                   # they cross before the vanishing points
+            m = (p[0] + r[0] * t, p[1] + r[1] * t)
+            return [(lines[0][0], m), (lines[1][0], m)]
+    return lines
 
 
 def on_course(game, o):
@@ -422,9 +472,15 @@ def main():
 
         renderer.draw(game)
         # With free shots, the paths they would fly, one per gun, in the race and in the views.
+        # In the race, each line goes on (dimmer) past its path's end to where the two lines
+        # of fire seem to meet, a ring there.
         paths = []
         if not game_mod.AUTO_AIM:
             paths += [(pts, SHOT) for pts in free_paths(game)]
+            for (start, end), (pts, _) in zip(meeting(renderer, game, [p for p, _ in paths]), paths):
+                last = next((p[:2] for p in (renderer.proj_xy(*q) for q in reversed(pts)) if p), start)
+                pygame.draw.line(view, SHOT_ON, last, end, 1)
+                pygame.draw.circle(view, SHOT, (round(end[0]), round(end[1])), MEET_R, 1)
         for pts, col in paths:
             line = [p[:2] for p in (renderer.proj_xy(z, x, y) for z, x, y in pts) if p]
             if len(line) > 1:
