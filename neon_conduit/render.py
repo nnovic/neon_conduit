@@ -534,6 +534,11 @@ class Renderer:
             if not ends:
                 continue
             ((sx, sy), da), ((ex, ey), far) = ends
+            if b["end"] is None:
+                # Its vanishing point stays where it was on screen as it was fired, while the
+                # beam glows: in a turn the view swings, and the beams' meeting point would
+                # slide. (A beam that hit a drone ends on it, where it explodes.)
+                ex, ey = b.setdefault("vp", (ex, ey))
             left = 1 - b["age"] / b["life"]                 # it thins out as it fades
             length = math.hypot(ex - sx, ey - sy) or 1.0
             nx, ny = -(ey - sy) / length, (ex - sx) / length    # across the beam, on screen
