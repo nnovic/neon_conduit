@@ -309,18 +309,24 @@ class Renderer:
                 self.screen.set_at((int(sx), int(sy)), (b, b, b))
 
     def _centre_line(self, tr, base, frac):
-        """Tube centre line at each drawn ring, relative to the camera and tangent-aligned."""
+        """Tube centre line at each drawn ring, relative to the camera and tangent-aligned.
+
+        The tube turns by curv / pitch[s] at ring s + 1, as straight beams see it (Game._fly):
+        segment base + i heads dx, dy off the camera's segment. The camera's heading turns
+        smoothly across its segment (frac of the way to the next one's), so passing a ring
+        moves nothing on screen: the ship and the beams don't jump there."""
         rcx, rcy = [0.0] * (DRAW + 1), [0.0] * (DRAW + 1)
         x = y = dx = dy = 0.0
         sx0, sy0 = frac * tr.curv[base], frac * tr.pitch[base]
+        last = len(tr.curv) - 1
         for i in range(DRAW + 1):
             rcx[i] = x - sx0 * (i - frac)
             rcy[i] = y - sy0 * (i - frac)
             x += dx
             y += dy
-            if i > 0:
-                dx += tr.curv[base + i - 1]
-                dy += tr.pitch[base + i - 1]
+            s = min(base + i, last)
+            dx += tr.curv[s]
+            dy += tr.pitch[s]
         self.rcx, self.rcy = rcx, rcy
 
     def _centre(self, z):

@@ -403,12 +403,19 @@ class Game:
     def free_aim(self, side, x, y):
         """Drift (vx, vy) of a beam from the gun at side (at x, y) with nothing locked on:
         along the slope, raised or lowered by the Up / Down aim, each way up to its own angle.
-        Beams are straight: in a bend or on a slope the tunnel turns away from them."""
+        Beams are straight: in a bend or on a slope the tunnel turns away from them.
+
+        "Along the slope" turns smoothly from one segment's heading to the next's as the guns
+        cross it (frac of curv / pitch, as the camera turns: Renderer._centre_line), so a beam
+        doesn't swing in steps each time the guns pass a ring."""
         ux, uy = wall_xy(self.theta, side, 2.0, True, self.flat)
         ux, uy = ux - x, uy - y                                    # one unit up, for the sled
         most = AIM_UP if self.aim > 0 else AIM_DOWN                # full aim's angle that way
         lift = self.aim * math.tan(math.radians(most)) * SEG       # sideways drift per segment
-        return ux * lift, uy * lift
+        z0 = self.sled_z + MUZZLE
+        s = int(z0 // SEG)
+        frac = z0 / SEG - s                                        # how far across its segment
+        return ux * lift + frac * self.track.curv[s], uy * lift + frac * self.track.pitch[s]
 
     # ------------------------------------------------------------ lock-on
     def _drift(self, z0, z1):
