@@ -96,8 +96,14 @@ GATE_FACE = ring_around(TUBE_XS, GATE_SLAB)                     # the slab's fac
 GATE_COLLAR_RING = ring_around(TUBE_XS, [(x * GATE_COLLAR, y * GATE_COLLAR) for x, y in TUBE_XS])
 BEAM_GLOW = (255, 200, 50)  # a laser beam's glow...
 BEAM_CORE = (255, 255, 220) # ...and its white-hot core
-BEAM_W = 7                  # the glow's width as a beam is fired, in pixels (the core's: a third
-                            # of it), thinning to nothing as the beam fades (BEAM_TIME)
+BEAM_R = 0.12               # a beam's glow's half-width, in world units: drawn in perspective,
+                            # wide at the guns, a hairline far off (the core's: a third of it);
+                            # it thins to nothing as the beam fades (BEAM_TIME)
+BEAM_PIECES = 16            # a beam is drawn as this many pieces, narrowing with depth...
+BEAM_FOG = 0.8              # ...and fading into the fog like the tube, but at most this far
+                            # (0 none, 1 all): its far end still shows, faint
+FLARE_R = 1.3               # where a beam hits a drone it flares, this big round its middle
+                            # (world units, so smaller further off), shrinking as the beam fades
 BEAM_SPAN = 40.0            # a beam's line on screen is read from two of its points this far
                             # apart (world units, within the tube drawn)...
 BEAM_FAR = 1e5              # ...and drawn on to this depth: as good as its vanishing point
@@ -519,16 +525,53 @@ class Renderer:
 
     def _beams(self, game):
         """The laser beams glowing from the guns, drawn over the world: each from its gun's
-        muzzle, as the guns are now, to the drone it hit or on to its vanishing point."""
+        muzzle, as the guns are now, to the drone it hit or on to its vanishing point. For
+        depth, a beam narrows in perspective (as wide as a real one of half-width BEAM_R) and
+        fades into the fog with distance; it flares where it hits a drone."""
         z0 = game.sled_z + MUZZLE
+        scr = self.screen
         for b in game.beams:
             x, y = wall_xy(game.theta, b["side"], 1.0, True, game.flat)
-            line = self.beam_line(z0, x, y, b["vx"], b["vy"], b["end"])
-            if len(line) < 2:
+            ends = self.beam_ends(z0, x, y, b["vx"], b["vy"], b["end"])
+            if not ends:
                 continue
-            w = max(1, round(BEAM_W * (1 - b["age"] / b["life"])))
-            pygame.draw.lines(self.screen, BEAM_GLOW, False, line, w)
-            pygame.draw.lines(self.screen, BEAM_CORE, False, line, max(1, w // 3))
+            ((sx, sy), da), ((ex, ey), far) = ends
+            left = 1 - b["age"] / b["life"]                 # it thins out as it fades
+            length = math.hypot(ex - sx, ey - sy) or 1.0
+            nx, ny = -(ey - sy) / length, (ex - sx) / length    # across the beam, on screen
+            # Pieces evenly spread in depth (more of them near, where it is wide). On a
+            # straight line in perspective, depth d lies t of the way along, t as below.
+            span = 1 / da - 1 / far
+            prev = None
+            for j in range(BEAM_PIECES + 1):
+                d = da * (far / da) ** (j / BEAM_PIECES)
+                t = (1 / da - 1 / d) / span if span else 0.0
+                h = BEAM_R * self.scale(d) * left
+                cur = (sx + (ex - sx) * t, sy + (ey - sy) * t, h, d)
+                if prev:
+                    fog = BEAM_FOG * self._fog_at((prev[3] * cur[3]) ** 0.5)
+                    for col, k in ((BEAM_GLOW, 1.0), (BEAM_CORE, 1 / 3)):
+                        c = fogged(col, 1.0, fog, self.fog_col)
+                        h0, h1 = prev[2] * k, cur[2] * k
+                        if h0 < 0.6:                        # thinner than a pixel: a hairline
+                            pygame.draw.line(scr, c, prev[:2], cur[:2], 1)
+                        else:
+                            pygame.draw.polygon(scr, c, (
+                                (prev[0] + nx * h0, prev[1] + ny * h0), (cur[0] + nx * h1, cur[1] + ny * h1),
+                                (cur[0] - nx * h1, cur[1] - ny * h1), (prev[0] - nx * h0, prev[1] - ny * h0)))
+                prev = cur
+            if b["end"] is not None:                        # the flare on the drone hit
+                r = FLARE_R * self.scale(far) * left
+                fog = BEAM_FOG * self._fog_at(far)
+                if r >= 1:
+                    pygame.draw.circle(scr, fogged(BEAM_GLOW, 1.0, fog, self.fog_col), (ex, ey), r)
+                    pygame.draw.circle(scr, fogged(BEAM_CORE, 1.0, fog, self.fog_col), (ex, ey), r * 0.5)
+
+    @staticmethod
+    def _fog_at(d):
+        """How far into the fog (0 to 1) something d ahead of the camera is, as the tube's
+        segments are fogged (see draw)."""
+        return min(1.0, (max(0.0, d / SEG) / DRAW) ** 1.3 * 1.15)
 
     def beam_target(self, x, y, vx, vy, z0, gone=()):
         """The nearest drone a beam from (x, y) at depth z0 with drift (vx, vy), drawn on to
@@ -548,14 +591,20 @@ class Renderer:
                     or id(o) in gone or drones.harmless(o)):
                 continue
             p = self.proj(z, o["a"], 0.0, drones.height(o), True)
-            if p and _to_line(line, p) < max(2.0, p[2] * (1.0 + drones.reach(o))) + BEAM_W / 2:
+            if p and _to_line(line, p) < max(2.0, p[2] * (1.0 + drones.reach(o))) + BEAM_R * p[2]:
                 best = o
         return best
 
     def beam_line(self, z0, x, y, vx, vy, end=None):
-        """Screen points of a straight beam from cross-section point (x, y) at depth z0 with
-        drift (vx, vy), up to depth end, or with end None on to its vanishing point; [] if it
-        can't be seen. The view draws the tube's centre turning just as the beam drifts back
+        """The two screen points of beam_ends, [] if it can't be seen."""
+        ends = self.beam_ends(z0, x, y, vx, vy, end)
+        return [p for p, _ in ends] if ends else []
+
+    def beam_ends(self, z0, x, y, vx, vy, end=None):
+        """The ends on screen, with their depths ahead of the camera, ((x, y), d) twice, of a
+        straight beam from cross-section point (x, y) at depth z0 with
+        drift (vx, vy), up to depth end, or with end None on to its vanishing point; None if
+        it can't be seen. The view draws the tube's centre turning just as the beam drifts back
         from it, so in the camera's frame the beam is a straight line: read from two points,
         its place at any depth d is drawn at scale(d) times it. Only its two ends are drawn,
         joined straight: the boost's warp (see scale) would bend it, and a laser stays straight."""
@@ -566,17 +615,17 @@ class Renderer:
         for z in (za, zb):
             p = self.proj_xy(z, *game._beam_at(x, y, vx, vy, z0, z))
             if not p:
-                return []
+                return None
             q.append(((p[0] - self.pcx) / p[2], (p[1] - self.pcy) / p[2]))
         da = za - game.cam_z
         far = end - game.cam_z if end is not None else BEAM_FAR
         if far <= da:
-            return []
+            return None
         pts = []
         for d in (da, far):
             u, k = (d - da) / BEAM_SPAN, self.scale(d)
-            pts.append((self.pcx + k * (q[0][0] + (q[1][0] - q[0][0]) * u),
-                        self.pcy + k * (q[0][1] + (q[1][1] - q[0][1]) * u)))
+            pts.append(((self.pcx + k * (q[0][0] + (q[1][0] - q[0][0]) * u),
+                         self.pcy + k * (q[0][1] + (q[1][1] - q[0][1]) * u)), d))
         return pts
 
     def _hint_stars(self, tr, si):
