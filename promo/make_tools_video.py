@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the 40-second promo video of the tuning tools and editors, for social networks.
+"""Make the 32-second promo video of the tuning tools and editors, for social networks.
 
     python3 promo/make_tools_video.py [-o promo/neon_conduit_tuning_tools.mp4] [--only SCENE ...]
 
@@ -10,8 +10,7 @@ is being done with it, changing as the scene goes on. Encoding uses GStreamer (g
 with x264enc and mp4mux), as make_ad.py does. The scenes, in order:
 
     title card                       2.5 s
-    aim tool, auto aim               8 s    tunnel bent, lock width widened, drones downed
-    aim tool, free shot              8 s    aim raised and lowered, max angle up dragged
+    aim tool                         8 s    aim raised and lowered, max angle up dragged
     level editor                     8 s    the map, view dragged along the ruler, preview flying
     engine sound tool                5.5 s  speed pushed up, top-speed pitch changed
     sound mix tool                   5.5 s  race demo, two volumes moved
@@ -49,7 +48,7 @@ CARD_SEGMENT = 173          # the example level's segment the cards' background 
 FONT = os.path.join(REPO, "neon_conduit", "assets", "RussoOne-Regular.ttf")
 BITRATE = 9000              # kbit/s of the H.264 video
 PINK, CYAN, WHITE, BG = (255, 60, 170), (90, 220, 255), (235, 240, 255), (8, 9, 20)
-SCENES = ("title", "aim_auto", "aim_free", "level", "engine", "mix", "end")
+SCENES = ("title", "aim", "level", "engine", "mix", "end")
 
 
 class FakeClock:
@@ -245,45 +244,20 @@ def choice(ref, label, k):
 
 
 # -------------------------------------------------------------------- scenes
-def aim_auto(sink):
+def aim(sink):
     import aim_tuner
     ref = capture_panel()
-    rec = Recorder(sink, 240, "AUTO-AIM TEST BENCH",
-                   "A test bench for the guns: the sled stands still before a ring of drones, "
-                   "every gun setting on a slider")
-    take_over(rec)
-    rec.say(0, "Auto-fire on: the guns lock on to the drones ahead and shoot them down")
-    rec.key(2, pygame.K_f)
-    rec.say(30, "Bend the tunnel: the top and side views show the lock zone against the walls")
-    rec.move(30, 16, knob(ref, "tube bend"))
-    rec.move(48, 60, knob(ref, "tube bend", 0.3), drag=True)
-    rec.say(120, "Widen the lock zone: drones further off the line of fire become targets")
-    rec.move(120, 14, choice(ref, "page", 2))
-    rec.click(136, choice(ref, "page", 2))                  # the auto aim page
-    rec.move(140, 12, knob(ref, "lock width"))
-    rec.move(154, 34, knob(ref, "lock width", 9.0), drag=True)
-    rec.key(165, pygame.K_RETURN)                           # the ring of drones back
-    rec.say(195, "Slide round the tube: the lock-on follows the sled")
-    rec.hold(198, 236, pygame.K_RIGHT)
-    run(aim_tuner.main, rec)
-
-
-def aim_free(sink):
-    import aim_tuner
-    ref = capture_panel()
-    rec = Recorder(sink, 240, "FREE SHOT",
-                   "Without auto-aim the player aims by hand: see where the shots go, "
+    rec = Recorder(sink, 240, "AIM TEST BENCH",
+                   "A test bench for the guns: see where the laser beams go, "
                    "tune how far they can be aimed")
     take_over(rec)
-    rec.say(0, "Switch to free shot: each gun's path is drawn, in 3D and in the views")
-    rec.move(2, 14, choice(ref, "page", 1))
-    rec.click(18, choice(ref, "page", 1))                   # the free shot page
+    rec.say(0, "Each gun's line of fire is drawn, in 3D and in the views")
     rec.key(20, pygame.K_f)
     rec.say(40, "Aim up and down: green crosshairs mark the drones a volley would hit")
     rec.hold(42, 80, pygame.K_DOWN)                         # shots raised...
     rec.hold(90, 125, pygame.K_UP)                          # ...and lowered
     rec.key(128, pygame.K_RETURN)
-    rec.say(140, "Set the furthest angle up: the shots can climb steeper")
+    rec.say(140, "Set the furthest angle up: the beams can climb steeper")
     rec.move(140, 12, knob(ref, "max angle up"))
     rec.hold(152, 238, pygame.K_DOWN)
     rec.move(154, 46, knob(ref, "max angle up", 16.0), drag=True)

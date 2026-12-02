@@ -30,9 +30,8 @@ SHIP_WINDING = 1            # sign of a face's screen-space area when it faces t
 SHIP_WINDING_N = 1          # sign that turns the model's face normals outward
 _l = (-0.45, 0.8, -0.4)     # light: from above, a little left and behind
 SHIP_LIGHT = tuple(c / math.sqrt(sum(c * c for c in _l)) for c in _l)
-# Developer mode: a crosshair on each drone the guns could hit now, by either aim.
-HIT_MARK_FREE = (90, 255, 140)      # green ring: a volley of free shots fired now would down it
-HIT_MARK_AUTO = (255, 80, 160)      # pink ticks: the auto aim could hit it (as the lock-on brackets)
+# Developer mode: a crosshair on each drone a volley fired now would down.
+HIT_MARK = (90, 255, 140)           # its green ring
 HIT_MARK_SIZE = 1.6                 # ring radius, times the drone's projected scale
 HIT_MARK_MIN = 7.0                  # smallest ring radius, in pixels (far drones)
 # The bulkhead round a door at the end of an outdoor run: a thick slab with the door set
@@ -244,7 +243,6 @@ class Renderer:
         self._sled(game)
         if config.DEVELOPER_MODE:
             self._hit_marks(game)
-            self._reticle(game)
         self._sparks(game)
         if game.flash > 0:
             veil = pygame.Surface((self.w, self.h))
@@ -952,44 +950,16 @@ class Renderer:
             col = neon if shield else MATERIALS.get(mat, DEFAULT)[0]
             pygame.draw.lines(scr, col, False, [scr_pts[i][:2] for i in idx], 3 if shield else 2)
 
-    def _reticle(self, game):
-        """Corner brackets round the drone the guns are locked on to (developer mode)."""
-        o = game.lock
-        p = o and self.proj(o["z"], o["a"], 0.0, 1.5, True)
-        if not p:
-            return
-        x, y = p[0], p[1]
-        s = max(10.0, p[2] * 2.4) * (1.0 + 0.08 * math.sin(game.t * 14))
-        k = s * 0.45                                             # bracket arm length
-        col = (255, 80, 160)
-        for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-            cx, cy = x + dx * s, y + dy * s
-            pygame.draw.lines(self.screen, col, False,
-                              ((cx - dx * k, cy), (cx, cy), (cx, cy - dy * k)), 2)
-
     def _hit_marks(self, game):
-        """A crosshair on every drone the guns could hit now (developer mode), whichever way
-        they aim: a green ring if a volley of free beams fired now would down it, four pink
-        ticks pointing in at its middle if the auto aim could hit it; both if both could."""
-        free = game.free_hits()
+        """A green ring on every drone a volley fired now would down (developer mode)."""
+        hits = game.volley_hits()
         for o in game.track.objects:
-            if o["kind"] != "drone":
+            if o["kind"] != "drone" or id(o) not in hits:
                 continue
-            by_free = id(o) in free
-            by_auto = game.auto_can_hit(o)
-            if not (by_free or by_auto):
-                continue
-            p = self.proj(o["z"], o["a"], 0.0, 1.5, True)
-            if not p:
-                continue
-            x, y = p[0], p[1]
-            r = max(HIT_MARK_MIN, p[2] * HIT_MARK_SIZE)
-            if by_free:
-                pygame.draw.circle(self.screen, HIT_MARK_FREE, (int(x), int(y)), int(r), 2)
-            if by_auto:
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    pygame.draw.line(self.screen, HIT_MARK_AUTO, (x + dx * r * 1.6, y + dy * r * 1.6),
-                                     (x + dx * r * 0.5, y + dy * r * 0.5), 2)
+            p = self.proj(o["z"], o["a"], 0.0, drones.height(o), True)
+            if p:
+                r = max(HIT_MARK_MIN, p[2] * HIT_MARK_SIZE)
+                pygame.draw.circle(self.screen, HIT_MARK, (int(p[0]), int(p[1])), int(r), 2)
 
     def _sparks(self, game):
         proj = self.proj

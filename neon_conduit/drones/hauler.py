@@ -32,7 +32,7 @@ SHADOW = (8, 8, 16)             # ...and its shadow on the surface under it
 
 
 def setup(o, rng):
-    o.update(a0=rng.uniform(-0.6, 0.6), v=FAR_SPEED, phase="far", flash=0.0, mine=True)
+    o.update(a0=rng.uniform(-0.6, 0.6), phase="far", flash=0.0, mine=True)
     o["a"] = o["a0"]
 
 
@@ -60,8 +60,6 @@ def move(o, game, dt, pz):
             game.spawned.append(new("mine", o["z"], None, a0=o["a"], h=HIGH))
     o["flash"] = max(0.0, o["flash"] - dt)
     o["z"] += vel * dt
-    o["a0"], o["amp"] = o["a"], 0.0             # as the lock-on and shot preview read it
-    o["v"] = vel / game.max_speed
     return True
 
 

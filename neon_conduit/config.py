@@ -2,7 +2,7 @@
 import math
 import os
 
-DEVELOPER_MODE = False  # True draws the fast line through bends on the track, the guns' lock-on, and the drones they could hit
+DEVELOPER_MODE = False  # True draws the fast line through bends on the track, and the drones the guns could hit
 
 # ----------------------------------------------------------------- screen
 SCREEN = (1024, 640)
@@ -115,7 +115,6 @@ STAR_SCORE = 25         # points for riding through one
 # ---------------------------------------------------------------- objects
 SLED_HW = 1.5           # half-widths, in world units
 BOOST_HW = 2.2
-AUTO_AIM = False        # the guns lock on to drones (True), or shoot straight, aimed with Up / Down (False)
 AIM_UP = 15.0           # full aim raises free shots by this angle (Down key), in degrees...
 AIM_DOWN = 4.5          # ...and lowers them by this one (Up key)
 AIM_RATE = 4.0          # how fast the aim swings, in full ranges per second
@@ -125,12 +124,8 @@ GUN_SPREAD = 0.7        # each twin gun sits this far left / right of the sled's
 FIRE_INTERVAL = 0.16    # the least seconds between two volleys (one volley per Space press)
 BEAM_TIME = 0.12        # seconds a beam glows after it is fired, thinning out
 MUZZLE = 3.0            # beams leave the guns this far ahead of the sled's position (world units)
-# The guns lock on to a drone inside a tube round their line of fire (straight ahead from
-# the sled's middle), from the front of the sled's crash box (CRASH_FRONT, below) to the lock
-# range: a drone already hitting the sled is no target.
-LOCK_RANGE = 30.0       # how far ahead of the sled the lock tube ends (world units)...
-LOCK_WIDTH = 3.0        # ...and its radius round the line of fire (world units)
-DRONE_HIT_R = 2.0       # a shot passing this close to a drone's middle (world units) downs it
+DRONE_HIT_R = 2.0       # a beam passing this close to a drone's middle (world units) downs it
+                        # (once the race is drawn, a beam downs what it is drawn over instead)
 # A drone hits the sled when its middle is inside this box round the sled's position (world
 # units): the ship's own size (from 1.5 behind to 4.5 ahead, 1.5 to either side), widened by
 # a drone's size (1 each way). It is 8 long so a drone can't slip through it between two
@@ -138,7 +133,7 @@ DRONE_HIT_R = 2.0       # a shot passing this close to a drone's middle (world u
 CRASH_BACK = 2.5        # how far behind...
 CRASH_FRONT = 5.5       # ...and ahead it reaches...
 CRASH_WIDTH = 2.5       # ...and to either side, along the wall
-# The guns, their lock-on and the crash zone can be tuned on a test bench with
+# The guns and the crash zone can be tuned on a test bench with
 # tools/aim_tuner.py, which writes them back here (with AIM_*, BEAM_TIME and GUN_SPREAD).
 DRONE_SPEED = 0.5       # drones fly forward at this fraction of top speed
 RING_DRONES = 12        # the tutorial's ring of drones: this many, evenly round the tube

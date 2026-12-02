@@ -85,8 +85,8 @@ These were settled with the user; don't change them without asking.
 ### Drones
 - Neon Conduit has drones, not "enemies". Each kind of drone is a module of its own in
   `neon_conduit/drones/` (when the random track brings it, its set-up, moves and look; the
-  interface is described in `drones/__init__.py`), registered in `TYPES` there. Shots,
-  crashes and the lock-on are shared (`Game._objects`). A boost lets the sled ram through
+  interface is described in `drones/__init__.py`), registered in `TYPES` there. Beams
+  and crashes are shared (`Game._shoot`, `Game._objects`). A boost lets the sled ram through
   any drone unharmed.
 - Kinds: **wisp** (the basic one, met from the front, 1 shot), **stinger** (overtakes from
   behind out of reach, then cuts across ahead, 1 shot) and **chain** (3 linked pods in a

@@ -47,7 +47,6 @@ def move(o, game, dt, pz):
         o["a"] = o["a0"] = o["cut_from"] + d * k
         o["vel"] += (SLOW * game.max_speed - o["vel"]) * min(1.0, EASE * dt)
     o["z"] += o["vel"] * dt
-    o["v"] = o["vel"] / game.max_speed          # its speed as the lock-on and shot preview read it
     return True
 
 

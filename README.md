@@ -147,10 +147,8 @@ explains the format.
 ## Developer mode
 
 Set `DEVELOPER_MODE = True` in [`neon_conduit/config.py`](neon_conduit/config.py) to draw
-the fast line on the track, brackets round the drone your guns are locked on to, and a
-crosshair on every drone you could hit right now, whichever way the guns aim: a green ring
-if a volley of free shots would down it, pink ticks if the auto aim could hit it. The
-other settings in that file control the tube, the track, the physics and the timing.
+the fast line on the track and a green ring on every drone a volley fired now would down.
+The other settings in that file control the tube, the track, the physics and the timing.
 
 ## Tools
 
@@ -159,10 +157,10 @@ other settings in that file control the tube, the track, the physics and the tim
 | [`tools/make_ship.py`](tools/make_ship.py) | Builds the racer model, `neon_conduit/assets/ship.obj` (a plain Wavefront OBJ, which Blender can open) | — |
 | [`tools/engine_sound.py`](tools/engine_sound.py) | Plays the racer's engine endlessly at a speed you pick, with sliders for its pitch range, volume, buzz, shimmer and throb; S saves them in `config.py` | — |
 | [`tools/sound_mix.py`](tools/sound_mix.py) | Balances the music, the engine and each sound effect with sliders, with a race demo to hear them all together; S saves them in `config.py` | — |
-| [`tools/aim_tuner.py`](tools/aim_tuner.py) | A test bench for the guns' auto-aim: the sled still in a tube of any bend and slope, a ring of drones at any depth, crosshairs on the drones it can hit, red marks on those that would hit the sled, top and side views of the lock tube; sliders in three pages (general: the shots and the crash box; free shot; auto aim, which also switch the guns to that aiming), S saves them in `config.py` |
+| [`tools/aim_tuner.py`](tools/aim_tuner.py) | A test bench for the guns: the sled still in a tube of any bend and slope, a ring of drones at any depth, crosshairs on the drones a volley would down, red marks on those that would hit the sled, the beams' lines in the race and in top and side views; sliders for the guns, the Up / Down aim and the crash box, S saves them in `config.py` |
 | [`tools/make_panoramas.py`](tools/make_panoramas.py) | Paints the 360° outdoor backdrops, `neon_conduit/assets/sky_*.jpg` | numpy |
 | [`promo/make_ad.py`](promo/make_ad.py) | Renders a short vertical promo video, using the game's own engine | GStreamer (`gst-launch-1.0`, x264enc, mp4mux) |
-| [`promo/make_tools_video.py`](promo/make_tools_video.py) | Renders a 30-second landscape video of the tuning tools and the level editor at work, each driven by a script with a visible pointer, with captions | GStreamer (`gst-launch-1.0`, x264enc, mp4mux) |
+| [`promo/make_tools_video.py`](promo/make_tools_video.py) | Renders a 32-second landscape video of the tuning tools and the level editor at work, each driven by a script with a visible pointer, with captions | GStreamer (`gst-launch-1.0`, x264enc, mp4mux) |
 
 ## Project layout
 

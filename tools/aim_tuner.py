@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
-"""Fine-tune the guns and their auto-aim (lock-on) on a test bench.
+"""Fine-tune the guns on a test bench.
 
     python3 tools/aim_tuner.py
 
 The sled stands still in a stretch of tube that curves as the bend and slope sliders say
 (the same ranges as the level editor's sections, but held all along). Ahead of it hangs a
 ring of drones, at the depth and with as many drones as the ring sliders say. Every drone
-the auto-aim could hit from where the sled is, as the game itself decides it, wears a green
-crosshair; the one the guns are locked on to also gets the game's pink brackets.
+a volley fired now would down, as the game itself decides it, wears a green crosshair.
 
 Under the race, a top view and a side view, forward to the right: the tube's walls, the sled,
-the auto-aim's lock tube (from the front of the crash box to the lock range, as wide as the
-lock width) or, with free aim, the line each gun's laser beam would follow (also drawn in
-the race, on to where the two lines seem to meet; the drones a volley fired now would down
-get the green crosshair), how far a beam reaches, the drones (green: can be hit) and the
-beams glowing. They are drawn as a beam sees them: straight ahead from the guns, the tube
+the line each gun's laser beam would follow (also drawn in the race, on to where the two
+lines seem to meet), how far a beam reaches, the drones (green: can be hit) and the beams
+glowing. They are drawn as a beam sees them: straight ahead from the guns, the tube
 curving away.
 
 Drones on a collision course (close enough to the sled's line round the tube to hit it as
@@ -23,12 +20,10 @@ drones are drawn to scale and the sled's crash box (CRASH_BACK, CRASH_FRONT, CRA
 shows in red. Set the ring depth inside the box (0: right on the sled) and those drones hit
 the sled: it shows red with "HIT" (on the bench nothing crashes, so the ring stays to look at).
 
-The other sliders are the guns' settings in neon_conduit/config.py, in three pages picked
-with a switch: general (fire rate, how long a beam glows, the guns' spread, how close a beam
-must pass to down a drone, and the crash box), free shot (no lock-on, Up / Down aim: its max
-angles up and down and its swing) and auto aim (the guns lock on: lock range and width). Picking free shot or auto aim also switches the guns to that
-way of aiming; on the general page it stays as it was, outlined in pink. Every change is
-used at once.
+The other sliders are the guns' settings in neon_conduit/config.py: fire rate, how long a
+beam glows, the guns' spread, how close a beam must pass to down a drone, the crash box,
+and the Up / Down aim (its max angles up and down, and its swing). Every change is used at
+once.
 
 Left / Right move the sled round the tube, Up / Down aim, Space fires, F fires on its own.
 Enter brings back the drones shot down. Click or drag the sliders. S saves the guns'
@@ -40,7 +35,7 @@ import random
 import pygame
 
 import tuner
-from tuner import Setting, Switch
+from tuner import Setting
 from neon_conduit import game as game_mod
 from neon_conduit.config import FLOOR_HW, FLOOR_Y, FOCAL, HORIZON, R, SCREEN, SEG
 from neon_conduit.game import Controls, Game
@@ -56,12 +51,10 @@ SLED_SEG = 20               # ...at this segment
 MOVE_RATE = 1.6             # how fast Left / Right move the sled round the tube, radians a second
 GREEN = (90, 255, 140)
 GREY = (120, 125, 150)
-PINK = (255, 80, 160)
 WALL = (90, 140, 255)
-CONE = (255, 210, 90)
 SHOT = (255, 255, 160)
-MIN_LOCK_RANGE = 20.0       # the lock range slider's lowest value, world units (see main)...
-MAX_LOCK_RANGE = 60.0       # ...and its highest
+VIEW_AHEAD = 30.0           # the top and side views reach at least this far past the sled
+                            # (further with the ring of drones further), world units
 PATH_STEP = 2.5            # free shots' paths are drawn as lines between points this far apart
 SHOT_ON = (150, 150, 100)   # past a path's end, its line drawn on to where the guns' lines meet...
 MEET_R = 4                  # ...marked there by a ring this big (pixels)
@@ -95,19 +88,13 @@ def bench_game():
     return game
 
 
-def hittable(game, o):
-    """True if the auto-aim could hit drone o from where the sled is (Game.auto_can_hit).
-    Never with free shots: nothing is locked on to."""
-    return game_mod.AUTO_AIM and game.auto_can_hit(o)
+def volley_hits(game):
+    """The drones a volley fired now would down, as ids (Game.volley_hits)."""
+    return game.volley_hits()
 
 
-def free_hits(game):
-    """With free shots: the drones a volley fired now would down, as ids (Game.free_hits)."""
-    return game.free_hits()
-
-
-def free_paths(game):
-    """The lines free beams fired now would follow, one per gun: (z, x, y) points
+def beam_paths(game):
+    """The lines beams fired now would follow, one per gun: (z, x, y) points
     (cross-section frame) every few units, from the muzzle to where it goes through a wall or
     the floor, or to its reach."""
     pz = game.sled_z
@@ -148,7 +135,7 @@ def vanishing(renderer, game, x, y, vx, vy, z0):
 
 
 def meeting(renderer, game, paths):
-    """Where the race view's two lines of fire (one per gun, paths from free_paths) seem to
+    """Where the race view's two lines of fire (one per gun, paths from beam_paths) seem to
     meet: the crossing of their screen lines, from each muzzle to its vanishing point. With
     the guns' lines parallel it is their shared vanishing point; if they cross no closer, each
     stops at its own. A list of (start, end) screen points, one per gun, or [] if not shown."""
@@ -235,10 +222,9 @@ class Views:
         pz = game.sled_z
         z0 = pz + game_mod.MUZZLE
         reach = game_mod.BEAM_REACH
-        zmin, zmax = pz - 10.0, pz + max(game_mod.LOCK_RANGE, ring_depth) + 15.0
+        zmin, zmax = pz - 10.0, pz + max(VIEW_AHEAD, ring_depth) + 15.0
         zs = [zmin + (zmax - zmin) * k / 48 for k in range(49)]
         centre = {z: game._drift(z0, z) for z in zs}            # how far the tube has turned
-        gx, gy = wall_xy(game.theta, 0.0, 1.0, True, game.flat)  # the guns
         half_w = self.rect.w // 2
         for axis, name in ((0, "top view (right is down)"), (1, "side view (floor is down)")):
             r = pygame.Rect(self.rect.x + axis * half_w, self.rect.y, half_w, self.rect.h)
@@ -259,16 +245,7 @@ class Views:
             lo, hi = (-R, R) if axis == 0 else (-R, FLOOR_Y)
             for side in (lo, hi):
                 pygame.draw.lines(screen, WALL, False, [clip(at(z, side - centre[z][axis])) for z in zs], 2)
-            # The auto-aim's lock tube, from the crash box's front to the lock range (none
-            # with free shots), and how far a beam reaches.
-            if game_mod.AUTO_AIM:
-                g, w = (gx, gy)[axis], game_mod.LOCK_WIDTH
-                base, end = pz + game_mod.CRASH_FRONT, pz + game_mod.LOCK_RANGE
-                cone = [at(base, g - w), at(base, g + w), at(end, g + w), at(end, g - w)]
-                layer = pygame.Surface(r.size, pygame.SRCALPHA)
-                pygame.draw.polygon(layer, CONE + (50,), [(x - r.x, y - r.y) for x, y in cone])
-                screen.blit(layer, r.topleft)
-                pygame.draw.polygon(screen, CONE, cone, 1)
+            # How far a beam reaches.
             if z0 + reach < zmax:
                 x = at(z0 + reach, 0)[0]
                 pygame.draw.line(screen, SHOT, (x, r.y + 20), (x, r.bottom - 4), 1)
@@ -296,9 +273,7 @@ class Views:
                 pygame.draw.circle(screen, RED if id(o) in course else GREY, pt, rad)
                 if id(o) in can_hit:
                     pygame.draw.circle(screen, GREEN, pt, rad + 2, 2)
-                if o is game.lock:
-                    pygame.draw.circle(screen, PINK, pt, rad + 5, 2)
-            for pts, col in paths:              # free shots' paths, one per gun
+            for pts, col in paths:              # the beams' lines, one per gun
                 line = [clip(at(z, (x, y)[axis] - game._drift(z0, z)[axis])) for z, x, y in pts
                         if z <= zmax]
                 if len(line) > 1:
@@ -316,7 +291,7 @@ class Views:
 def main():
     pygame.init()
     screen = pygame.display.set_mode((SCREEN[0] + PANEL_W, SCREEN[1] + BAND_H))
-    pygame.display.set_caption("Neon Conduit - auto-aim bench")
+    pygame.display.set_caption("Neon Conduit - aim bench")
     view = screen.subsurface(pygame.Rect((0, 0), SCREEN))
     renderer = Renderer(view, FOCAL, HORIZON)
     views = Views(pygame.Rect(0, SCREEN[1], SCREEN[0], BAND_H))
@@ -352,70 +327,46 @@ def main():
         elif s is depth or s is count:
             make_ring()
 
-    # The gameplay settings come in three pages: the guns and the crash box in general, then
-    # each way of aiming; picking free shot or auto aim also switches the guns to it.
-    aiming = Switch("page", "AUTO_AIM",
-                    (("general", None), ("free shot", False), ("auto aim", True)),
-                help=("Which settings show. General: the shots and the crash box. Free shot and"
-                      " auto aim: that way of aiming's own settings, and picking one also "
-                      "switches the guns to it in the game (AUTO_AIM). On general, the aiming "
-                      "in force is outlined in pink."))
-
-    def page(name):
-        return lambda: aiming.on(name)
-
-    general, free, auto = page("general"), page("free shot"), page("auto aim")
     panel = tuner.Panel([
-        bend, slope, depth, count, aiming,
-        Setting("beam glow", "BEAM_TIME", 0.03, 0.4, 0.01, "%.2f s", show=general,
+        bend, slope, depth, count,
+        Setting("beam glow", "BEAM_TIME", 0.03, 0.4, 0.01, "%.2f s",
                 help=("How long a laser beam stays on screen after it is fired, thinning out, "
                       "in seconds. Only its look: a beam strikes the moment it is fired.")),
-        Setting("fire interval", "FIRE_INTERVAL", 0.04, 0.5, 0.01, "%.2f s", show=general,
-                help=("Seconds between two volleys while Space is held (a volley: one shot from"
-                      " each gun). Lower fires faster. At top speed a drone closes about 11 "
+        Setting("fire interval", "FIRE_INTERVAL", 0.04, 0.5, 0.01, "%.2f s",
+                help=("The least seconds between two volleys (a volley: one beam from each gun)."
+                      " In the game each Space press fires one; here holding Space fires at this "
+                      "rate. Lower fires faster. At top speed a drone closes about 11 "
                       "units per volley at 0.16 s.")),
-        Setting("gun spread", "GUN_SPREAD", 0.0, 3.0, 0.05, show=general,
+        Setting("gun spread", "GUN_SPREAD", 0.0, 3.0, 0.05,
                 help=("How far each of the twin guns sits left and right of the sled's middle, "
                       "in world units. Wider covers more of the tube, but the two shots of a "
                       "volley are further apart.")),
-        Setting("hit radius", "DRONE_HIT_R", 0.5, 6.0, 0.1, "%.1f", show=general,
+        Setting("hit radius", "DRONE_HIT_R", 0.5, 6.0, 0.1, "%.1f",
                 help=("How close to a drone's middle a shot must pass to down it, in world "
                       "units. A drone is drawn 1 across each way, so above about 1.1 shots that"
                       " visibly miss still count.")),
-        Setting("crash box behind", "CRASH_BACK", 0.0, 8.0, 0.1, "%.1f", show=general,
+        Setting("crash box behind", "CRASH_BACK", 0.0, 8.0, 0.1, "%.1f",
                 help=("The crash box: a drone whose middle gets inside it hits the sled. This "
                       "is how far it reaches back from the sled's position, in world units (the"
                       " ship's tail is 1.5 back, plus a drone's size).")),
-        Setting("crash box ahead", "CRASH_FRONT", 0.0, 10.0, 0.1, "%.1f", show=general,
+        Setting("crash box ahead", "CRASH_FRONT", 0.0, 10.0, 0.1, "%.1f",
                 help=("How far forward of the sled's position the crash box reaches, in world "
-                      "units (the ship's nose is 4.5 ahead, plus a drone's size). The auto-"
-                      "aim's lock tube starts here.")),
-        Setting("crash box width", "CRASH_WIDTH", 0.5, 8.0, 0.1, "%.1f", show=general,
+                      "units (the ship's nose is 4.5 ahead, plus a drone's size).")),
+        Setting("crash box width", "CRASH_WIDTH", 0.5, 8.0, 0.1, "%.1f",
                 help=("How far the crash box reaches to either side, along the wall round the "
                       "tube, in world units (the ship is 1.5 wide each way, plus a drone's "
                       "size).")),
-        Setting("max angle up", "AIM_UP", 0.0, 45.0, 0.5, "%.1f deg", show=free,
+        Setting("max angle up", "AIM_UP", 0.0, 45.0, 0.5, "%.1f deg",
                 help=("How far holding Down raises free shots above the surface the sled rides "
                       "on, in degrees. The aim glides there at the swing rate, and back when "
                       "let go.")),
-        Setting("max angle down", "AIM_DOWN", 0.0, 45.0, 0.5, "%.1f deg", show=free,
+        Setting("max angle down", "AIM_DOWN", 0.0, 45.0, 0.5, "%.1f deg",
                 help=("How far holding Up lowers free shots, in degrees. Keep it small: lowered"
                       " much, shots hit the floor just ahead of the sled.")),
-        Setting("free aim swing", "AIM_RATE", 0.5, 10.0, 0.1, "%.1f / s", show=free,
-                help=("How fast the free aim moves when Up / Down is pressed or let go, in full"
+        Setting("aim swing", "AIM_RATE", 0.5, 10.0, 0.1, "%.1f / s",
+                help=("How fast the aim moves when Up / Down is pressed or let go, in full"
                       " ranges a second: at 4, level to full takes 0.25 s. Higher is snappier, "
                       "lower smoother.")),
-        # Below 20 a lone drone can reach the sled before a locked volley downs it, at top
-        # cruising speed with the fire held (a worst case found by simulation): no lower.
-        Setting("lock range", "LOCK_RANGE", MIN_LOCK_RANGE, MAX_LOCK_RANGE, 1.0, "%.0f", show=auto,
-                help=("How far ahead of the sled the lock tube reaches, in world units: the "
-                      "guns lock on to the nearest drone inside it. Under 20 a drone can reach "
-                      "the sled at top speed before a locked volley downs it; each more drone "
-                      "arriving together needs about 11 more.")),
-        Setting("lock width", "LOCK_WIDTH", 0.5, 20.0, 0.5, "%.1f", show=auto,
-                help=("The lock tube's radius round the line of fire, in world units: how far "
-                      "off dead ahead a drone may be and still be locked on to. Wider locks on "
-                      "more readily, also to drones that would have passed by.")),
     ], pygame.Rect(SCREEN[0] + 16, 12, PANEL_W - 24, 16 * tuner.ROW), keys=False, on_change=changed,
         titles=("BENCH  -  what you look at, not saved", "GAMEPLAY  -  S saves it in config.py"))
     make_ring()
@@ -442,7 +393,7 @@ def main():
                 panel.save()
                 note = "saved in neon_conduit/config.py"
 
-        # The bench's step: the sled stays put; lock-on, guns, drones and explosions go on.
+        # The bench's step: the sled stays put; guns, drones and explosions go on.
         keys = pygame.key.get_pressed()
         move = keys[pygame.K_RIGHT] - keys[pygame.K_LEFT]
         game.theta = game.roll = wrap(game.theta + move * MOVE_RATE * dt)
@@ -451,7 +402,6 @@ def main():
         game.t += dt
         rate = game_mod.AIM_RATE * dt
         game.aim += max(-rate, min(rate, controls.aim - game.aim))
-        game.lock = game._target(pz)
         game._shoot(dt, controls.fire, pz)
         # Drones hitting the sled are kept out of the game's hands meanwhile: on the bench,
         # nothing crashes; they only show it.
@@ -461,23 +411,18 @@ def main():
         game.track.objects += hitting
         game._effects(dt)
         drones = [o for o in game.track.objects if o["kind"] == "drone"]
-        if game_mod.AUTO_AIM:
-            can_hit = {id(o) for o in drones if hittable(game, o)}
-        else:
-            can_hit = free_hits(game)
+        can_hit = volley_hits(game)
         course = {id(o) for o in drones if on_course(game, o)}
 
         renderer.draw(game)
-        # With free shots, the paths they would fly, one per gun, in the race and in the views.
-        # In the race, each line goes on (dimmer) past its path's end to where the two lines
-        # of fire seem to meet, a ring there.
-        paths = []
-        if not game_mod.AUTO_AIM:
-            paths += [(pts, SHOT) for pts in free_paths(game)]
-            for (start, end), (pts, _) in zip(meeting(renderer, game, [p for p, _ in paths]), paths):
-                last = next((p[:2] for p in (renderer.proj_xy(*q) for q in reversed(pts)) if p), start)
-                pygame.draw.line(view, SHOT_ON, last, end, 1)
-                pygame.draw.circle(view, SHOT, (round(end[0]), round(end[1])), MEET_R, 1)
+        # The lines the beams would follow, one per gun, in the race and in the views. In the
+        # race, each goes on (dimmer) past where it leaves the tube to where the two lines of
+        # fire seem to meet, a ring there.
+        paths = [(pts, SHOT) for pts in beam_paths(game)]
+        for (start, end), (pts, _) in zip(meeting(renderer, game, [p for p, _ in paths]), paths):
+            last = next((p[:2] for p in (renderer.proj_xy(*q) for q in reversed(pts)) if p), start)
+            pygame.draw.line(view, SHOT_ON, last, end, 1)
+            pygame.draw.circle(view, SHOT, (round(end[0]), round(end[1])), MEET_R, 1)
         for pts, col in paths:
             line = [p[:2] for p in (renderer.proj_xy(z, x, y) for z, x, y in pts) if p]
             if len(line) > 1:
@@ -487,7 +432,6 @@ def main():
                 crosshair(view, renderer, o)
             if id(o) in course:
                 red_x(view, renderer, o)
-        renderer._reticle(game)                 # the game's brackets on the drone locked on to
         if hitting:                             # the sled hit: a red ring round it, and HIT
             p = renderer.proj(pz, game.theta, 0.0, 1.0, True)
             if p:
@@ -495,10 +439,7 @@ def main():
             img = big.render("HIT", True, RED)
             view.blit(img, ((SCREEN[0] - img.get_width()) // 2, 60))
         views.draw(screen, game, depth.value, can_hit, course, paths)
-        if game_mod.AUTO_AIM:
-            line = "%d of %d drones can be hit" % (len(can_hit), len(drones))
-        else:
-            line = "%d of %d drones in the line of fire" % (len(can_hit), len(drones))
+        line = "%d of %d drones in the line of fire" % (len(can_hit), len(drones))
         view.blit(font.render(line, True, GREEN if can_hit else tuner.TEXT), (16, 14))
         line = "%d on a collision course%s" % (len(course), ", %d hitting the sled" % len(hitting) if hitting else "")
         view.blit(font.render(line, True, RED if course else tuner.TEXT), (16, 38))

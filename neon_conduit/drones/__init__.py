@@ -19,7 +19,7 @@
     draw(r, o)     draws it, with the Renderer r
 
 Every drone is a track object of kind "drone", with a "type" naming its module (none: a
-wisp). Shots, crashes and the lock-on are the same for all (Game._objects).
+wisp). Beams and crashes are the same for all (Game._shoot, Game._objects).
 
     wisp     met from the front, swaying on the wall: the basic drone
     stinger  comes from behind, overtakes the sled out of reach, then cuts across its way
