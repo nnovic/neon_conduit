@@ -100,8 +100,7 @@ BEAM_W = 7                  # the glow's width as a beam is fired, in pixels (th
                             # of it), thinning to nothing as the beam fades (BEAM_TIME)
 BEAM_SPAN = 40.0            # a beam's line on screen is read from two of its points this far
                             # apart (world units, within the tube drawn)...
-BEAM_FAR = 1e5              # ...and drawn on to this depth: as good as its vanishing point...
-BEAM_STEPS = 24             # ...as this many pieces (the boost's warp bends it a little)
+BEAM_FAR = 1e5              # ...and drawn on to this depth: as good as its vanishing point
 FLAME_BASE = 0.4            # exhaust flame length when standing still
 FLAME_STRETCH = 3.0         # ...plus this much at top cruising speed
 FLAME_BOOST = 2.2           # ...and the stretch is this much longer while boosting
@@ -145,6 +144,18 @@ STAR_GLOW = star_fan(STAR_R * 1.4)
 STAR_CORE = star_fan(STAR_R)
 
 
+
+def _to_line(line, p):
+    """Screen distance from point p to the polyline line (a list of (x, y))."""
+    best = math.inf
+    for (ax, ay), (bx, by) in zip(line, line[1:]):
+        dx, dy = bx - ax, by - ay
+        n = dx * dx + dy * dy
+        t = 0.0 if n == 0 else max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - ay) * dy) / n))
+        best = min(best, math.hypot(p[0] - ax - dx * t, p[1] - ay - dy * t))
+    return best
+
+
 class Renderer:
     def __init__(self, screen, focal=FOCAL, horizon=HORIZON):
         self.screen = screen
@@ -159,6 +170,7 @@ class Renderer:
     def draw(self, game):
         """Draw the world as seen from behind game's sled (no HUD)."""
         self.game = game
+        game.view = self                    # its beams hit what they are drawn over here
         scr = self.screen
         tr = game.track
         base = int(game.cam_z // SEG)
@@ -512,12 +524,35 @@ class Renderer:
             pygame.draw.lines(self.screen, BEAM_GLOW, False, line, w)
             pygame.draw.lines(self.screen, BEAM_CORE, False, line, max(1, w // 3))
 
+    def beam_target(self, x, y, vx, vy, z0, gone=()):
+        """The nearest drone a beam from (x, y) at depth z0 with drift (vx, vy), drawn on to
+        its vanishing point as _beams draws it, lies over on screen: the beam's glow touches
+        the drone's drawn shape (a disc as wide as the drone, at least 2 pixels), wherever the
+        two are in depth. Seen as last drawn. Drones whose ids are in gone are skipped;
+        hidden ones (in a bend, behind the wall) count too."""
+        game = self.game
+        line = self.beam_line(z0, x, y, vx, vy)
+        if len(line) < 2:
+            return None
+        far = game.cam_z + DRAW * SEG                   # drones further are not drawn
+        best = None
+        for o in game.track.objects:
+            z = o["z"]
+            if (o["kind"] != "drone" or not z0 < z < far or (best and z >= best["z"])
+                    or id(o) in gone or drones.harmless(o)):
+                continue
+            p = self.proj(z, o["a"], 0.0, drones.height(o), True)
+            if p and _to_line(line, p) < max(2.0, p[2] * (1.0 + drones.reach(o))) + BEAM_W / 2:
+                best = o
+        return best
+
     def beam_line(self, z0, x, y, vx, vy, end=None):
         """Screen points of a straight beam from cross-section point (x, y) at depth z0 with
         drift (vx, vy), up to depth end, or with end None on to its vanishing point; [] if it
         can't be seen. The view draws the tube's centre turning just as the beam drifts back
         from it, so in the camera's frame the beam is a straight line: read from two points,
-        it is drawn at any depth d at scale(d) times its place there."""
+        its place at any depth d is drawn at scale(d) times it. Only its two ends are drawn,
+        joined straight: the boost's warp (see scale) would bend it, and a laser stays straight."""
         game = self.game
         za = max(z0, game.cam_z + NEAR + 0.5)
         zb = za + BEAM_SPAN
@@ -532,8 +567,7 @@ class Renderer:
         if far <= da:
             return []
         pts = []
-        for i in range(BEAM_STEPS + 1):
-            d = da * (far / da) ** (i / BEAM_STEPS)
+        for d in (da, far):
             u, k = (d - da) / BEAM_SPAN, self.scale(d)
             pts.append((self.pcx + k * (q[0][0] + (q[1][0] - q[0][0]) * u),
                         self.pcy + k * (q[0][1] + (q[1][1] - q[0][1]) * u)))

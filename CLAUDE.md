@@ -79,6 +79,8 @@ These were settled with the user; don't change them without asking.
 - The twin guns fire laser pulses, not bullets: each volley is two straight beams that strike
   at once (no travel time), drawn from the guns out to their vanishing point, each ending on
   the first drone it meets (a warden stops it with sparks). Walls don't stop a beam.
+- A beam hits what it is *drawn over* on screen (the nearest such drone), whatever the depths
+  say: the rules of physics are bent on purpose.
 
 ### Drones
 - Neon Conduit has drones, not "enemies". Each kind of drone is a module of its own in

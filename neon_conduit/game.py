@@ -78,6 +78,8 @@ class Game:
         self.cooldown = 0.0
         self.aim = 0.0          # gun elevation off the track slope, -1 (low) .. 1 (high)
         self.lock = None        # the drone the guns are locked on to, if any
+        self.view = None        # the Renderer that last drew this race (it sets it): beams hit
+                                # what they are drawn over there
         self.shake = 0.0
         self.flash = 0.0
         self.msg = ("", 0.0)
@@ -327,6 +329,8 @@ class Game:
         if fire and self.cooldown <= 0:
             self.cooldown = FIRE_INTERVAL
             z0 = pz + MUZZLE
+            hit = set()             # drones this volley has already hit: the other beam goes
+                                    # through them (a chain moves on to its next pod as it moves)
             for side in (-GUN_SPREAD, GUN_SPREAD):              # twin guns, side by side
                 x, y = wall_xy(self.theta, side, 1.0, True, self.flat)
                 # The lock tube picked the target (from the sled's middle): each gun then aims
@@ -336,12 +340,14 @@ class Game:
                     vx, vy = aimed
                 else:                                           # free: along the slope, Up / Down aim
                     vx, vy = self.free_aim(side, x, y)
-                o = self._beam_target(x, y, vx, vy, z0)
+                o = self._beam_target(x, y, vx, vy, z0, gone=hit)
                 # The beam follows the guns while it glows: kept as its gun and its drift.
                 self.beams.append({"side": side, "vx": vx, "vy": vy, "age": 0.0, "life": BEAM_TIME,
                                    "end": o and o["z"]})
                 if o:
                     self._zap(o)
+                    if not drones.armoured(o):                  # a warden stops both beams
+                        hit.add(id(o))
             self.audio.play("shot")
 
     def _beam_at(self, x0, y0, vx, vy, z0, z):
@@ -358,9 +364,15 @@ class Game:
         return wall_xy(o["a"], 0.0, drones.height(o), True, 1.0 if flat else 0.0)
 
     def _beam_target(self, x0, y0, vx, vy, z0, gone=()):
-        """The first drone a beam from (x0, y0) at depth z0 with drift (vx, vy) meets, within
-        BEAM_REACH: one whose middle it passes within the hit radius of (a warden too, which
-        it glances off). None if it meets none. Drones whose ids are in gone are skipped."""
+        """The first drone a beam from (x0, y0) at depth z0 with drift (vx, vy) meets (a
+        warden too, which it glances off); None if it meets none. Drones whose ids are in gone
+        are skipped.
+
+        Once the race is drawn, a beam hits what it is drawn over on screen, whatever the
+        depths say (Renderer.beam_target). Undrawn (no view yet), it meets a drone whose middle
+        it passes within the hit radius of, within BEAM_REACH."""
+        if self.view is not None and self.view.game is self:
+            return self.view.beam_target(x0, y0, vx, vy, z0, gone)
         end = min(z0 + BEAM_REACH, (len(self.track.open) - 1) * SEG)
         best = None
         for o in self.track.objects:
