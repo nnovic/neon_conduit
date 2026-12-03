@@ -7,21 +7,24 @@ FADE = 0.3                  # seconds a tip takes to fade in, and to fade out
 
 
 class Tip:
-    def __init__(self, at, text, secs=4.0, then=None, clock=False):
+    def __init__(self, at, text, secs=4.0, then=None, clock=False, now=None):
         self.at = at            # segment the racer reaches when the tip comes up
         self.text = text
         self.secs = secs        # seconds it stays up
-        self.then = then        # what happens as it goes (see Game._tutorial_event), or None
+        self.now = now          # what happens as it comes up (see Game._tutorial_event), or None
+        self.then = then        # what happens as it goes, or None
         self.clock = clock      # True: the race clock shows and starts running as it comes up
 
 
 # The course the tutorial runs on, after the opening straight: the same every time, with
 # nothing on it. Sections of (length in segments, peak curvature, peak pitch); the random
 # track carries on after them.
+HAULER_RUN = 150            # segments of straight after the opening one, where a hauler comes
 BEND = 48                   # segments in each bend, and in each slope
 BOOST_RUN = 134             # segments of straight between the bends and the slopes
 LAST_RUN = 100              # segments of the last straight, up to the door
 COURSE = [
+    (HAULER_RUN, 0.0, 0.0), # a straight, where a hauler flies over the racer's lane
     (BEND, 0.3, 0.0),       # a bend to the right, with hint stars round its outside...
     (BEND, -0.3, 0.0),      # ...then one to the left
     (BOOST_RUN, 0.0, 0.0),  # a straight, with the ring of boost pads
@@ -30,7 +33,8 @@ COURSE = [
     (LAST_RUN, 0.0, 0.0),   # a straight for the rest of the tutorial, while the clock comes in,
                             # ending at a door into the real game (see Track)
 ]
-BENDS_AT = START_STRAIGHT               # segment where the first bend begins
+HAULER_AT = START_STRAIGHT              # segment where the hauler's tips begin
+BENDS_AT = START_STRAIGHT + HAULER_RUN  # ...where the first bend begins
 BOOSTS_AT = BENDS_AT + 2 * BEND         # ...the straight after the bends
 SLOPES_AT = BOOSTS_AT + BOOST_RUN       # ...the slopes
 STRAIGHT_AT = SLOPES_AT + 2 * BEND      # ...the last straight
@@ -42,6 +46,7 @@ SKIP_FADE = 0.35                        # ...under a fade to black and back, thi
 # Until the tip that starts the clock, there is none: it is hidden and stands still.
 TIPS = [
     Tip(18, "Destroy the drones before they hit you.", 3.0, then="drone_ring"),   # about 1.5 s in
+    Tip(HAULER_AT, "Hold Down to aim higher.", 4.0, now="hauler"),   # past the ring, as a hauler comes
     Tip(BENDS_AT - 10, "Stars show the optimal path.", 4.0),   # going into the bends
     Tip(BOOSTS_AT, "Boosts also make you invincible.", 3.0, then="boost_ring"),   # out of the bends
     Tip(STRAIGHT_AT, "Do not run out of time.", 4.0, clock=True),   # past the slopes
@@ -60,12 +65,14 @@ class Tutorial:
         self.started = False    # True once the race it belongs to is under way
         self.clock = not any(t.clock for t in tips)   # whether the race clock runs yet
         self.seg = 0            # the racer's segment
+        self.came = None        # the tip that came up in the last update, if one did
 
     def update(self, dt, seg):
         """Move on dt seconds, the racer being in segment seg. Returns the tip that has
-        just gone, if one has."""
+        just gone, if one has (the one that has just come up is in came)."""
         self.started = True
         self.seg = seg
+        self.came = None
         if self.i >= len(self.tips):
             return None
         tip = self.tips[self.i]
@@ -73,6 +80,7 @@ class Tutorial:
             if seg < tip.at:
                 return None
             self.t = 0.0
+            self.came = tip
             self.clock = self.clock or tip.clock
         self.t += dt
         if self.t >= tip.secs:

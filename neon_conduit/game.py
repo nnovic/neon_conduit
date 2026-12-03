@@ -207,6 +207,9 @@ class Game:
         self._race_music(pz)
         clock = self.tutorial.clock
         gone = self.tutorial.update(dt, seg)
+        came = self.tutorial.came
+        if came and came.now:
+            self._tutorial_event(came.now, pz)
         if gone and gone.then:
             self._tutorial_event(gone.then, pz)
         if self.tutorial.clock and not clock:   # the clock starts: so does the run to the next gate
@@ -474,6 +477,12 @@ class Game:
             for a in ring:
                 self.track.objects.append({"kind": "drone", "z": z, "v": 0.0, "a0": a, "a": 0.0,
                                            "amp": 0.0, "w": 0.0, "ph": 0.0})
+        elif name == "hauler":
+            # A hauler, ahead in the racer's lane, flying high: only shots aimed up (the Down
+            # key) reach it. It drops no mine here: the lesson is the aim. (Its own rng, not
+            # the race's, which the track draws on.)
+            self.track.objects.append(drones.new("hauler", z, random.Random(0), a0=self.theta,
+                                                 a=self.theta, mine=False))
         elif name == "boost_ring":
             # Boost pads evenly round the tube, too close together to miss. Spaced from the
             # floor's middle, none of them straddles a corner between floor and wall.
