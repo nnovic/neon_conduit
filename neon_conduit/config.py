@@ -117,7 +117,6 @@ SLED_HW = 1.5           # half-widths, in world units
 BOOST_HW = 2.2
 AIM_UP = 15.0           # full aim raises free shots by this angle (Down key), in degrees...
 AIM_DOWN = 4.5          # ...and lowers them by this one (Up key)
-AIM_RATE = 4.0          # how fast the aim swings, in full ranges per second
 GUN_SPREAD = 0.7        # each twin gun sits this far left / right of the sled's middle
 # The guns fire laser pulses: a volley is two straight beams, one per gun, that strike at once
 # all along their length (no travel time, no lead), each ending on the first drone it meets.

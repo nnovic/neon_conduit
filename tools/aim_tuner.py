@@ -22,8 +22,7 @@ the sled: it shows red with "HIT" (on the bench nothing crashes, so the ring sta
 
 The other sliders are the guns' settings in neon_conduit/config.py: fire rate, how long a
 beam glows, the guns' spread, how close a beam must pass to down a drone, the crash box,
-and the Up / Down aim (its max angles up and down, and its swing). Every change is used at
-once.
+and the Up / Down aim (its max angles up and down). Every change is used at once.
 
 Left / Right move the sled round the tube, Up / Down aim, Space fires, F fires on its own.
 Enter brings back the drones shot down. Click or drag the sliders. S saves the guns'
@@ -358,15 +357,10 @@ def main():
                       "size).")),
         Setting("max angle up", "AIM_UP", 0.0, 45.0, 0.5, "%.1f deg",
                 help=("How far holding Down raises free shots above the surface the sled rides "
-                      "on, in degrees. The aim glides there at the swing rate, and back when "
-                      "let go.")),
+                      "on, in degrees. The guns tilt there at once, and back when let go.")),
         Setting("max angle down", "AIM_DOWN", 0.0, 45.0, 0.5, "%.1f deg",
                 help=("How far holding Up lowers free shots, in degrees. Keep it small: lowered"
                       " much, shots hit the floor just ahead of the sled.")),
-        Setting("aim swing", "AIM_RATE", 0.5, 10.0, 0.1, "%.1f / s",
-                help=("How fast the aim moves when Up / Down is pressed or let go, in full"
-                      " ranges a second: at 4, level to full takes 0.25 s. Higher is snappier, "
-                      "lower smoother.")),
     ], pygame.Rect(SCREEN[0] + 16, 12, PANEL_W - 24, 16 * tuner.ROW), keys=False, on_change=changed,
         titles=("BENCH  -  what you look at, not saved", "GAMEPLAY  -  S saves it in config.py"))
     make_ring()
@@ -400,8 +394,7 @@ def main():
         controls = Controls(0, autofire or keys[pygame.K_SPACE], keys[pygame.K_DOWN] - keys[pygame.K_UP])
         pz = game.sled_z
         game.t += dt
-        rate = game_mod.AIM_RATE * dt
-        game.aim += max(-rate, min(rate, controls.aim - game.aim))
+        game.aim = controls.aim                 # at once, as in the game
         game._shoot(dt, controls.fire, pz)
         # Drones hitting the sled are kept out of the game's hands meanwhile: on the bench,
         # nothing crashes; they only show it.

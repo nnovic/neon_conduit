@@ -9,7 +9,7 @@ from collections import namedtuple
 
 from . import drones
 from .audio import Silent
-from .config import (BASE_SPEED, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_HW, BOOST_MULT, AIM_RATE, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DIVE_SETTLE, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
+from .config import (BASE_SPEED, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_HW, BOOST_MULT, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DIVE_SETTLE, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
                      DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, FLAT_MAX, FLOOR_A, BEAM_TIME, GUN_SPREAD, LINE_FALLOFF, MUZZLE, LINE_SLOW, LINE_TOL, PLAYER_D, SCRAPE_DRAG,
                      SCRAPE_FLOOR, SEG, SLED_HW, SPEED_CAP, STAR_SCORE, START_TIME,
                      DRONE_SPEED, RACE_MUSIC_DELAY, RACE_MUSIC_FADE, RING_AHEAD, RING_DRONES)
@@ -192,7 +192,7 @@ class Game:
         pz = self.sled_z
         seg = int(pz // SEG)
         self._steer(dt, controls.steer, pz, seg)
-        self.aim += max(-AIM_RATE * dt, min(AIM_RATE * dt, controls.aim - self.aim))
+        self.aim = controls.aim         # at once: the guns tilt as Up / Down goes down, and back as it lifts
         self._shoot(dt, controls.fire, pz)
         self._objects(dt, pz)
         self._hint_stars(pz)
