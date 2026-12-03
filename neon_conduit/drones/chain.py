@@ -21,7 +21,9 @@ LINK = (255, 150, 235)          # ...and the links between them
 
 
 def setup(o, rng):
-    o.update(a0=rng.uniform(-1.2, 1.2), v=SPEED, pods=list(range(PODS)), zb=o["z"])
+    # cur: the nearest pod, kept by move; the first until then (a beam can reach a chain
+    # the frame it is made, before it has moved).
+    o.update(a0=rng.uniform(-1.2, 1.2), v=SPEED, pods=list(range(PODS)), zb=o["z"], cur=0)
 
 
 def pods(o, game):
