@@ -10,7 +10,7 @@ is being done with it, changing as the scene goes on. Encoding uses GStreamer (g
 with x264enc and mp4mux), as make_ad.py does. The scenes, in order:
 
     title card                       2.5 s
-    aim tool                         8 s    aim raised and lowered, max angle up dragged
+    aim tool                         8 s    beams raised over the drones, level again, max angle up dragged
     level editor                     8 s    the map, view dragged along the ruler, preview flying
     engine sound tool                5.5 s  speed pushed up, top-speed pitch changed
     sound mix tool                   5.5 s  race demo, two volumes moved
@@ -252,11 +252,13 @@ def aim(sink):
                    "tune how far they can be aimed")
     take_over(rec)
     rec.say(0, "Each gun's line of fire is drawn, in 3D and in the views")
-    rec.key(20, pygame.K_f)
-    rec.say(40, "Aim up and down: green crosshairs mark the drones a volley would hit")
-    rec.hold(42, 80, pygame.K_DOWN)                         # shots raised...
-    rec.hold(90, 125, pygame.K_UP)                          # ...and lowered
-    rec.key(128, pygame.K_RETURN)
+    rec.say(30, "Level beams down the drones on the walls: green crosshairs mark them")
+    rec.key(40, pygame.K_f)                                 # auto-fire: the wisp ahead goes
+    rec.say(70, "Aimed up with Down, beams pass over them, to reach flying drones")
+    rec.hold(70, 112, pygame.K_DOWN)                        # raised...
+    rec.key(80, pygame.K_RETURN)                            # ...the ring back: its wisps are let be
+    rec.say(115, "Level again, they down the one ahead")    # ...let go: it goes
+    rec.key(132, pygame.K_RETURN)
     rec.say(140, "Set the furthest angle up: the beams can climb steeper")
     rec.move(140, 12, knob(ref, "max angle up"))
     rec.hold(152, 238, pygame.K_DOWN)

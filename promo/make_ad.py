@@ -98,7 +98,7 @@ def step(g, shoot=False):
     for _ in range(STEPS):
         if not shoot:
             g.cooldown = 1e9
-            g.bullets = []
+            g.beams = []
         g.update(1.0 / (FPS * STEPS), g.autopilot())
 
 
