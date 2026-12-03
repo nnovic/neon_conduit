@@ -580,8 +580,9 @@ class Renderer:
         """The nearest drone a beam from (x, y) at depth z0 with drift (vx, vy), drawn on to
         its vanishing point as _beams draws it, lies over on screen: the beam's glow touches
         the drone's drawn shape (a disc as wide as the drone, at least 2 pixels), wherever the
-        two are in depth. Seen as last drawn. Drones whose ids are in gone are skipped;
-        hidden ones (in a bend, behind the wall) count too."""
+        two are in depth. Seen as last drawn. Drones whose ids are in gone are skipped, and so
+        are those the guns can't hit as aimed (Game.beam_can_hit); hidden ones (in a bend,
+        behind the wall) count too."""
         game = self.game
         line = self.beam_line(z0, x, y, vx, vy)
         if len(line) < 2:
@@ -591,7 +592,7 @@ class Renderer:
         for o in game.track.objects:
             z = o["z"]
             if (o["kind"] != "drone" or not z0 < z < far or (best and z >= best["z"])
-                    or id(o) in gone or drones.harmless(o)):
+                    or id(o) in gone or drones.harmless(o) or not game.beam_can_hit(o)):
                 continue
             p = self.proj(z, o["a"], 0.0, drones.height(o), True)
             if p and _to_line(line, p) < max(2.0, p[2] * (1.0 + drones.reach(o))) + BEAM_R * p[2]:

@@ -358,10 +358,16 @@ class Game:
         flat = self.track.open[int(o["z"] // SEG)]
         return wall_xy(o["a"], 0.0, drones.height(o), True, 1.0 if flat else 0.0)
 
+    def beam_can_hit(self, o):
+        """Whether the guns, as aimed now, can hit drone o: beams aimed up (the Down key) hit
+        only flying drones, straight ones (level, or lowered with Up) only those on the ground
+        or a wall. A beam goes past the others as if they were not there."""
+        return drones.flying(o) == (self.aim > 0)
+
     def _beam_target(self, x0, y0, vx, vy, z0, gone=()):
         """The first drone a beam from (x0, y0) at depth z0 with drift (vx, vy) meets (a
         warden too, which it glances off); None if it meets none. Drones whose ids are in gone
-        are skipped.
+        are skipped, and so are those the guns can't hit as aimed (see beam_can_hit).
 
         Once the race is drawn, a beam hits what it is drawn over on screen, whatever the
         depths say (Renderer.beam_target). Undrawn (no view yet), it meets a drone whose middle
@@ -373,7 +379,7 @@ class Game:
         for o in self.track.objects:
             z = o["z"]
             if (o["kind"] != "drone" or not z0 < z < end or (best and z >= best["z"])
-                    or id(o) in gone or drones.harmless(o)):
+                    or id(o) in gone or drones.harmless(o) or not self.beam_can_hit(o)):
                 continue
             bx, by = self._beam_at(x0, y0, vx, vy, z0, z)
             ox, oy = self._drone_xy(o)

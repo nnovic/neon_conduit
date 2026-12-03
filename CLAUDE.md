@@ -81,6 +81,9 @@ These were settled with the user; don't change them without asking.
   the first drone it meets (a warden stops it with sparks). Walls don't stop a beam.
 - A beam hits what it is *drawn over* on screen (the nearest such drone), whatever the depths
   say: the rules of physics are bent on purpose.
+- Straight beams (level, or lowered with Up) hit only drones on the ground or walls; beams
+  aimed up (Down held) hit only flying drones (`FLYING = True` in their module: the hauler).
+  A beam passes the drones it can't hit as if they were not there.
 
 ### Drones
 - Neon Conduit has drones, not "enemies". Each kind of drone is a module of its own in

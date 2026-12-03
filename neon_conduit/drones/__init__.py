@@ -13,6 +13,9 @@
                    if not given. Above CRASH_HIGH it can't crash into the sled
     HALF_W         (optional) its half-width along the wall, in world units: 1 if not given.
                    Bigger drones are hit, and hit the sled, that much further out
+    FLYING         (optional) True: it flies, clear of the ground and walls; only beams aimed
+                   up (the Down key) can hit it. False if not given: it keeps to the ground or
+                   a wall, and only straight beams (level, or lowered with Up) can hit it
     ARMOURED       True: shots glance off it, nothing downs it; the sled crashing into it
                    (or ramming through, boosting) calls hit(o), which should then make it
                    harmless, not to be met twice
@@ -80,6 +83,12 @@ def height(o):
 def reach(o):
     """How much further out than a wisp drone o is hit, and hits the sled (world units)."""
     return getattr(kind(o), "HALF_W", 1.0) - 1.0
+
+
+def flying(o):
+    """True if drone o flies (only beams aimed up hit it), False if it keeps to the ground or
+    a wall (only straight beams hit it)."""
+    return getattr(kind(o), "FLYING", False)
 
 
 def armoured(o):

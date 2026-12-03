@@ -9,7 +9,8 @@ import pygame
 from ..geometry import wrap
 from ..palette import mix
 
-ARMOURED = False                # shots down it
+ARMOURED = False                # shots down it...
+FLYING = True                   # ...if aimed up: straight ones can't touch it
 UNLOCK = (4, 0.3)               # from gate 4
 HIGH = 6.5                      # how high it flies above the surface (world units; the tube's
                                 # middle is at 10): a level shot passes 5.5 under it, out of its

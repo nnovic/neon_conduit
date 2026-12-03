@@ -85,15 +85,17 @@ python3 play.py
 - **Bends:** the fast line runs up the outside wall. The gold stars mark it, and each one you
   ride through is worth points. Cut the inside and you slow down.
 - **Boost pads:** green pads give a few seconds of extra speed.
-- **Drones:** shoot one for 500 points. Fly into one and you lose most of your speed. More
-  kinds join in as you pass gates:
+- **Drones:** shoot one for 500 points. Fly into one and you lose most of your speed. Shots
+  fired straight (or lowered with Up) hit only drones on the ground or the walls; shots aimed
+  up with Down hit only flying ones, and pass the others by. More kinds join in as you pass
+  gates:
   - **Wisps** (orange diamonds) sway on the wall ahead. One shot.
   - **Stingers** (cyan darts, from gate 1) come from behind, overtake you, then cut across
     your line ahead. One shot.
   - **Chains** (from gate 2) are three linked magenta pods in a line. One shot per pod.
   - **Wardens** (wide dark hexagons, from gate 3) can't be shot down: steer round them, or
     boost through them.
-  - **Haulers** (yellow wings, from gate 4) fly high: hold Down to aim up at them. Each one
+  - **Haulers** (yellow wings, from gate 4) fly: only shots aimed up with Down hit them. Each one
     drops a **mine** (a red spiked ball, one shot) just ahead of you.
 - **Speed:** each gate raises your cruising speed and brings more drones.
 
