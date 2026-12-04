@@ -15,9 +15,10 @@ class PatternError(ValueError):
 
 
 class Pattern:
-    def __init__(self, name, texts=(), scroll=0.0, contrast="strong"):
+    def __init__(self, name, texts=(), scroll=0.0, contrast="strong", roll=0.0):
         self.name = name
         self.scroll = scroll        # rows per second the pattern slides towards the sled
+        self.roll = roll            # panels per second it turns round the tube (> 0: clockwise)
         self.contrast = contrast
         # Where it came from in the file, so saving can rewrite it in place.
         self.header_line = None     # line number of its [name] line
@@ -33,7 +34,20 @@ class Pattern:
         self.rows = [[SHADES[c] for c in t] for t in reversed(self.texts)]
 
     def shade(self, si, col, t):
-        """Shade (0 = dark .. 1 = light) of wall panel col in segment si, at time t."""
+        """Shade (0 = dark .. 1 = light) of wall panel col in segment si, at time t.
+
+        A rolling pattern turns round the tube: clockwise as the sled sees it (up the
+        left wall, over the ceiling, down the right wall) when roll > 0, eased from one
+        panel to the next. It goes round under the floor, out of sight."""
+        if not self.roll:
+            return self._along(si, col, t)
+        g = (col - self.roll * t) % WIDTH
+        j = int(g)
+        a, b = self._along(si, j, t), self._along(si, (j + 1) % WIDTH, t)
+        return a + (b - a) * (g - j)
+
+    def _along(self, si, col, t):
+        """Shade of column col in segment si at time t, slid along the tube by the scroll."""
         n = len(self.rows)
         if not self.scroll:
             return self.rows[si % n][col]
@@ -50,6 +64,8 @@ class Pattern:
         out = [head]
         if self.scroll:
             out.append("scroll = %g" % self.scroll)
+        if self.roll:
+            out.append("roll = %g" % self.roll)
         if self.contrast != "strong":
             out.append("contrast = %s" % self.contrast)
         return out + self.texts
@@ -111,12 +127,17 @@ def load(path=PATTERNS_FILE):
                         cur.scroll = float(value)
                     except ValueError:
                         fail(lineno, "scroll must be a number, not %r" % value)
+                elif key == "roll":
+                    try:
+                        cur.roll = float(value)
+                    except ValueError:
+                        fail(lineno, "roll must be a number, not %r" % value)
                 elif key == "contrast":
                     if value not in CONTRASTS:
                         fail(lineno, "contrast must be one of %s, not %r" % (", ".join(CONTRASTS), value))
                     cur.contrast = value
                 else:
-                    fail(lineno, "unknown setting %r (expected scroll or contrast)" % key)
+                    fail(lineno, "unknown setting %r (expected scroll, roll or contrast)" % key)
             else:
                 if len(line) != WIDTH:
                     fail(lineno, "a row needs %d characters, one per wall panel; this one has %d"

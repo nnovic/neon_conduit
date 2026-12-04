@@ -28,6 +28,10 @@ CELL = 26
 GRID = pygame.Rect(240, 160, P.WIDTH * CELL, 24 * CELL)
 PREVIEW = pygame.Rect(630, 20, 750, 470)
 LIST_Y, LIST_ROWS = 52, 11
+LIST_ROW_H = 26                 # height of one line of the pattern list, in pixels
+# Scrollbar beside the pattern list, shown only when there are more patterns than LIST_ROWS
+LIST_BAR = pygame.Rect(212, LIST_Y, 8, LIST_ROWS * LIST_ROW_H - 2)
+LIST_THUMB_MIN = 20             # shortest the scrollbar's thumb gets, in pixels
 
 
 class Button:
@@ -61,6 +65,7 @@ class Editor:
         self.painting = None            # mouse button held down over the grid
         self.grid_top = 0               # first row shown, when a pattern is taller than the grid
         self.list_top = 0
+        self.list_drag = None           # grab point within the scrollbar thumb, while dragging it
         self.prompt = None              # text being typed: dict(label, text, done)
         self.note, self.note_t = "", 0.0
         self.quit_armed = 0.0
@@ -90,14 +95,14 @@ class Editor:
         P.BY_NAME.update((p.name, p) for p in self.patterns)
 
     def snapshot(self):
-        return ([(p.name, list(p.texts), p.scroll, p.contrast, p.header_line, list(p.lines), p.comment)
+        return ([(p.name, list(p.texts), p.scroll, p.contrast, p.header_line, list(p.lines), p.comment, p.roll)
                  for p in self.patterns], self.sel)
 
     def restore(self, snap):
         items, self.sel = snap
         self.patterns = []
-        for name, texts, scroll, contrast, header_line, lines, comment in items:
-            p = P.Pattern(name, texts, scroll, contrast)
+        for name, texts, scroll, contrast, header_line, lines, comment, roll in items:
+            p = P.Pattern(name, texts, scroll, contrast, roll)
             p.header_line, p.lines, p.comment = header_line, lines, comment
             self.patterns.append(p)
         self.register()
@@ -122,6 +127,29 @@ class Editor:
         self.grid_top = 0
         self.list_top = min(self.list_top, self.sel)
         self.list_top = max(self.list_top, self.sel - LIST_ROWS + 1)
+
+    def list_scroll(self, top):
+        """Show the pattern list from line `top` on, kept within the list."""
+        self.list_top = max(0, min(len(self.patterns) - LIST_ROWS, top))
+
+    def list_thumb(self):
+        """The scrollbar's thumb: its height is the share of the list in view, its place
+        how far down the list the view is. None when the whole list fits."""
+        n = len(self.patterns)
+        if n <= LIST_ROWS:
+            return None
+        h = max(LIST_THUMB_MIN, LIST_BAR.h * LIST_ROWS // n)
+        y = LIST_BAR.y + (LIST_BAR.h - h) * self.list_top // (n - LIST_ROWS)
+        return pygame.Rect(LIST_BAR.x, y, LIST_BAR.w, h)
+
+    def drag_list(self, mouse_y):
+        """Scroll the list so the thumb follows the mouse while it is dragged."""
+        thumb = self.list_thumb()
+        if not thumb:
+            return
+        span = LIST_BAR.h - thumb.h
+        frac = (mouse_y - self.list_drag - LIST_BAR.y) / span if span else 0
+        self.list_scroll(round(frac * (len(self.patterns) - LIST_ROWS)))
 
     def set_rows(self, texts):
         self.cur.set_rows(texts)
@@ -174,7 +202,7 @@ class Editor:
 
         def done(name):
             self.change()
-            self.patterns.insert(self.sel + 1, P.Pattern(name, base.texts, base.scroll, base.contrast))
+            self.patterns.insert(self.sel + 1, P.Pattern(name, base.texts, base.scroll, base.contrast, base.roll))
             self.register()
             self.select(self.sel + 1)
         self.ask("Name of the copy", name, done)
@@ -197,6 +225,10 @@ class Editor:
     def set_scroll(self, d):
         self.change()
         self.cur.scroll = round(self.cur.scroll + d, 1)
+
+    def set_roll(self, d):
+        self.change()
+        self.cur.roll = round(self.cur.roll + d, 1)
 
     def toggle_contrast(self):
         self.change()
@@ -259,7 +291,7 @@ class Editor:
 
     # ------------------------------------------------------------- input
     def make_buttons(self):
-        y = LIST_Y + LIST_ROWS * 26 + 12
+        y = LIST_Y + LIST_ROWS * LIST_ROW_H + 12
         b = [Button((20, y, 98, 28), "New", self.new_pattern),
              Button((122, y, 98, 28), "Duplicate", self.duplicate),
              Button((20, y + 32, 98, 28), "Rename", self.rename),
@@ -267,8 +299,10 @@ class Editor:
         y += 100
         b += [Button((20, y, 30, 28), "-", lambda: self.set_scroll(-0.5)),
               Button((190, y, 30, 28), "+", lambda: self.set_scroll(0.5)),
-              Button((20, y + 34, 200, 28), lambda: "contrast: %s" % self.cur.contrast, self.toggle_contrast)]
-        y += 110
+              Button((20, y + 34, 30, 28), "-", lambda: self.set_roll(-0.5)),
+              Button((190, y + 34, 30, 28), "+", lambda: self.set_roll(0.5)),
+              Button((20, y + 68, 200, 28), lambda: "contrast: %s" % self.cur.contrast, self.toggle_contrast)]
+        y += 144
         b += [Button((20, y, 200, 28), lambda: "colours: zone %d of %d" % (self.zone + 1, len(PALETTES)),
                      self.set_zone),
               Button((20, y + 32, 200, 28), lambda: "track: straight" if self.straight else "track: bends",
@@ -337,8 +371,16 @@ class Editor:
             d = -1 if ev.button == 4 else 1
             if GRID.collidepoint(ev.pos):
                 self.grid_top = max(0, min(len(self.cur.texts) - 1, self.grid_top + d))
-            elif ev.pos[0] < 230 and ev.pos[1] < LIST_Y + LIST_ROWS * 26:
-                self.list_top = max(0, min(len(self.patterns) - LIST_ROWS, self.list_top + d))
+            elif ev.pos[0] < 230 and ev.pos[1] < LIST_Y + LIST_ROWS * LIST_ROW_H:
+                self.list_scroll(self.list_top + d)
+            return
+        thumb = self.list_thumb()
+        if thumb and ev.button == 1 and LIST_BAR.inflate(6, 0).collidepoint(ev.pos):
+            if thumb.top <= ev.pos[1] < thumb.bottom:            # grab the thumb
+                self.list_drag = ev.pos[1] - thumb.y
+            else:                                                 # above / below it: page
+                page = LIST_ROWS - 1
+                self.list_scroll(self.list_top + (-page if ev.pos[1] < thumb.y else page))
             return
         for b in self.buttons:
             if b.rect.collidepoint(ev.pos) and b.enabled():
@@ -348,8 +390,8 @@ class Editor:
             if self.brush_rect(i).collidepoint(ev.pos):
                 self.brush = ch
                 return
-        if 20 <= ev.pos[0] < 220 and LIST_Y <= ev.pos[1] < LIST_Y + LIST_ROWS * 26:
-            i = self.list_top + (ev.pos[1] - LIST_Y) // 26
+        if 20 <= ev.pos[0] < 220 and LIST_Y <= ev.pos[1] < LIST_Y + LIST_ROWS * LIST_ROW_H:
+            i = self.list_top + (ev.pos[1] - LIST_Y) // LIST_ROW_H
             if i < len(self.patterns):
                 self.select(i)
             return
@@ -360,6 +402,8 @@ class Editor:
             self.paint(*cell, self.brush if ev.button == 1 else ".")
 
     def on_mouse_move(self, ev):
+        if self.list_drag is not None:
+            return self.drag_list(ev.pos[1])
         cell = self.grid_cell(ev.pos)
         if self.painting and cell:
             self.paint(*cell, self.brush if self.painting == 1 else ".")
@@ -391,19 +435,25 @@ class Editor:
 
         # pattern list and settings
         self.text("Patterns", (20, 18), font=self.big)
+        thumb = self.list_thumb()
         for k in range(LIST_ROWS):
             i = self.list_top + k
             if i >= len(self.patterns):
                 break
-            r = pygame.Rect(20, LIST_Y + k * 26, 200, 24)
+            r = pygame.Rect(20, LIST_Y + k * LIST_ROW_H, 186 if thumb else 200, LIST_ROW_H - 2)
             if i == self.sel:
                 pygame.draw.rect(scr, (60, 40, 90), r, border_radius=4)
             self.text(self.patterns[i].name, (r.x + 8, r.y + 4), ACCENT if i == self.sel else TEXT)
-        y = LIST_Y + LIST_ROWS * 26 + 12
+        if thumb:
+            pygame.draw.rect(scr, BG, LIST_BAR, border_radius=4)
+            on = self.list_drag is not None or thumb.collidepoint(pygame.mouse.get_pos())
+            pygame.draw.rect(scr, ACCENT if on else LINE, thumb, border_radius=4)
+        y = LIST_Y + LIST_ROWS * LIST_ROW_H + 12
         self.text("Settings of [%s]" % self.cur.name, (20, y + 76), DIM, font=self.small)
         self.text("scroll %g rows/s" % self.cur.scroll, (120, y + 114), center=True)
-        self.text("Preview", (20, y + 190), DIM, font=self.small)
-        self.text("File: %s" % os.path.basename(self.path), (20, y + 326), DIM, font=self.small)
+        self.text("roll %g panels/s" % self.cur.roll, (120, y + 148), center=True)
+        self.text("Preview", (20, y + 224), DIM, font=self.small)
+        self.text("File: %s" % os.path.basename(self.path), (20, y + 360), DIM, font=self.small)
         for b in self.buttons:
             b.draw(self)
 
@@ -416,7 +466,7 @@ class Editor:
             self.text(ch, (r.centerx, r.bottom + 9), DIM, center=True, font=self.small)
 
         # grid
-        self.text("[%s]  %d rows" % (self.cur.name, len(self.cur.texts)), (GRID.x, 114), font=self.big)
+        self.text("%d rows" % len(self.cur.texts), (GRID.x, 114), font=self.big)
         self.text("left wall", (GRID.x, GRID.y - 16), DIM, font=self.small)
         self.text("ceiling", (GRID.centerx, GRID.y - 9), DIM, center=True, font=self.small)
         self.text("right wall", (GRID.right - self.small.size("right wall")[0], GRID.y - 16), DIM, font=self.small)
@@ -508,6 +558,7 @@ class Editor:
                     self.on_mouse_down(ev)
                 elif ev.type == pygame.MOUSEBUTTONUP:
                     self.painting = None
+                    self.list_drag = None
                 elif ev.type == pygame.MOUSEMOTION:
                     self.on_mouse_move(ev)
             self.note_t -= dt

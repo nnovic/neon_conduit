@@ -7,6 +7,10 @@
 ;   key = value       optional settings, before the rows:
 ;                       scroll   = rows per second the pattern slides towards the
 ;                                  sled (negative: away from it); default 0
+;                       roll     = wall panels per second the pattern turns round
+;                                  the tube: clockwise as you look ahead, up the
+;                                  left wall, over the ceiling and down the right
+;                                  (negative: the other way); default 0
 ;                       contrast = strong (default) or soft: how far apart the
 ;                                  pattern's two colours are
 ;   ##..##..##..      one row per track segment, read as you see the tunnel: the

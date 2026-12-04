@@ -125,8 +125,9 @@ The tunnel wall patterns are stored in plain text in
 [`neon_conduit/conduit_patterns.txt`](neon_conduit/conduit_patterns.txt). Each row of the
 grid is one track segment, and each column one of the 12 wall panels round the tube. Paint
 cells with the mouse, shift the whole pattern with the arrow keys, and set how fast it
-scrolls and how strong its contrast is. The preview flies down a tunnel painted with your
-pattern as you edit. Save with Ctrl+S, and the game picks the pattern up next time it starts.
+scrolls along the tube or rolls round it, and how strong its contrast is. The preview
+flies down a tunnel painted with your pattern as you edit. Save with Ctrl+S, and the game
+picks the pattern up next time it starts.
 
 You can also edit the file by hand: its header explains the format.
 
