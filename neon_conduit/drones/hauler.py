@@ -6,6 +6,7 @@ import math
 
 import pygame
 
+from ..config import SHADOW_LIGHT
 from ..geometry import wrap
 from ..palette import mix
 
@@ -28,9 +29,7 @@ DROP_AT = 50.0                  # ...and dropping its one mine once it is this c
                                 # units ahead of the sled: about half a second to react)
 COL = (255, 210, 40)            # its yellow wing...
 DARK = (120, 80, 10)            # ...its dark spine...
-BAY = (255, 60, 40)             # ...the bay light, flashing as a mine drops...
-SHADOW = 0.45                   # ...and its shadow on the surface under it, see-through: the
-                                # share of the light it lets through (0 = black, 1 = no shadow)
+BAY = (255, 60, 40)             # ...and the bay light, flashing as a mine drops
 
 
 def setup(o, rng):
@@ -83,16 +82,16 @@ SHADOW_SHAPE = ((NOSE, 0.0), (-TAIL, 1.0), (-TAIL * 0.4, 0.0), (-TAIL, -1.0))
 
 
 def _shadow(screen, pts):
-    """Darken the screen inside the polygon pts, multiplying it by SHADOW: the floor's lines
-    and colours still show through the shadow, only dimmer. Done on a scratch surface no
-    bigger than the shadow's on-screen box, so it stays cheap."""
+    """Darken the screen inside the polygon pts, multiplying it by SHADOW_LIGHT: the floor's
+    lines and colours still show through the shadow, only dimmer. Done on a scratch surface
+    no bigger than the shadow's on-screen box, so it stays cheap."""
     box = pygame.Rect(min(x for x, _ in pts), min(y for _, y in pts), 0, 0)
     box.width = max(x for x, _ in pts) - box.x + 1
     box.height = max(y for _, y in pts) - box.y + 1
     box = box.clip(screen.get_rect())
     if not box.width or not box.height:
         return
-    dim = round(255 * SHADOW)
+    dim = round(255 * SHADOW_LIGHT)
     surf = pygame.Surface(box.size)
     surf.fill((255, 255, 255))
     pygame.draw.polygon(surf, (dim, dim, dim), [(x - box.x, y - box.y) for x, y in pts])
