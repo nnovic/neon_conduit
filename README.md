@@ -71,15 +71,21 @@ python3 play.py
 
 | Key | Action |
 |---|---|
-| ← / → or A / D | Steer round the tube |
+| ← / → or A / D | Steer round the tube (on the title screen: pick a game mode) |
 | ↓ / ↑ | Aim higher / lower |
 | Space | Fire (one shot per press) |
+| Tab | Skip the tutorial (until its last door is in view) |
 | P | Pause |
 | F11 | Full screen on / off |
 | F3 | Frames per second and frame time on / off |
-| Enter | Start / race again |
+| Enter | Start the selected mode / race again |
 | Esc | Quit |
 
+- **Game modes:** pick one on the title screen. *Voyage* is the endless race, on a new track
+  every time. *Challenge* is coming soon.
+- **The tutorial:** the first race opens with a short guided course: shooting through a ring
+  of drones, aiming up at a hauler, the stars through the bends, boost pads and the clock, up
+  to a door into the real race. Tab skips it; later races start straight away.
 - **The clock:** you start with 25 seconds. Each gate you reach adds more time and
   1,000 points, and the game ends when the clock reaches zero.
 - **Bends:** the fast line runs up the outside wall. The gold stars mark it, and each one you
@@ -159,7 +165,7 @@ The other settings in that file control the tube, the track, the physics and the
 | [`tools/make_ship.py`](tools/make_ship.py) | Builds the racer model, `neon_conduit/assets/ship.obj` (a plain Wavefront OBJ, which Blender can open) | — |
 | [`tools/engine_sound.py`](tools/engine_sound.py) | Plays the racer's engine endlessly at a speed you pick, with sliders for its pitch range, volume, buzz, shimmer and throb; S saves them in `config.py` | — |
 | [`tools/sound_mix.py`](tools/sound_mix.py) | Balances the music, the engine and each sound effect with sliders, with a race demo to hear them all together; S saves them in `config.py` | — |
-| [`tools/aim_tuner.py`](tools/aim_tuner.py) | A test bench for the guns: the sled still in a tube of any bend and slope, a ring of drones at any depth, crosshairs on the drones a volley would down, red marks on those that would hit the sled, the beams' lines in the race and in top and side views; sliders for the guns, the Up / Down aim and the crash box, S saves them in `config.py` |
+| [`tools/aim_tuner.py`](tools/aim_tuner.py) | A test bench for the guns: the sled still in a tube of any bend and slope, a ring of drones at any depth, crosshairs on the drones a volley would down, red marks on those that would hit the sled, the beams' lines in the race and in top and side views; sliders for the guns, the Up / Down aim and the crash box, S saves them in `config.py` | — |
 | [`tools/make_panoramas.py`](tools/make_panoramas.py) | Paints the 360° outdoor backdrops, `neon_conduit/assets/sky_*.jpg` | numpy |
 | [`promo/make_ad.py`](promo/make_ad.py) | Renders a short vertical promo video, using the game's own engine | GStreamer (`gst-launch-1.0`, x264enc, mp4mux) |
 | [`promo/make_tools_video.py`](promo/make_tools_video.py) | Renders a 32-second landscape video of the tuning tools and the level editor at work, each driven by a script with a visible pointer, with captions | GStreamer (`gst-launch-1.0`, x264enc, mp4mux) |
@@ -181,8 +187,10 @@ neon_conduit/
                         backdrop, ground or air, horizon, fog, weight, kerb colours
   title.py              the title screen: flag and wireframe tunnel
   hud.py, speedo.py     head-up display and speedometer
+  odometer.py           the distance counter, bottom middle
   tally.py, nowplaying.py  the HUD's tally (stars, boosts, drones) and its song panel
   patterns.py           tunnel wall patterns, read from conduit_patterns.txt
+  tutorial.py           the first race's tutorial: its fixed course and its tips
   editor.py             the pattern editor
   level.py              hand-made levels: the file format, and their tracks
   level_editor.py       the level editor
@@ -191,7 +199,8 @@ neon_conduit/
   audio.py              generated sound effects, and the music
   geometry.py, palette.py, config.py
   assets/               the racer model, the backdrops, the title font and music
-tools/                  scripts that build the assets
+tools/                  scripts that build the assets, and the tuning tools
+                        (tuner.py: the slider panel they share)
 promo/                  the promo video generators
 ```
 
