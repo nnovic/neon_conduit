@@ -146,6 +146,14 @@ SCRAPE_FLOOR = 0.5      # ...down to this fraction of top speed
 # ----------------------------------------------------------- race & speed
 GATE_SEGS = 260         # segments between checkpoint gates
 START_TIME = 25.0
+# Voyage's time trial: each gate gives the time the run to the next one takes at a pace
+# above cruising speed (cruising speed x PAR), the pace rising gate after gate; time on the
+# clock is capped, so a good stretch can't bank slack for later.
+PAR_START = 1.00        # the pace at gate 0, as a share of cruising speed (plain cruising)...
+PAR_STEP = 0.04         # ...rising by this much at each gate...
+PAR_TOP = 1.35          # ...up to this (cruising alone falls behind: boosts and clean lines needed)
+CLOCK_MAX = 30.0        # seconds: the most the clock can hold in Voyage
+SPLIT_SHOW = 2.0        # seconds the gain or loss on the last run stays up under the gate message
 BASE_SPEED = 100.0      # cruising speed at the first gate
 SPEED_CAP = 135.0       # cruising speed stops rising here
 BOOST_MULT = 1.65       # speed multiplier while boosting

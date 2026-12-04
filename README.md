@@ -86,8 +86,13 @@ python3 play.py
 - **The tutorial:** the first race opens with a short guided course: shooting through a ring
   of drones, aiming up at a hauler, the stars through the bends, boost pads and the clock, up
   to a door into the real race. Tab skips it; later races start straight away.
-- **The clock:** you start with 25 seconds. Each gate you reach adds more time and
-  1,000 points, and the game ends when the clock reaches zero.
+- **The clock:** you start with 25 seconds, and the game ends when the clock reaches zero.
+  Each gate you reach scores 1,000 points and adds the time the run to the next gate takes at
+  a set pace. That pace starts at your cruising speed and rises with every gate, up to
+  1.35 times cruising speed, so later on you only keep up by holding the fast line, chaining
+  boosts and not crashing. The clock holds 30 seconds at most, so you can't build up spare
+  time. Under the gate's message, a green "AHEAD" or red "BEHIND" says how many seconds you
+  gained or lost on the run you just finished.
 - **Bends:** the fast line runs up the outside wall. The gold stars mark it, and each one you
   ride through is worth points. Cut the inside and you slow down.
 - **Boost pads:** green pads give a few seconds of extra speed.
@@ -132,7 +137,8 @@ python3 play.py --level levels/example.json   # race it
 ```
 
 A level is a finite course with a finish line: reach it before the clock runs out. Gates
-add time, as in the endless race, and every second left at the finish scores.
+add time (between 11 and 16 seconds, less as the gates go by), and every second left at the
+finish scores.
 
 Along the bottom is the map of the course, from the start on the left to the finish line on
 the right:

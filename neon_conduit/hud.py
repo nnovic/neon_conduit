@@ -10,6 +10,8 @@ from .odometer import Odometer
 from .tally import H as TALLY_H, Tally
 
 TEXT = (235, 240, 255)
+SPLIT_AHEAD = (90, 255, 140)    # a gate's "+1.3 s AHEAD" of Voyage's pace...
+SPLIT_BEHIND = (255, 80, 70)    # ...or "-0.8 s BEHIND" it
 # The title's lettering: Russo One (SIL Open Font License, see assets/RussoOne-OFL.txt).
 TITLE_FONT = os.path.join(os.path.dirname(__file__), "assets", "RussoOne-Regular.ttf")
 TITLE_WIDTH = 0.86              # the title spans this much of the screen's width
@@ -138,6 +140,10 @@ class Hud:
             pygame.draw.rect(self.screen, (255, 255, 160), (w // 2 - 150, 56, int(300 * prog), 8))
         if game.msg[1] > 0:
             self.text(self.mid, game.msg[0], (w // 2, 120), (255, 255, 160), center=True)
+        if game.split[1] > 0:               # the last run against Voyage's pace: green ahead, red behind
+            gain = game.split[0]
+            self.text(self.font, "%+.1f s %s" % (gain, "AHEAD" if gain >= 0 else "BEHIND"),
+                      (w // 2, 156), SPLIT_AHEAD if gain >= 0 else SPLIT_BEHIND, center=True)
         self.tip(game)
 
     def tip(self, game):

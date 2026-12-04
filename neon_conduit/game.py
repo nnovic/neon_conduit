@@ -9,7 +9,7 @@ from collections import namedtuple
 
 from . import drones
 from .audio import Silent
-from .config import (BASE_SPEED, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_HW, BOOST_MULT, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DIVE_SETTLE, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
+from .config import (BASE_SPEED, CLOCK_MAX, GATE_SEGS, PAR_START, PAR_STEP, PAR_TOP, SPLIT_SHOW, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_HW, BOOST_MULT, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DIVE_SETTLE, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
                      DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, FLAT_MAX, FLOOR_A, BEAM_TIME, GUN_SPREAD, LINE_FALLOFF, MUZZLE, LINE_SLOW, LINE_TOL, PLAYER_D, SCRAPE_DRAG,
                      SCRAPE_FLOOR, SEG, SLED_HW, SPEED_CAP, STAR_SCORE, START_TIME,
                      DRONE_SPEED, RACE_MUSIC_DELAY, RACE_MUSIC_FADE, RING_AHEAD, RING_DRONES)
@@ -92,6 +92,11 @@ class Game:
         self.scrape_cd = 0.0
         self.gate_from = 0.0    # depth from which the run to the next gate counts: the last
                                 # gate passed, or where the clock started
+        self.gate_clock = self.time_left   # the clock then (before its bonus)...
+        self.pace = None        # ...and the time the last gate gave for this run (Voyage; None
+                                # before the first gate, as the clock's start is no gate)
+        self.split = (0.0, 0.0) # seconds gained (> 0) or lost on the last run against the
+                                # pace, and how long that stays on screen
         self.skipping = None    # seconds into skipping the tutorial, or None
         self.door_sounds = []   # (channel, sound, depth) of each door sliding open within earshot
         if self.course and self.start_seg:
@@ -204,6 +209,7 @@ class Game:
         self.shake = max(0.0, self.shake - dt)
         self.flash = max(0.0, self.flash - dt)
         self.msg = (self.msg[0], self.msg[1] - dt)
+        self.split = (self.split[0], self.split[1] - dt)
         self._race_music(pz)
         clock = self.tutorial.clock
         gone = self.tutorial.update(dt, seg)
@@ -214,6 +220,7 @@ class Game:
             self._tutorial_event(gone.then, pz)
         if self.tutorial.clock and not clock:   # the clock starts: so does the run to the next gate
             self.gate_from = pz
+            self.gate_clock = self.time_left
         if self.tutorial.clock:             # the tutorial holds the clock back for a while
             self.time_left -= dt
         if self.time_left <= 0 and self.state == "play":
@@ -558,9 +565,12 @@ class Game:
                     self.level += 1
                     self.gate_from = z
                     self.score += 1000
-                    bonus = max(11.0, 16.0 - 0.6 * self.level)
-                    self.time_left += bonus
-                    self.msg = ("GATE %d   +%d s" % (self.level, bonus), 2.0)
+                    if self.course:                 # a level keeps the old, generous rule
+                        bonus = max(11.0, 16.0 - 0.6 * self.level)
+                        self.time_left += bonus
+                        self.msg = ("GATE %d   +%d s" % (self.level, bonus), 2.0)
+                    else:
+                        self._gate_clock()
                     self.audio.play("gate")
             elif kind == "finish":
                 if self.prev_z < z <= pz and self.state == "play":
@@ -569,6 +579,21 @@ class Game:
                 keep.append(o)
         tr.objects = keep + self.spawned
         self.spawned = []
+
+    def par(self):
+        """Voyage's pace for the run to the next gate, as a share of cruising speed."""
+        return min(PAR_TOP, PAR_START + PAR_STEP * self.level)
+
+    def _gate_clock(self):
+        """A gate passed in Voyage (self.level already counts it): the clock gets the time the
+        next run takes at the pace, up to CLOCK_MAX; the gain or loss on the run just done
+        against the pace is put up under the gate message."""
+        if self.pace is not None:
+            self.split = (self.pace - (self.gate_clock - self.time_left), SPLIT_SHOW)
+        bonus = GATE_SEGS * SEG / (self.max_speed * self.par())
+        self.time_left = min(CLOCK_MAX, self.time_left + bonus)
+        self.gate_clock, self.pace = self.time_left, bonus
+        self.msg = ("GATE %d   +%.1f s" % (self.level, bonus), 2.0)
 
     def _finish(self):
         """Over a level's finish line: every second left on the clock scores."""
