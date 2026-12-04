@@ -57,6 +57,11 @@ def harmless(o):
 
 def hit(o):
     o["pods"].remove(o["cur"])
+    # On to the next pod at once (move only updates it next frame, after the shots): a pod
+    # rammed or crashed into must not be the one the next frame's beam hits again.
+    if o["pods"]:
+        o["cur"] = next((i for i in o["pods"] if i > o["cur"]), o["pods"][-1])
+        o["z"] = o["zb"] + o["cur"] * GAP
     return not o["pods"]
 
 
