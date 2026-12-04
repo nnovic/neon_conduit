@@ -110,7 +110,6 @@ STAR_BEND = 0.5         # ...where the bend is at least this sharp (see Track.be
 STAR_R = 2.2            # radius, on the surface
 STAR_STRETCH = 2.5      # stretched along the track, like road markings, so it reads from a low camera
 STAR_REACH = STAR_STRETCH * STAR_R * 1.4   # how far a star (with its glow) extends along the track
-STAR_SCORE = 25         # points for riding through one
 
 # ---------------------------------------------------------------- objects
 SLED_HW = 1.5           # half-widths, in world units

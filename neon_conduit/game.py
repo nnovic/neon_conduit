@@ -1,4 +1,4 @@
-"""Game state and rules: the sled's physics, the objects on the track, score and clock.
+"""Game state and rules: the sled's physics, the objects on the track, distance and clock.
 
 Nothing here draws or reads the keyboard: each update takes a Controls value,
 and sounds go to whatever audio object the game was given.
@@ -11,7 +11,7 @@ from . import drones
 from .audio import Silent
 from .config import (BASE_SPEED, CLOCK_MAX, GATE_SEGS, PAR_START, PAR_STEP, PAR_TOP, SPLIT_SHOW, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_HW, BOOST_MULT, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DIVE_SETTLE, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
                      DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, FLAT_MAX, FLOOR_A, BEAM_TIME, GUN_SPREAD, LINE_FALLOFF, MUZZLE, LINE_SLOW, LINE_TOL, PLAYER_D, SCRAPE_DRAG,
-                     SCRAPE_FLOOR, SEG, SLED_HW, SPEED_CAP, STAR_SCORE, START_TIME,
+                     SCRAPE_FLOOR, SEG, SLED_HW, SPEED_CAP, START_TIME,
                      DRONE_SPEED, RACE_MUSIC_DELAY, RACE_MUSIC_FADE, RING_AHEAD, RING_DRONES)
 from .geometry import bank, floor_limit, inside, lat_dist, wall_xy, wrap
 from .track import Track
@@ -36,7 +36,8 @@ class Game:
         self.audio = audio or Silent()
         self.course = course
         self.start_seg = start_seg
-        self.best = 0
+        self.best_distance = 0.0    # Voyage: the furthest any race went (world units)...
+        self.best_time = None       # ...a level: its fastest finish (seconds), None before one
         # "title", "brief" (on the start line), "play", "over" (out of time) or "finished"
         # (over a level's finish line)
         self.state = "title"
@@ -67,11 +68,10 @@ class Game:
         self.race_t = 0.0       # seconds since the start (a level's finishing time)
         self.distance = 0.0     # world units travelled this race (skipping the tutorial adds none)
         self.level = 0
-        self.score = 0
         self.beams = []
         self.effects = []
         self.spawned = []           # objects added by drones as they move (a hauler's mines)
-        self.stars_taken = set()    # segments whose hint star has been scored (it stays on the track)
+        self.stars_taken = set()    # segments whose hint star has been picked up (it stays on the track)
         self.stars_got = 0          # this race's tally, shown bottom left: hint stars picked up,
         self.boosts_got = 0         # boost pads run over,
         self.drones_down = 0        # and drones shot down or rammed out of the way while boosting
@@ -203,9 +203,6 @@ class Game:
         self._hint_stars(pz)
         self._effects(dt)
 
-        self.score += int(self.speed * dt)
-        if self.state == "finished":
-            self.best = max(self.best, self.score)
         self.shake = max(0.0, self.shake - dt)
         self.flash = max(0.0, self.flash - dt)
         self.msg = (self.msg[0], self.msg[1] - dt)
@@ -225,7 +222,7 @@ class Game:
             self.time_left -= dt
         if self.time_left <= 0 and self.state == "play":
             self.time_left = 0.0
-            self.best = max(self.best, self.score)
+            self.best_distance = max(self.best_distance, self.distance)
             self.state = "over"
             self.audio.stop_music(RACE_MUSIC_FADE)
             self.now_playing = None             # the music is gone: so is its panel
@@ -405,7 +402,6 @@ class Game:
         self.audio.play("boom")
         if drones.hit(o):                                   # downed (or only a piece of it)
             self.track.objects.remove(o)
-            self.score += 500
             self.drones_down += 1
 
     def free_aim(self, side, x, y):
@@ -535,12 +531,11 @@ class Game:
                         if self.invincible <= 0:        # ...unharmed only while boosting
                             self.crash(CRASH_KEEP)
                             self.effects.append({"z": z, "a": o["a"], "age": 0.0, "h": high, **SPARK})
-                    elif self.invincible > 0:             # rammed out of the way: scores like a shot
+                    elif self.invincible > 0:             # rammed out of the way: counts as downed
                         self.shake = max(self.shake, 0.15)
                         self.audio.play("boom")
                         if drones.hit(o):
                             alive = False
-                            self.score += 500
                             self.drones_down += 1
                     else:
                         self.crash(CRASH_KEEP)
@@ -551,7 +546,6 @@ class Game:
                     if self.boost < BOOST_TIME - 0.6:       # not while still on the same pad
                         self.chain = self.chain + 1 if self.boost > 0 else 1
                         self.audio.play("boost")
-                        self.score += 100
                         self.boosts_got += 1
                         # The exhaust bursts: an explosion ring that rides along on the nozzle.
                         self.effects.append({"z": pz - 1.5, "a": self.theta, "age": 0.0,
@@ -564,7 +558,6 @@ class Game:
                     alive = False
                     self.level += 1
                     self.gate_from = z
-                    self.score += 1000
                     if self.course:                 # a level keeps the old, generous rule
                         bonus = max(11.0, 16.0 - 0.6 * self.level)
                         self.time_left += bonus
@@ -596,8 +589,9 @@ class Game:
         self.msg = ("GATE %d   +%.1f s" % (self.level, bonus), 2.0)
 
     def _finish(self):
-        """Over a level's finish line: every second left on the clock scores."""
-        self.score += int(self.time_left * 100)
+        """Over a level's finish line: the time it took is what counts."""
+        if self.best_time is None or self.race_t < self.best_time:
+            self.best_time = self.race_t
         self.state = "finished"
         self.audio.play("gate")
         self.audio.stop_music(RACE_MUSIC_FADE)
@@ -610,7 +604,6 @@ class Game:
             if (tr.has_star(i) and i not in self.stars_taken
                     and lat_dist(self.theta, tr.line(i), tr.open[i]) < LINE_TOL):
                 self.stars_taken.add(i)
-                self.score += STAR_SCORE
                 self.stars_got += 1
                 self.audio.play("star")
 

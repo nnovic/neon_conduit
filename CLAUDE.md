@@ -62,6 +62,10 @@ These were settled with the user; don't change them without asking.
   ground-level or in the air, and their doors sit in a bulkhead.
 - The sled is invincible while it boosts.
 
+### No score
+- There is no score system: no points anywhere. A Voyage race is measured by its distance
+  (in metres, shown on "TIME UP" with the best distance), a level by its finishing time.
+
 ### Music and HUD
 - The race music comes from `neon_conduit/music/`: its files are listed once at start-up and
   shuffled, then played in that order, one after the other, round and round (no song again
@@ -109,8 +113,8 @@ These were settled with the user; don't change them without asking.
 ### Levels (finite courses)
 - Levels are JSON files in levels/ (format documented in level.py): sections of tube,
   ground or air track with length, bend, slope, width and pattern / theme, plus objects, and a
-  finish line. They are raced with `--level FILE [--from SEG]`, without the tutorial; time left
-  at the finish scores 100 points a second.
+  finish line. They are raced with `--level FILE [--from SEG]`, without the tutorial; the finish
+  screen shows the time taken and the best time.
 - Object types (boost, drone, stinger, gate, and future obstacles) are entries in
   `OBJECT_KINDS` (level.py); a new one also needs its behaviour in `Game._objects` and its
   look in `Renderer._object`, or for a drone, its module in `drones/`.

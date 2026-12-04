@@ -317,9 +317,9 @@ class Ad:
             place(self.g, tr, start)
             kills = 0
             for _ in range(int(beats * BEAT * FPS)):
-                s0 = self.g.score
+                d0 = self.g.drones_down
                 step(self.g, shoot=True)
-                kills += (self.g.score - s0) >= 500
+                kills += self.g.drones_down > d0
             if kills > best_kills:
                 best, best_kills = start, kills
         print("drones clip: %d kills" % best_kills)

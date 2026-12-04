@@ -6,7 +6,7 @@ import pygame
 
 from .nowplaying import NowPlaying
 from .speedo import H as SPEEDO_H, W as SPEEDO_W, Speedo
-from .odometer import Odometer
+from .odometer import METRES, Odometer
 from .tally import H as TALLY_H, Tally
 
 TEXT = (235, 240, 255)
@@ -269,13 +269,13 @@ class Hud:
             return
         if game.state == "over":
             self.text(self.big, "TIME UP", (mid, 190), (255, 70, 60), center=True)
-            lines = ["Score %d     Gates %d" % (game.score, game.level),
-                     "Best %d" % game.best, "", "Press ENTER to race again"]
+            lines = ["Distance %d m     Gates %d" % (game.distance * METRES, game.level),
+                     "Best %d m" % (game.best_distance * METRES), "", "Press ENTER to race again"]
         elif game.state == "finished":
             m, s = divmod(game.race_t, 60)
             self.text(self.big, "FINISH", (mid, 190), (120, 255, 160), center=True)
             lines = ["Time %d:%04.1f     %.1f s left on the clock" % (m, s, game.time_left),
-                     "Score %d     Best %d" % (game.score, game.best), "", "Press ENTER to race again"]
+                     "Best %d:%04.1f" % divmod(game.best_time, 60), "", "Press ENTER to race again"]
         else:
             self.text(self.big, "PAUSED", (mid, 250), center=True)
             lines = []
