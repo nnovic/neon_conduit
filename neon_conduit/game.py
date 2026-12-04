@@ -164,6 +164,8 @@ class Game:
                 self._skip_jump()
             if self.skipping >= 2 * SKIP_FADE:
                 self.skipping = None
+        if self.engine_off:             # time is up: steering on, the guns quiet
+            controls = controls._replace(fire=False)
         self.steer = controls.steer
 
         self._move(dt)
@@ -195,10 +197,15 @@ class Game:
             self.time_left -= dt
         if self.time_left <= 0 and self.state == "play":
             self.time_left = 0.0
-            self.best_distance = max(self.best_distance, self.distance)
-            self.state = "over"
-            self.audio.stop_music(RACE_MUSIC_FADE)
-            self.now_playing = None             # the music is gone: so is its panel
+            if not self.engine_off:             # time up: the engine cuts out, the music fades
+                sled.stop_engine(self)          # as the sled glides to a stop
+                self.audio.stop_music(sled.COAST_TIME)
+                self.now_playing = None         # the music is going: so is its panel
+            self.msg = ("TIME UP", 1.0)
+            if self.speed <= 0:                 # standing still: the race is over
+                self.best_distance = max(self.best_distance, self.distance)
+                self.state = "over"
+                self.msg = ("", 0.0)            # the end screen says it, bigger
 
     def _race_music(self, pz):
         """The race music starts a little after the sled passes the race's first door (the
@@ -459,7 +466,7 @@ class Game:
                         alive = not drones.hit(o)
                     self.effects.append({"z": z, "a": o["a"], "age": 0.0})
             elif kind == "boost":
-                if z <= pz <= z + 10 and lat_dist(o["a"], self.theta, flat) < BOOST_HW + 1.0:
+                if not self.engine_off and z <= pz <= z + 10 and lat_dist(o["a"], self.theta, flat) < BOOST_HW + 1.0:
                     if self.boost < BOOST_TIME - 0.6:       # not while still on the same pad
                         self.chain = self.chain + 1 if self.boost > 0 else 1
                         self.audio.play("boost")
@@ -475,7 +482,9 @@ class Game:
                     alive = False
                     self.level += 1
                     self.gate_from = z
-                    if self.course:                 # a level keeps the old, generous rule
+                    if self.engine_off:             # time is up: no more time to give
+                        pass
+                    elif self.course:                 # a level keeps the old, generous rule
                         bonus = max(11.0, 16.0 - 0.6 * self.level)
                         self.time_left += bonus
                         self.msg = ("GATE %d   +%d s" % (self.level, bonus), 2.0)
@@ -483,8 +492,8 @@ class Game:
                         self._gate_clock()
                     self.audio.play("gate")
             elif kind == "finish":
-                if self.prev_z < z <= pz and self.state == "play":
-                    self._finish()
+                if self.prev_z < z <= pz and self.state == "play" and not self.engine_off:
+                    self._finish()                  # (gliding over it, time up: too late)
             if alive:
                 keep.append(o)
         tr.objects = keep + self.spawned

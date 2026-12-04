@@ -74,11 +74,11 @@ class App:
 
     def engine_sound(self):
         """The sled's engine: idling at the start line, following the speed in the race,
-        fading out on the title, in pause and once the race is over."""
+        fading out on the title, in pause and once time is up (the engine cut out)."""
         game = self.game
         if game.state == "brief" and self.launch_t is None:
             self.audio.engine(0.0)
-        elif game.state == "play" and not self.paused:
+        elif game.state == "play" and not self.paused and not game.engine_off:
             self.audio.engine(game.speed)
         else:
             self.audio.engine(None)

@@ -86,8 +86,10 @@ python3 play.py
 - **The tutorial:** the first race opens with a short guided course: shooting through a ring
   of drones, aiming up at a hauler, the stars through the bends, boost pads and the clock, up
   to a door into the real race. Tab skips it; later races start straight away.
-- **The clock:** you start with 25 seconds, and the game ends when the clock reaches zero.
-  There are no points: what counts is how far you went, shown in metres when time is up,
+- **The clock:** you start with 25 seconds. When the clock reaches zero, the engine cuts
+  out and the sled glides on, slowing gently; you can still steer, but not shoot, and gates
+  and boost pads no longer help. The game ends once it stands still.
+  There are no points: what counts is how far you went, the glide included, shown in metres
   beside your best. Each gate you reach adds the time the run to the next gate takes at
   a set pace. That pace starts at your cruising speed and rises with every gate, up to
   1.35 times cruising speed, so later on you only keep up by holding the fast line, chaining

@@ -61,6 +61,9 @@ These were settled with the user; don't change them without asking.
 - At least `TUNNEL_MIN` (100) segments of tube between two outdoor runs; outdoor runs are
   ground-level or in the air, and their doors sit in a bulkhead.
 - The sled is invincible while it boosts.
+- When time is up the engine cuts out (no hum, no flames, boost and shield gone) and the
+  sled glides to a stop, gently, in `COAST_TIME` (sled.py); steering on, guns off, gates
+  and boost pads no use. The race is over (TIME UP) once it stands still.
 
 ### No score
 - There is no score system: no points anywhere. A Voyage race is measured by its distance

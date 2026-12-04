@@ -7,6 +7,7 @@ here take the game and work on them:
     reset(game)        the sled at rest, on the floor, at the start of a race
     move(game, dt)     boost and shield wearing off, speed easing to its target, and on
                        along the track
+    stop_engine(game)  time is up: the engine cuts out and the sled glides to a stop
     steer(game, dt, steer, pz, seg)
                        steering and gravity round the tube wall, kerbs in the open, and
                        the fast line (being off it costs speed)
@@ -83,6 +84,9 @@ SHIMMER_PULSE = 30              # ...give or take this much, pulsing
 SHIMMER_OUTLINE = 4             # width of the ship's outline, in pixels
 
 # ------------------------------------------------------------------ its moves
+COAST_TIME = 3.5                # once time is up, the engine off, it glides to a stop in this
+                                # many seconds from whatever speed it had, slowing less and less
+                                # (its speed falls as (1 - t / COAST_TIME) squared)
 ACCEL = 70.0                    # how fast it speeds up towards its target speed...
 DECEL = 55.0                    # ...and slows down to it (world units a second, each second)
 STEER_ACC = 16.0                # sideways acceleration at full lock (radians a second, each second)
@@ -118,6 +122,17 @@ def reset(game):
     game.flat = 0.0             # 0 in the tube, 1 on the flat floor of an open section
     game.off_line = 0.0         # 0 on the fast line (or on a straight), 1 far off it in a bend
     game.scrape_cd = 0.0        # seconds until the next scrape sound
+    game.engine_off = False     # time is up: no more thrust, it glides to a stop...
+    game.coast_from = 0.0       # ...from this speed...
+    game.coast_t = 0.0          # ...and has been gliding this many seconds
+
+
+def stop_engine(game):
+    """Time is up: the engine cuts out (no thrust, no flames, no hum) and any boost with it,
+    and the shield it gave; the sled glides on, slowing less and less, and stands still COAST_TIME seconds later."""
+    game.engine_off = True
+    game.boost = game.invincible = 0.0
+    game.coast_from, game.coast_t = game.speed, 0.0
 
 
 # ------------------------------------------------------------------ speed
@@ -154,12 +169,17 @@ def move(game, dt):
     _chain(game, dt)
     game.invincible = max(0.0, game.invincible - dt)
     game.scrape_cd -= dt
-    target = game.max_speed * (BOOST_MULT if game.boost > 0 else 1.0)
-    target *= 1.0 - LINE_SLOW * game.off_line
-    if game.speed < target:
-        game.speed = min(target, game.speed + ACCEL * dt)
+    if game.engine_off:                     # gliding to a stop, gently (see COAST_TIME)
+        game.coast_t += dt
+        left = max(0.0, 1.0 - game.coast_t / COAST_TIME)
+        game.speed = min(game.speed, game.coast_from * left * left)   # (a crash slows it more)
     else:
-        game.speed = max(target, game.speed - DECEL * dt)
+        target = game.max_speed * (BOOST_MULT if game.boost > 0 else 1.0)
+        target *= 1.0 - LINE_SLOW * game.off_line
+        if game.speed < target:
+            game.speed = min(target, game.speed + ACCEL * dt)
+        else:
+            game.speed = max(target, game.speed - DECEL * dt)
     game.prev_z = game.sled_z
     game.cam_z += game.speed * dt
     game.distance += game.speed * dt
@@ -273,7 +293,7 @@ def draw(r, game):
     length *= 1.0 + (0.35 if hot else 0.2) * random.random()
     nearest = game.cam_z + FLAME_CLEAR                       # tails stop short of the camera
     for idx, mat in SHIP.faces:
-        if mat != "glow":
+        if mat != "glow" or game.engine_off:                  # no flames with the engine off
             continue
         cx, cy, cz = (sum(pts[i][c] for i in idx) / len(idx) for c in range(3))
         corners = [scr_pts[i][:2] for i in idx]
