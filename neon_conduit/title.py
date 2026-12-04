@@ -12,7 +12,7 @@ import pygame
 from .config import CAM_H, FLOOR_Y, NEAR, PLAYER_D, SEG, SIDES
 from .geometry import SIDE_A, SIDE_R
 from .model import DEFAULT, MATERIALS, load_obj
-from .render import SHIP_HOVER as GAME_HOVER, SHIP_LIGHT, SHIP_WINDING, SHIP_WINDING_N
+from .sled import SHIP_HOVER as GAME_HOVER, SHIP_LIGHT, SHIP_WINDING, SHIP_WINDING_N
 from .palette import mix, tube_palette
 from .patterns import BY_NAME, WIDTH
 

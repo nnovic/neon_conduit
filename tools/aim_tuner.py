@@ -39,7 +39,8 @@ from neon_conduit import game as game_mod
 from neon_conduit.config import FLOOR_HW, FLOOR_Y, FOCAL, HORIZON, R, SCREEN, SEG
 from neon_conduit.game import Controls, Game
 from neon_conduit.geometry import lat_dist, wall_xy, wrap
-from neon_conduit.render import SHIP, SHIP_HOVER, Renderer
+from neon_conduit.render import Renderer
+from neon_conduit.sled import SHIP, SHIP_HOVER
 from neon_conduit.track import Track
 from neon_conduit.tutorial import Tutorial
 

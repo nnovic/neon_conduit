@@ -1,4 +1,5 @@
-"""Game state and rules: the sled's physics, the objects on the track, distance and clock.
+"""Game state and rules: the objects on the track, the guns, distance and clock. The sled's
+own moves and look are in sled.py.
 
 Nothing here draws or reads the keyboard: each update takes a Controls value,
 and sounds go to whatever audio object the game was given.
@@ -7,13 +8,13 @@ import math
 import random
 from collections import namedtuple
 
-from . import drones
+from . import drones, sled
 from .audio import Silent
-from .config import (BASE_SPEED, CLOCK_MAX, GATE_SEGS, PAR_START, PAR_STEP, PAR_TOP, SPLIT_SHOW, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_HW, BOOST_MULT, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DIVE_SETTLE, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
-                     DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, FLAT_MAX, FLOOR_A, BEAM_TIME, GUN_SPREAD, LINE_FALLOFF, MUZZLE, LINE_SLOW, LINE_TOL, PLAYER_D, SCRAPE_DRAG,
-                     SCRAPE_FLOOR, SEG, SLED_HW, SPEED_CAP, START_TIME,
+from .config import (BASE_SPEED, CLOCK_MAX, GATE_SEGS, PAR_START, PAR_STEP, PAR_TOP, SPLIT_SHOW, BOOST_HW, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
+                     DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, BEAM_TIME, GUN_SPREAD, MUZZLE, LINE_TOL, PLAYER_D,
+                     SEG, SPEED_CAP, START_TIME,
                      DRONE_SPEED, RACE_MUSIC_DELAY, RACE_MUSIC_FADE, RING_AHEAD, RING_DRONES)
-from .geometry import bank, floor_limit, inside, lat_dist, wall_xy, wrap
+from .geometry import floor_limit, inside, lat_dist, wall_xy, wrap
 from .track import Track
 from .tutorial import COURSE, SKIP_FADE, SKIP_TO, TIPS, Tutorial
 
@@ -56,14 +57,7 @@ class Game:
             # With a tutorial, the track starts on its fixed course; the random track comes after.
             self.track = Track(self.rng, COURSE if self.tutorial.tips else ())
         self.cam_z = 0.0
-        self.theta = 0.0        # sled angle on the wall, 0 = floor
-        self.omega = 0.0
-        self.roll = 0.0         # camera position angle, follows theta
-        self.speed = 0.0
-        self.boost = 0.0
-        self.chain = 0          # boost pads hit one after the other, each before the last wore off
-        self.chain_k = 0.0      # how much of the boost's view effects that chain earns, eased
-        self.invincible = 0.0   # seconds left during which drones can't hurt the sled
+        sled.reset(self)        # the sled's own state: theta, speed, boost... (see sled.py)
         self.time_left = self.course.start_time if self.course else START_TIME
         self.race_t = 0.0       # seconds since the start (a level's finishing time)
         self.distance = 0.0     # world units travelled this race (skipping the tutorial adds none)
@@ -84,12 +78,8 @@ class Game:
         self.msg = ("", 0.0)
         self.heading = 0.0
         self.dive = 0.0         # how far the track has tipped downhill lately (< 0: uphill)
-        self.steer = 0.0
         self.t = 0.0
         self.sparks = []
-        self.flat = 0.0         # 0 in the tube, 1 on the flat floor of an open section
-        self.off_line = 0.0     # 0 on the fast line (or on a straight), 1 far off it in a bend
-        self.scrape_cd = 0.0
         self.gate_from = 0.0    # depth from which the run to the next gate counts: the last
                                 # gate passed, or where the clock started
         self.gate_clock = self.time_left   # the clock then (before its bonus)...
@@ -144,28 +134,11 @@ class Game:
 
     @property
     def rush(self):
-        """How far the speed is above cruising: 0 at cruising speed or below, 1 at full boost
-        speed. It rises as a boost kicks in and falls back as it wears off."""
-        over = (self.speed / self.max_speed - 1) / (BOOST_MULT - 1)
-        return max(0.0, min(1.0, over))
+        return sled.rush(self)
 
     @property
     def view_rush(self):
-        """How strongly the view widens and bends: rush, as much of it as the chain of
-        boosts earns (see BOOST_CHAIN): barely for one pad, fully for a chain of them."""
-        return self.rush * self.chain_k
-
-    def _chain(self, dt):
-        """Ease chain_k towards what the chain earns. Once the boost has worn off, the chain
-        is over; chain_k is kept while the speed falls back, so the view eases out with it."""
-        if self.boost <= 0:
-            self.chain = 0
-        if self.chain:
-            want = BOOST_CHAIN[min(self.chain, len(BOOST_CHAIN)) - 1]
-        else:
-            want = self.chain_k if self.rush > 0 else 0.0
-        step = dt / BOOST_CHAIN_EASE
-        self.chain_k += max(-step, min(step, want - self.chain_k))
+        return sled.view_rush(self)
 
     @property
     def max_speed(self):
@@ -196,7 +169,7 @@ class Game:
         self._move(dt)
         pz = self.sled_z
         seg = int(pz // SEG)
-        self._steer(dt, controls.steer, pz, seg)
+        sled.steer(self, dt, controls.steer, pz, seg)
         self.aim = controls.aim         # at once: the guns tilt as Up / Down goes down, and back as it lifts
         self._shoot(dt, controls.fire, pz)
         self._objects(dt, pz)
@@ -244,25 +217,12 @@ class Game:
                 self.now_playing, self.music_t = tags, self.t
 
     def _move(self, dt):
-        """Speed up or slow down towards the target speed, then move along the track."""
+        """The sled on along the track (sled.move); the track built on ahead, and the doors
+        back into the tube sliding open as it draws near."""
         tr = self.track
-        self.boost = max(0.0, self.boost - dt)
-        self._chain(dt)
-        self.invincible = max(0.0, self.invincible - dt)
-        target = self.max_speed * (BOOST_MULT if self.boost > 0 else 1.0)
-        target *= 1.0 - LINE_SLOW * self.off_line
-        rate = 70.0 if self.speed < target else 55.0
-        if self.speed < target:
-            self.speed = min(target, self.speed + rate * dt)
-        else:
-            self.speed = max(target, self.speed - rate * dt)
-
-        self.prev_z = self.sled_z
-        self.cam_z += self.speed * dt
-        self.distance += self.speed * dt
+        sled.move(self, dt)
         pz = self.sled_z
         tr.ensure(int(pz // SEG) + DRAW + 80, self.level)
-        # Doors back into the tube start sliding open as the sled draws near.
         for i in range(int((self.prev_z + DOOR_OPEN_AT) // SEG) + 1, int((pz + DOOR_OPEN_AT) // SEG) + 1):
             if tr.is_door(i):
                 channel = self.audio.play("door")
@@ -278,49 +238,6 @@ class Game:
                             if c.get_busy() and c.get_sound() is snd]
         for channel, _, z in self.door_sounds:
             channel.set_volume(DOOR_HEAR_NEAR / (DOOR_HEAR_NEAR + abs(z - pz)))
-
-    def _steer(self, dt, steer, pz, seg):
-        """Steering and gravity round the tube wall, kerbs in the open, and the fast line."""
-        tr = self.track
-        # Gravity only pulls you back once you are up on the curved wall.
-        is_open = tr.open[seg]
-        hw = tr.hw_at(pz)
-        open_limit = floor_limit(SLED_HW, hw)
-        w = abs(wrap(self.theta))
-        # Switch to the flat-floor frame once in the open, but only after a sled
-        # that arrived up on a tube wall has slid down to the floor.
-        if not is_open:
-            self.flat = max(0.0, self.flat - 8.0 * dt)
-        elif w <= max(FLOOR_A, open_limit) + 0.02:
-            self.flat = min(1.0, self.flat + 8.0 * dt)
-        slope = bank(w) * (1.0 - self.flat)
-        acc = (16.0 * steer - 14.0 * slope * math.sin(self.theta) - 3.5 * self.omega)
-        self.omega += acc * dt
-        step = self.omega * dt
-        if w > FLOOR_A:
-            # Past the tube's corner a flat floor stretches the angle scale; keep
-            # the sideways speed what it is at the corner.
-            step *= 1.0 + self.flat * (2.0 * math.cos(min(w, FLAT_MAX)) ** 2 - 1.0)
-        self.theta += step
-        if is_open:
-            w = wrap(self.theta)
-            if abs(w) > open_limit:
-                lim = math.copysign(open_limit, w)
-                # Slide down quickly if we arrived on a tube wall, then stop dead at the kerb.
-                w += (lim - w) * min(1.0, 10.0 * dt)
-                touching = abs(w - lim) < 0.1
-                self.theta = lim if touching else w
-                if self.omega * w > 0:
-                    if touching:
-                        self.scrape(dt, pz, math.copysign(hw, w), abs(self.omega))
-                    self.omega = 0.0
-        self.roll += wrap(self.theta - self.roll) * min(1.0, 9.0 * dt)
-        # Bends don't push the sled around; being off the fast line costs speed instead.
-        off = lat_dist(self.theta, tr.line(seg), is_open) - LINE_TOL
-        self.off_line = tr.bend(seg) * max(0.0, min(1.0, off / LINE_FALLOFF))
-        self.heading += tr.curv[seg] * self.speed * dt / SEG
-        self.dive += tr.pitch[seg] * self.speed * dt / SEG
-        self.dive -= self.dive * min(1.0, dt / DIVE_SETTLE)
 
     def _shoot(self, dt, fire, pz):
         """Fire a volley of laser pulses when fire is set (once per Space press, see app.py;
@@ -529,7 +446,7 @@ class Game:
                     if armoured:                        # nothing downs it: the sled goes through
                         drones.hit(o)                   # (it is then harmless until left behind)
                         if self.invincible <= 0:        # ...unharmed only while boosting
-                            self.crash(CRASH_KEEP)
+                            sled.crash(self, CRASH_KEEP)
                             self.effects.append({"z": z, "a": o["a"], "age": 0.0, "h": high, **SPARK})
                     elif self.invincible > 0:             # rammed out of the way: counts as downed
                         self.shake = max(self.shake, 0.15)
@@ -538,7 +455,7 @@ class Game:
                             alive = False
                             self.drones_down += 1
                     else:
-                        self.crash(CRASH_KEEP)
+                        sled.crash(self, CRASH_KEEP)
                         alive = not drones.hit(o)
                     self.effects.append({"z": z, "a": o["a"], "age": 0.0})
             elif kind == "boost":
@@ -615,7 +532,6 @@ class Game:
                 back = e.get("drift", 0.0) * e["age"] / e.get("life", 0.45)
                 e["z"], e["a"] = self.sled_z + e["follow"] - back, self.theta
         self.effects = [e for e in self.effects if e["age"] < e.get("life", 0.45)]
-        self.scrape_cd -= dt
         for p in self.sparks:
             p["age"] += dt
             p["z"] += p["vz"] * dt
@@ -625,29 +541,3 @@ class Game:
         self.sparks = [p for p in self.sparks if p["age"] < p["life"]]
 
     # ------------------------------------------------------------- events
-    def scrape(self, dt, pz, kerb_x, impact):
-        """Grinding along the kerb at sideways position kerb_x: bleeds speed and throws sparks."""
-        side = math.copysign(1.0, kerb_x)
-        floor = SCRAPE_FLOOR * self.max_speed
-        if self.speed > floor:
-            self.speed = max(floor, self.speed - SCRAPE_DRAG * dt)
-        self.shake = max(self.shake, min(0.25, 0.07 + 0.15 * impact))
-        if self.scrape_cd <= 0:
-            self.scrape_cd = 0.11
-            self.audio.play("scrape")
-        vr = self.speed / BASE_SPEED
-        for _ in range(3 if impact > 0.5 else 2):
-            self.sparks.append({
-                "z": pz + random.uniform(-1.5, 3.5), "x": kerb_x,
-                "h": random.uniform(0.2, 1.0), "vz": self.speed * random.uniform(0.35, 0.85),
-                "vx": -side * random.uniform(1.0, 9.0) * vr, "vh": random.uniform(2.0, 11.0),
-                "age": 0.0, "life": random.uniform(0.15, 0.4),
-            })
-
-    def crash(self, keep_frac):
-        self.speed *= keep_frac
-        self.boost = 0.0
-        self.invincible = 0.0
-        self.shake = 0.4
-        self.flash = 0.25
-        self.audio.play("hit")

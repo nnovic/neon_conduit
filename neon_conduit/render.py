@@ -4,7 +4,6 @@ and its sparks.
 Everything is projected by hand with a simple pinhole camera and painted back to
 front, segment by segment, so nearer walls hide what lies behind them.
 """
-import colorsys
 import math
 import random
 
@@ -13,23 +12,15 @@ import pygame
 from . import config
 from .config import (BOOST_FOCAL, BOOST_WARP, FLOOR_HW, PLAYER_D, BOOST_HW, CAM_H, CAM_LAG, DOOR_OPEN_AT, DOOR_SLIDE, DRAW, FLOOR_A, FLOOR_Y,
                      FOCAL, HORIZON, LINE_HW, MUZZLE, NEAR, R, SEG, SIDES,
-                     SKY_RISE_GAIN, SKY_RISE_MAX, SLED_HW, SPEED_CAP, STAR_R,
+                     SKY_RISE_GAIN, SKY_RISE_MAX, SLED_HW, STAR_R,
                      STAR_REACH, STAR_STRETCH, WALL_H, WALL_T)
 from .geometry import (FLOOR_SIDES, OPEN_X, SIDE_A, SIDE_COS, SIDE_LIGHT, SIDE_MID, SIDE_R, SIDE_SIN,
                        TUBE_XS, WALL_COLUMN, bank, clip, wall_xy, wrap)
-from . import decor, drones
+from . import decor, drones, sled
 from .themes import THEMES
 from .palette import DOOR_COL, DOOR_EDGE, FLOOR_COLS, FOG, GATE_GLOW, fogged, mix, tube_palette
 from .patterns import BY_NAME
-from .model import DEFAULT, MATERIALS, load_obj
 
-SHIP = load_obj("ship.obj")
-SHIP_HOVER = 0.15           # gap between the ship and the surface
-SHIP_PIVOT = 0.5            # height the ship banks round
-SHIP_WINDING = 1            # sign of a face's screen-space area when it faces the camera
-SHIP_WINDING_N = 1          # sign that turns the model's face normals outward
-_l = (-0.45, 0.8, -0.4)     # light: from above, a little left and behind
-SHIP_LIGHT = tuple(c / math.sqrt(sum(c * c for c in _l)) for c in _l)
 # Developer mode: a crosshair on each drone a volley fired now would down.
 HIT_MARK = (90, 255, 140)           # its green ring
 HIT_MARK_SIZE = 1.6                 # ring radius, times the drone's projected scale
@@ -106,26 +97,6 @@ FLARE_R = 1.3               # where a beam hits a drone it flares, this big roun
 BEAM_SPAN = 40.0            # a beam's line on screen is read from two of its points this far
                             # apart (world units, within the tube drawn)...
 BEAM_FAR = 1e5              # ...and drawn on to this depth: as good as its vanishing point
-FLAME_BASE = 0.4            # exhaust flame length when standing still
-FLAME_STRETCH = 3.0         # ...plus this much at top cruising speed
-FLAME_BOOST = 2.2           # ...and the stretch is this much longer while boosting
-FLAME_CLEAR = 4.5           # flame tips never come closer to the camera than this
-# Flame layers, drawn outermost first: (length, width, how far towards white).
-FLAME_LAYERS = ((1.15, 1.9, 0.0), (1.0, 1.0, 0.35), (0.55, 0.45, 0.85))
-# While invincible the hull shimmers: each face tinted along the rainbow, the hues rippling.
-SHIMMER_SPEED = 1.5         # turns of the rainbow per second
-SHIMMER_SPREAD = 0.27       # hue step from one face to the next
-SHIMMER_TINT = 0.6          # how far each face's colour goes towards its hue
-SHIMMER_ALPHA = 100         # hull opacity (0 .. 255)...
-SHIMMER_PULSE = 30          # ...give or take this much, pulsing
-SHIMMER_OUTLINE = 4         # width of the ship's outline, in pixels
-
-
-def rainbow(hue):
-    """Bright colour at hue (0 .. 1, wrapping round)."""
-    return tuple(int(255 * c) for c in colorsys.hsv_to_rgb(hue % 1.0, 0.65, 1.0))
-
-
 def star_fan(radius):
     """A five-pointed star pointing ahead, stretched along the track, in surface coordinates
     (along the track, sideways along the wall) around its centre: five convex kites, one per
@@ -240,7 +211,7 @@ class Renderer:
                 self._door(frames[i], si, max(0.0, i - frac) / DRAW)
 
         self._beams(game)
-        self._sled(game)
+        sled.draw(self, game)
         if config.DEVELOPER_MODE:
             self._hit_marks(game)
         self._sparks(game)
@@ -848,113 +819,6 @@ class Renderer:
                 pygame.draw.polygon(self.screen, door_fog(DOOR_EDGE), to_screen(lip))
         # Glowing frame around the tube mouth.
         pygame.draw.lines(self.screen, door_fog((255, 80, 160)), True, to_screen(shape), max(1, int(k * 0.35)))
-
-    def _sled(self, game):
-        """The racer: the ship model, banked into the steering and hovering a little,
-        projected vertex by vertex and painted far faces first."""
-        scr, proj = self.screen, self.proj
-        pz, a, fl = game.sled_z, game.theta, game.flat
-        roll = -0.35 * game.steer
-        cr, sr = math.cos(roll), math.sin(roll)
-        lift = SHIP_HOVER + 0.05 * math.sin(game.t * 7.0)
-        pts, scr_pts = [], []
-        for x, y, z in SHIP.verts:
-            y -= SHIP_PIVOT                                       # bank round a point mid-height
-            x, y = x * cr - y * sr, x * sr + y * cr
-            y += SHIP_PIVOT + lift
-            p = proj(pz + z, a, x, y, True, fl)
-            if not p:
-                return
-            pts.append((x, y, z))
-            scr_pts.append(p)
-
-        hot = game.boost > 0
-        flame = (60, 255, 140) if hot else (60, 150, 255)
-        # Exhaust flames first, one per nozzle: they trail behind the ship, so it covers them.
-        # They stretch with speed, much further on boost, and flicker: a wide outer glow,
-        # the flame, and a white-hot core.
-        s = game.speed / SPEED_CAP
-        length = FLAME_BASE + FLAME_STRETCH * s * (FLAME_BOOST if hot else 1.0)
-        length *= 1.0 + (0.35 if hot else 0.2) * random.random()
-        nearest = game.cam_z + FLAME_CLEAR                       # tails stop short of the camera
-        for idx, mat in SHIP.faces:
-            if mat != "glow":
-                continue
-            cx, cy, cz = (sum(pts[i][c] for i in idx) / len(idx) for c in range(3))
-            corners = [scr_pts[i][:2] for i in idx]
-            mx = sum(p[0] for p in corners) / len(corners)
-            my = sum(p[1] for p in corners) / len(corners)
-            for f_len, f_wide, f_white in FLAME_LAYERS:
-                tail = proj(max(nearest, pz + cz - length * f_len), a, cx, cy, True, fl)
-                if not tail:
-                    continue
-                base = [(mx + (x - mx) * f_wide, my + (y - my) * f_wide) for x, y in corners]
-                col = mix(flame, (255, 255, 255), f_white)
-                for i in range(len(base)):
-                    pygame.draw.polygon(scr, col, (base[i], base[i - 1], tail[:2]))
-
-        for e in game.effects:                                   # exhaust bursts, behind the hull
-            if "follow" in e:
-                self._object(e)
-
-        faces = []
-        for idx, mat in SHIP.faces:
-            s = [scr_pts[i] for i in idx]
-            # Facing the camera? Screen-space winding tells, perspective included.
-            area = sum(s[i - 1][0] * s[i][1] - s[i][0] * s[i - 1][1] for i in range(len(s)))
-            if area * SHIP_WINDING <= 0:
-                continue
-            # Glowing nozzles are decals on the hull: paint them last. Otherwise far first
-            # (a small projection scale means far away).
-            faces.append((mat == "glow", sum(p[2] for p in s) / len(s), idx, mat, s))
-        faces.sort(key=lambda f: f[:2])
-        # Invincible: the hull shimmers, a rainbow rippling across its faces, and turns a
-        # little see-through. It is painted on a layer of its own, then laid over the scene.
-        shield = game.invincible > 0
-        hull = scr
-        if shield:
-            xs = [p[0] for p in scr_pts]
-            ys = [p[1] for p in scr_pts]
-            x0, y0 = int(min(xs)) - 2, int(min(ys)) - 2
-            hull = pygame.Surface((int(max(xs)) - x0 + 4, int(max(ys)) - y0 + 4), pygame.SRCALPHA)
-        for k, (_, _, idx, mat, s) in enumerate(faces):
-            col, lit = MATERIALS.get(mat, DEFAULT)
-            if mat == "glow":
-                col = flame
-            if lit:
-                p0, p1, p2 = pts[idx[0]], pts[idx[1]], pts[idx[2]]
-                u = (p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2])
-                v = (p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2])
-                n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
-                ln = math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) or 1.0
-                d = (n[0] * SHIP_LIGHT[0] + n[1] * SHIP_LIGHT[1] + n[2] * SHIP_LIGHT[2]) / ln
-                shade = 0.38 + 0.62 * max(0.0, d * SHIP_WINDING_N)
-                col = (int(col[0] * shade), int(col[1] * shade), int(col[2] * shade))
-            poly = [p[:2] for p in s]
-            if shield:
-                hue = (game.t * SHIMMER_SPEED + k * SHIMMER_SPREAD) % 1.0
-                col = mix(col, rainbow(hue), SHIMMER_TINT)
-                poly = [(x - x0, y - y0) for x, y in poly]
-            pygame.draw.polygon(hull, col, poly)
-            pygame.draw.polygon(hull, (col[0] // 2, col[1] // 2, col[2] // 2), poly, 1)
-        if shield:
-            hull.set_alpha(int(SHIMMER_ALPHA + SHIMMER_PULSE * math.sin(game.t * 9)))
-            scr.blit(hull, (x0, y0))
-            neon = rainbow(game.t * SHIMMER_SPEED)              # edges cycle too, drawn bolder
-            # The outline: edges of the faces turned towards us that no other such face
-            # shares (the silhouette), opaque and bold, so the see-through ship still reads.
-            count = {}
-            for _, _, idx, mat, _ in faces:
-                if mat != "glow":
-                    for i, j in zip(idx, idx[1:] + idx[:1]):
-                        e = (min(i, j), max(i, j))
-                        count[e] = count.get(e, 0) + 1
-            for (i, j), c in count.items():
-                if c == 1:
-                    pygame.draw.line(scr, neon, scr_pts[i][:2], scr_pts[j][:2], SHIMMER_OUTLINE)
-        for idx, mat in SHIP.lines:                              # neon edges, on top of it all
-            col = neon if shield else MATERIALS.get(mat, DEFAULT)[0]
-            pygame.draw.lines(scr, col, False, [scr_pts[i][:2] for i in idx], 3 if shield else 2)
 
     def _hit_marks(self, game):
         """A green ring on every drone a volley fired now would down (developer mode)."""

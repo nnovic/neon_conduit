@@ -188,6 +188,7 @@ levels/                 hand-made levels (example.json)
 neon_conduit/
   app.py                window, main loop, command line
   game.py               rules and physics (no drawing, no keyboard)
+  sled.py               the racer's sled: its speed, steering, scrapes, crashes and look
   track.py              the endless, procedurally generated track
   render.py             3D drawing of the world, projected by hand
   decor.py              the 360° backdrops of the outdoor runs
