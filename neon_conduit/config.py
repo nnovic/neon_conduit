@@ -134,8 +134,9 @@ CRASH_WIDTH = 2.5       # ...and to either side, along the wall
 # The guns and the crash zone can be tuned on a test bench with
 # tools/aim_tuner.py, which writes them back here (with AIM_*, BEAM_TIME and GUN_SPREAD).
 DRONE_SPEED = 0.5       # drones fly forward at this fraction of top speed
-SHADOW_LIGHT = 0.75     # shadows cast on the surface (a hauler's) are see-through: the share
-                        # of the light under them they let through (0 = black, 1 = none)
+SHADOW_LIGHT = 0.75     # shadows cast on the surface (drones', the sled's) are see-through: the
+                        # share of the light under them they let through (0 = black, 1 = none)
+SHADOW_H = 0.05         # ...laid this far above the surface (world units), so it hides them
 RING_DRONES = 12        # the tutorial's ring of drones: this many, evenly round the tube
                         # (closer than a sled's width apart: no way through but to shoot one)
 RING_AHEAD = 200.0      # ...this far ahead of the racer when it appears, hanging still

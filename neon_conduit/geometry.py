@@ -136,3 +136,10 @@ OPEN_X = [math.tan(SIDE_A[v]) / math.tan(FLOOR_A)
           for v in range(FLOOR_SIDES[0], FLOOR_SIDES[-1] + 2)]
 # Cross-section of the tube, (x, y) with y pointing down: the shape a door has to fill.
 TUBE_XS = [(SIDE_R[s] * math.sin(SIDE_A[s]), SIDE_R[s] * math.cos(SIDE_A[s])) for s in range(SIDES)]
+
+
+def disc(radius, n=8):
+    """A round shadow (see Renderer.shadow): radius world units, as a polygon of n corners,
+    (along the track, across) points round its middle."""
+    return tuple((radius * math.cos(2 * math.pi * k / n), radius * math.sin(2 * math.pi * k / n))
+                 for k in range(n))

@@ -20,6 +20,11 @@
                    (or ramming through, boosting) calls hit(o), which should then make it
                    harmless, not to be met twice
     draw(r, o)     draws it, with the Renderer r
+    SHADOW         (optional) its shadow on the surface under it, seen from above: a polygon
+                   of (along the track, across) points in world units round its middle
+                   (Renderer.shadow). A round one, a wisp's size, if not given
+    shadow(r, o)   (optional) draws its shadow itself instead (several parts, or none for
+                   now), with r.shadow; drawn just before draw(r, o)
 
 Every drone is a track object of kind "drone", with a "type" naming its module (none: a
 wisp). Beams and crashes are the same for all (Game._shoot, Game._objects).
@@ -31,6 +36,7 @@ wisp). Beams and crashes are the same for all (Game._shoot, Game._objects).
     hauler   flies high (aim up to hit it), keeps ahead of the sled and drops mines
     mine     dropped by a hauler: lies on the surface, one shot
 """
+from ..geometry import disc
 from . import chain, hauler, mine, stinger, warden, wisp
 
 TYPES = {"wisp": wisp, "stinger": stinger, "chain": chain, "warden": warden, "hauler": hauler,
@@ -93,6 +99,19 @@ def flying(o):
 
 def armoured(o):
     return kind(o).ARMOURED
+
+
+ROUND = disc(0.9)               # the shadow of a drone that gives none: a wisp's
+
+
+def shadow(r, o):
+    """Drone o's shadow on the surface under it (see SHADOW and shadow in the list above)."""
+    m = kind(o)
+    f = getattr(m, "shadow", None)
+    if f:
+        f(r, o)
+    else:
+        r.shadow(o["z"], o["a"], getattr(m, "SHADOW", ROUND))
 
 
 def draw(r, o):

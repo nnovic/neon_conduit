@@ -15,8 +15,9 @@ here take the game and work on them:
     rush(game), view_rush(game)
                        how far over cruising speed it goes, and how much of that the view
                        shows (Game.rush, Game.view_rush)
-    draw(r, game)      its look, with the Renderer r: the ship model, banked and hovering,
-                       its exhaust flames, and its rainbow shimmer while invincible
+    draw(r, game)      its look, with the Renderer r: its shadow, the ship model, banked
+                       and hovering, its exhaust flames, and its rainbow shimmer while
+                       invincible
 
 The guns (beams, aim) are in Game._shoot and the crashes into drones in Game._objects:
 they are shared with the drones.
@@ -42,6 +43,26 @@ SHIP_WINDING = 1                # sign of a face's screen-space area when it fac
 SHIP_WINDING_N = 1              # sign that turns the model's face normals outward
 _l = (-0.45, 0.8, -0.4)         # light: from above, a little left and behind
 SHIP_LIGHT = tuple(c / math.sqrt(sum(c * c for c in _l)) for c in _l)
+
+
+def _outline(pts):
+    """The convex outline of 2D points, in order round it."""
+    pts = sorted(set(pts))
+
+    def half(seq):
+        out = []
+        for p in seq:
+            while len(out) >= 2 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
+                                     - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
+                out.pop()
+            out.append(p)
+        return out
+    return half(pts)[:-1] + half(reversed(pts))[:-1]
+
+
+# Its shadow on the surface under it (Renderer.shadow): its outline seen from above,
+# (along the track, across) in world units.
+SHADOW = tuple(_outline([(round(z, 3), round(x, 3)) for x, _, z in SHIP.verts]))
 BANK = 0.35                     # how far it banks into the steering at full lock (radians)
 BOB = 0.05                      # it bobs up and down this much (world units)...
 BOB_RATE = 7.0                  # ...this fast (radians a second)
@@ -240,6 +261,7 @@ def draw(r, game):
             return
         pts.append((x, y, z))
         scr_pts.append(p)
+    r.shadow(pz, a, SHADOW, fl)
 
     hot = game.boost > 0
     flame = FLAME_HOT if hot else FLAME

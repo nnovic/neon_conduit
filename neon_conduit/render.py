@@ -10,7 +10,7 @@ import random
 import pygame
 
 from . import config
-from .config import (BOOST_FOCAL, BOOST_WARP, FLOOR_HW, PLAYER_D, BOOST_HW, CAM_H, CAM_LAG, DOOR_OPEN_AT, DOOR_SLIDE, DRAW, FLOOR_A, FLOOR_Y,
+from .config import (SHADOW_H, SHADOW_LIGHT, BOOST_FOCAL, BOOST_WARP, FLOOR_HW, PLAYER_D, BOOST_HW, CAM_H, CAM_LAG, DOOR_OPEN_AT, DOOR_SLIDE, DRAW, FLOOR_A, FLOOR_Y,
                      FOCAL, HORIZON, LINE_HW, MUZZLE, NEAR, R, SEG, SIDES,
                      SKY_RISE_GAIN, SKY_RISE_MAX, SLED_HW, STAR_R,
                      STAR_REACH, STAR_STRETCH, WALL_H, WALL_T)
@@ -321,6 +321,28 @@ class Renderer:
             flat = 1.0 if game.track.open[int(z // SEG)] else 0.0
         return self.proj_xy(z, *wall_xy(a, lat, h, rigid, flat))
 
+    def shadow(self, z, a, shape, flat=None):
+        """A shadow on the surface under something at depth z, angle a round the tube: the
+        polygon shape, (along the track, across it) points in world units round (z, a),
+        laid on the surface. It darkens what is there (multiplied by SHADOW_LIGHT): the
+        floor's lines and colours still show through, only dimmer. Drawn on a scratch
+        surface no bigger than its box on screen, so it stays cheap. Nothing if any of it
+        is behind the camera."""
+        pts = [self.proj(z + dz, a, lat, SHADOW_H, False, flat) for dz, lat in shape]
+        if not all(pts):
+            return
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        box = pygame.Rect(int(min(xs)), int(min(ys)), 0, 0)
+        box.width, box.height = int(max(xs)) - box.x + 2, int(max(ys)) - box.y + 2
+        box = box.clip(self.screen.get_rect())
+        if not box.width or not box.height:
+            return
+        dim = round(255 * SHADOW_LIGHT)
+        surf = pygame.Surface(box.size)
+        surf.fill((255, 255, 255))
+        pygame.draw.polygon(surf, (dim, dim, dim), [(x - box.x, y - box.y) for x, y in zip(xs, ys)])
+        self.screen.blit(surf, box.topleft, special_flags=pygame.BLEND_RGB_MULT)
+
     def proj_xy(self, z, wx, wy):
         """Screen point (x, y, scale) of cross-section point (wx, wy) at depth z, or None."""
         d = z - self.game.cam_z
@@ -451,6 +473,7 @@ class Renderer:
                 if tip and l and r_:
                     pygame.draw.polygon(scr, (10, 60, 30), (tip[:2], l[:2], r_[:2]))
         elif kind == "drone":
+            drones.shadow(self, o)
             drones.draw(self, o)
         elif kind == "gate":
             tr = self.game.track

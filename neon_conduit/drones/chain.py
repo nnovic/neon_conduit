@@ -7,7 +7,7 @@ import math
 import pygame
 
 from ..config import CRASH_BACK, DRONE_SPEED, SEG
-from ..geometry import floor_limit
+from ..geometry import disc, floor_limit
 from ..palette import mix
 
 ARMOURED = False                # shots down it
@@ -15,6 +15,7 @@ UNLOCK = (2, 0.4)               # from gate 2
 PODS = 3                        # pods in a chain...
 GAP = 6.0                       # ...this far apart along the track (world units)
 SPEED = 0.8 * DRONE_SPEED       # flying forward a little slower than a wisp (share of top speed)
+SHADOW = disc(0.85)             # each pod's shadow: as wide as it is
 COL = (255, 60, 200)            # the pods' magenta...
 CORE = (255, 220, 250)          # ...their bright middle...
 LINK = (255, 150, 235)          # ...and the links between them
@@ -63,6 +64,11 @@ def hit(o):
         o["cur"] = next((i for i in o["pods"] if i > o["cur"]), o["pods"][-1])
         o["z"] = o["zb"] + o["cur"] * GAP
     return not o["pods"]
+
+
+def shadow(r, o):
+    for _, z, a in pods(o, r.game):
+        r.shadow(z, a, SHADOW)
 
 
 def draw(r, o):

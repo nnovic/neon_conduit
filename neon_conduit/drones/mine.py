@@ -5,6 +5,8 @@ import math
 
 import pygame
 
+from ..geometry import disc
+
 ARMOURED = False                # shots down it
 UNLOCK = None                   # only haulers drop them
 REST = 1.0                      # its middle's height above the surface, once landed (world units)
@@ -14,6 +16,7 @@ SPIKE = (255, 170, 150)         # ...its spikes...
 CORE = (255, 230, 120)          # ...and its blinking light
 SPIKES = 6
 SPIN = 2.0                      # radians a second its spikes turn
+SHADOW = disc(0.8)              # its shadow: its ball's
 
 
 def setup(o, rng):

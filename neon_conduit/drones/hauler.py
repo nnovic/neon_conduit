@@ -6,7 +6,6 @@ import math
 
 import pygame
 
-from ..config import SHADOW_LIGHT
 from ..geometry import wrap
 from ..palette import mix
 
@@ -78,31 +77,11 @@ SHAPE = ((-1.0, 0.15), (-0.55, 0.45), (-0.15, 0.3), (0.0, 0.42), (0.15, 0.3), (0
          (1.0, 0.15), (0.6, -0.12), (0.25, -0.08), (0.12, -0.5), (-0.12, -0.5), (-0.25, -0.08),
          (-0.6, -0.12))
 # Its shadow on the surface below: a delta, nose ahead (along the track, across the wall).
-SHADOW_SHAPE = ((NOSE, 0.0), (-TAIL, 1.0), (-TAIL * 0.4, 0.0), (-TAIL, -1.0))
-
-
-def _shadow(screen, pts):
-    """Darken the screen inside the polygon pts, multiplying it by SHADOW_LIGHT: the floor's
-    lines and colours still show through the shadow, only dimmer. Done on a scratch surface
-    no bigger than the shadow's on-screen box, so it stays cheap."""
-    box = pygame.Rect(min(x for x, _ in pts), min(y for _, y in pts), 0, 0)
-    box.width = max(x for x, _ in pts) - box.x + 1
-    box.height = max(y for _, y in pts) - box.y + 1
-    box = box.clip(screen.get_rect())
-    if not box.width or not box.height:
-        return
-    dim = round(255 * SHADOW_LIGHT)
-    surf = pygame.Surface(box.size)
-    surf.fill((255, 255, 255))
-    pygame.draw.polygon(surf, (dim, dim, dim), [(x - box.x, y - box.y) for x, y in pts])
-    screen.blit(surf, box.topleft, special_flags=pygame.BLEND_RGB_MULT)
+SHADOW = ((NOSE, 0.0), (-TAIL, HALF_W), (-TAIL * 0.4, 0.0), (-TAIL, -HALF_W))
 
 
 def draw(r, o):
     z, a = o["z"], o["a"]
-    shadow = [r.proj(z + dz, a, lat * HALF_W, 0.05, True) for dz, lat in SHADOW_SHAPE]
-    if all(shadow):
-        _shadow(r.screen, [p[:2] for p in shadow])
     body = [r.proj(z, a, lat * HALF_W, HIGH + up * HALF_W, True) for lat, up in SHAPE]
     if not all(body):
         return

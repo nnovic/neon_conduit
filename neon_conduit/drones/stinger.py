@@ -21,6 +21,7 @@ EASE = 1.5                      # how fast its speed eases to that (fraction of 
 COL = (40, 220, 255)            # its cyan dart...
 CORE = (220, 250, 255)          # ...its pale fin...
 TRAIL = 6                       # ...and the pieces of its trail, 1.5 world units each
+SHADOW = ((2.2, 0.0), (-1.6, 0.9), (-1.2, 0.0), (-1.6, -0.9))   # its dart's outline, from above
 
 
 def setup(o, rng):
@@ -56,6 +57,11 @@ def harmless(o):
 
 def hit(o):
     return True                 # one shot
+
+
+def shadow(r, o):
+    if o["phase"] != "wait":                    # waiting, it is not there yet
+        r.shadow(o["z"], o["a"], SHADOW)
 
 
 def draw(r, o):
