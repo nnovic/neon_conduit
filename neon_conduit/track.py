@@ -232,4 +232,4 @@ class Track:
                 for k in range(int((z - STAR_REACH) // SEG), int((z + 10 + STAR_REACH) // SEG) + 1):
                     self.no_star.add(k)
             else:
-                self.objects.extend(drones.spawn(drones.pick(rng, level), z, rng))
+                self.objects.extend(drones.spawn(drones.pick(rng, level), z, rng, gate=level))

@@ -67,8 +67,13 @@ Each member of a pack is a drone of its own: shot, rammed or crashed into alone.
 | Kind | Pattern | What the player sees | Random track |
 |---|---|---|---|
 | **stinger** | single | one stinger alone | 30 % |
-| | ring | 6 stingers evenly round the tube, one on the sled's line (as it was when the pack set off), overtaking all at once; each keeps its place in the ring instead of cutting across, turns round there to face the sled and slows down: a ring to shoot or slip between. On an outdoor run they spread across the floor instead | 35 % |
+| | ring | 6 stingers (for now: see below) evenly round the tube, one on the sled's line (as it was when the pack set off), overtaking all at once; each keeps its place in the ring instead of cutting across, turns round there to face the sled and slows down: a ring to shoot or slip between. On an outdoor run they spread across the floor instead | 35 % |
 | | ring in turn | the same ring, the stingers setting off one after the other, 0.4 s apart, going round the ring | 35 % |
+
+The number of drones in a pack is a parameter: `drones.spawn()` takes a `size`, and when
+none is given the kind's `pack_size(pattern, gate)` decides (gate: the gates passed so
+far, 0 in a level). For stingers it is always 6 for now; its rule (a level setting, more
+with each gate...) is to be settled, in that one function.
 
 The other kinds come alone for now; their patterns are still to be described.
 
@@ -80,7 +85,7 @@ The random track never places a mine on its own.
 1. A module in `neon_conduit/drones/` with the interface described in `drones/__init__.py`:
    `UNLOCK`, `ARMOURED`, `setup`, `move`, `harmless`, `hit`, `draw`, and the optional
    `shootable`, `height`, `HALF_W`, `FLYING`, `SHADOW` / `shadow`, and `PACKS`,
-   `PACK_ODDS`, `pack` if it comes in packs. Its tunable numbers are
+   `PACK_ODDS`, `pack_size`, `pack` if it comes in packs. Its tunable numbers are
    named constants at the top, each with a comment giving its meaning and unit.
 2. Register it in `TYPES` and add its line to the list in that module's docstring (the
    drone viewer shows that line).

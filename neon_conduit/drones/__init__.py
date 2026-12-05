@@ -30,8 +30,13 @@
     PACKS          (optional) the patterns it comes in: {name: what the player sees}, the
                    first one "single" (one drone alone). Only "single" if not given
     PACK_ODDS      (optional) {pattern: weight}: how often the random track brings each
-    pack(pattern)  (optional) the members of a pack of that pattern: a list of settings
-                   for new(), one per drone (where it goes in the pack, when it comes...)
+    pack_size(pattern, gate)
+                   (optional) how many drones in a pack of that pattern, gate: the gates
+                   passed so far (0 in a level). The one place its rule is set
+    pack(pattern, size)
+                   (optional) the members of a pack of that pattern and size: a list of
+                   settings for new(), one per drone (where it goes in the pack, when it
+                   comes...)
 
 Every drone is a track object of kind "drone", with a "type" naming its module (none: a
 wisp). Beams and crashes are the same for all (Game._shoot, Game._objects).
@@ -86,9 +91,11 @@ def pack_blurb(name, pattern):
     return (getattr(TYPES[name], "PACKS", None) or {}).get(pattern, "")
 
 
-def spawn(name, z, rng, pattern=None):
+def spawn(name, z, rng, pattern=None, size=None, gate=0):
     """The drones of a pack of type name at depth z, in that pattern; None: picked at random
-    with the type's PACK_ODDS (as the random track does), or alone if it has none."""
+    with the type's PACK_ODDS (as the random track does), or alone if it has none. size: how
+    many drones in the pack; None: as the type's pack_size says, for gate (the gates passed
+    so far, 0 in a level)."""
     m = TYPES[name]
     odds = getattr(m, "PACK_ODDS", None)
     if pattern is None and odds:
@@ -99,7 +106,9 @@ def spawn(name, z, rng, pattern=None):
                 break
     if pattern in (None, "single") or pattern not in packs(name):
         return [new(name, z, rng)]
-    return [new(name, z, rng, **member) for member in m.pack(pattern)]
+    if size is None:
+        size = m.pack_size(pattern, gate)
+    return [new(name, z, rng, **member) for member in m.pack(pattern, max(1, int(size)))]
 
 
 def move(o, game, dt, pz):

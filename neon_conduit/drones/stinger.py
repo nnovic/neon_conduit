@@ -5,7 +5,7 @@ front of the guns. Once well past, it cuts across onto the sled's line, turning 
 as it goes to face the sled, and slows down, to be caught up with: from then on it crashes
 the sled; shoot it (one shot) or steer round it.
 
-Stingers usually come in packs (PACKS). A ring is RING stingers evenly round the tube (one
+Stingers usually come in packs (PACKS). A ring is a number of stingers (pack_size) evenly round the tube (one
 on the sled's line, as it was when the pack set off), overtaking all at once or one after
 the other; each keeps its place in the ring instead of cutting across, turns round there
 and slows down: the sled meets a ring of stingers facing it, to shoot or slip between. On
@@ -43,10 +43,10 @@ SHADOW = ((2.2, 0.0), (-1.6, 0.9), (-1.2, 0.0), (-1.6, -0.9))   # its dart's out
 
 # Packs: the patterns stingers come in, and what the player sees of each
 PACKS = {"single": "one stinger alone",
-         "ring": "a ring of 6 round the tube, overtaking all at once",
-         "ring in turn": "the same ring of 6, overtaking one after the other"}
+         "ring": "a ring round the tube, overtaking all at once",
+         "ring in turn": "the same ring, overtaking one after the other"}
 PACK_ODDS = {"single": 0.3, "ring": 0.35, "ring in turn": 0.35}   # the random track: mostly packs
-RING = 6                        # stingers in a ring
+RING = 6                        # stingers in a ring, for now (see pack_size)
 RING_GAP = 0.4                  # in turn: seconds between one setting off and the next
 
 
@@ -56,21 +56,28 @@ def setup(o, rng):
     o.update(v=0.0, phase="wait", delay=0.0, slot=None)
 
 
-def pack(pattern):
-    """The members of a pack: their places in the ring and, in turn, when each sets off
-    (going round the ring)."""
+def pack_size(pattern, gate):
+    """How many stingers come in a pack of that pattern, gate: the gates passed so far
+    (0 in a level). The rule is to be settled: for now, always RING. Change it here (or pass
+    a size to drones.spawn) to make packs grow with the race, follow a level's setting..."""
+    return RING
+
+
+def pack(pattern, size):
+    """The members of a pack of `size` stingers: their places in the ring and, in turn,
+    when each sets off (going round the ring)."""
     gap = RING_GAP if pattern == "ring in turn" else 0.0
-    return [{"slot": i, "delay": i * gap} for i in range(RING)]
+    return [{"slot": i, "ring": size, "delay": i * gap} for i in range(size)]
 
 
 def ring_angle(o, base, game):
     """Where round the tube ring member o flies: its place in the ring, the first one at
     angle base. Outdoors, its place spread evenly across the floor."""
-    i = o["slot"]
+    i, n = o["slot"], o["ring"]
     if game.track.open[int(o["z"] // SEG)]:
         lim = floor_limit(1.0, game.track.hw_at(o["z"]))
-        return lim * (2 * (i + 0.5) / RING - 1)
-    return math.remainder(base + 2 * math.pi * i / RING, 2 * math.pi)
+        return lim * (2 * (i + 0.5) / n - 1)
+    return math.remainder(base + 2 * math.pi * i / n, 2 * math.pi)
 
 
 def move(o, game, dt, pz):
