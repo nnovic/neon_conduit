@@ -36,6 +36,9 @@ TRAIL = 6                       # ...and the pieces of its trail, 1.5 world unit
 SWING = 0.6                     # how far its tip swings either side (world units)
 SWING_RATE = 3.0                # how fast it swings (radians a second)
 SWING_LAG = 0.5                 # how far behind each piece swings the one before (radians)
+TAIL_LAG = 0.07                 # as it turns round, each piece of the trail follows the one
+                                # before this many seconds later: the trail curves like a
+                                # ribbon, then straightens out behind it
 SHADOW = ((2.2, 0.0), (-1.6, 0.9), (-1.2, 0.0), (-1.6, -0.9))   # its dart's outline, from above
 
 # Packs: the patterns stingers come in, and what the player sees of each
@@ -100,12 +103,10 @@ def move(o, game, dt, pz):
             o.update(phase="cut", cut_t=0.0, cut_from=o["a"], cut_to=to, turn=d)
     else:                                       # cutting across, then cruising
         o["cut_t"] += dt
-        k = min(1.0, o["cut_t"] / CUT_TIME)
-        k = k * k * (3 - 2 * k)
+        k = _ease(o["cut_t"] / CUT_TIME)
         d = math.remainder(o["cut_to"] - o["cut_from"], 2 * math.pi)
         o["a"] = o["a0"] = o["cut_from"] + d * k
-        o["head"] = math.copysign(math.pi * k, o["turn"])   # nose swinging round towards
-                                                            # where it goes
+        o["head"] = heading(o)
         o["vel"] += (SLOW * game.max_speed - o["vel"]) * min(1.0, EASE * dt)
     o["z"] += o["vel"] * dt
     return True
@@ -125,12 +126,32 @@ def hit(o):
     return True                 # one shot
 
 
+def _ease(k):
+    """0 to 1 as k goes from 0 to 1, slow at both ends (0 before, 1 after)."""
+    k = max(0.0, min(1.0, k))
+    return k * k * (3 - 2 * k)
+
+
+def heading(o, lag=0.0):
+    """Which way the stinger points (radians from straight ahead along the track): 0 until
+    it cuts across, then swinging round to half a turn, facing the sled, with its nose leading
+    towards where it goes. lag: as it was that many seconds ago (for its trail)."""
+    if "cut_t" not in o:
+        return o.get("head", 0.0)
+    return math.copysign(math.pi * _ease((o["cut_t"] - lag) / CUT_TIME), o["turn"])
+
+
+def _rotate(along, across, h):
+    """Point (along the track, across) turned by heading h."""
+    c, s = math.cos(h), math.sin(h)
+    return along * c - across * s, along * s + across * c
+
+
 def turned(o):
     """A function turning a point (along the track, across) of the dart by its heading: none
     until it cuts across, half a turn once it faces the sled."""
     h = o.get("head", 0.0)
-    c, s = math.cos(h), math.sin(h)
-    return lambda along, across: (along * c - across * s, along * s + across * c)
+    return lambda along, across: _rotate(along, across, h)
 
 
 def shadow(r, o):
@@ -157,13 +178,18 @@ def draw(r, o):
         return
     t = r.game.t
 
-    def swing(k):
-        """How far piece k's end of the trail is off to the side (0: the dart's tail)."""
-        return SWING * (k / TRAIL) * math.sin(t * SWING_RATE - k * SWING_LAG)
-
+    # The trail: a chain of pieces from the dart's tail, each pointing the way the dart did a
+    # little earlier (so it curves as the dart turns round), swinging from side to side.
+    along, across = turn(-1.6, 0.0)
+    points = [r.proj(z + along, a, across, 1.5, True)]
     for k in range(1, TRAIL + 1):
-        p0 = proj(z - 1.6 - (k - 1) * 1.5, a, swing(k - 1), 1.5, True)
-        p1 = proj(z - 1.6 - k * 1.5, a, swing(k), 1.5, True)
+        h = heading(o, k * TAIL_LAG)
+        d_along, d_across = _rotate(-1.5, 0.0, h)
+        along, across = along + d_along, across + d_across
+        s_along, s_across = _rotate(0.0, SWING * (k / TRAIL) * math.sin(t * SWING_RATE - k * SWING_LAG), h)
+        points.append(r.proj(z + along + s_along, a, across + s_across, 1.5, True))
+    for k in range(1, TRAIL + 1):
+        p0, p1 = points[k - 1], points[k]
         if not (p0 and p1):
             break
         fade = 1.0 - k / (TRAIL + 1)
