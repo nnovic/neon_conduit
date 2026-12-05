@@ -12,7 +12,7 @@ from . import drones, sled
 from .audio import Silent
 from .config import (BASE_SPEED, CLOCK_MAX, GATE_SEGS, PAR_START, PAR_STEP, PAR_TOP, SPLIT_SHOW, BOOST_HW, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
                      DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, BEAM_TIME, GUN_SPREAD, MUZZLE, LINE_TOL, PLAYER_D,
-                     SEG, SPEED_CAP, START_TIME,
+                     SEG, SPEED_CAP, START_TIME, VOYAGE_GATES,
                      DRONE_SPEED, RACE_MUSIC_DELAY, RACE_MUSIC_FADE, RING_AHEAD, RING_DRONES)
 from .geometry import floor_limit, inside, lat_dist, wall_xy, wrap
 from .track import Track
@@ -88,6 +88,7 @@ class Game:
         self.split = (0.0, 0.0) # seconds gained (> 0) or lost on the last run against the
                                 # pace, and how long that stays on screen
         self.skipping = None    # seconds into skipping the tutorial, or None
+        self.lap_t = None       # game time Voyage's last gate was passed (the victory lap began)
         self.door_sounds = []   # (channel, sound, depth) of each door sliding open within earshot
         if self.course and self.start_seg:
             self.cam_z = max(0.0, self.start_seg * SEG - PLAYER_D)
@@ -131,6 +132,12 @@ class Game:
         nxt = min((o["z"] for o in tr.objects if o["kind"] == "gate" and o["z"] > pz),
                   default=tr.next_gate * SEG)               # the next gate, placed or not yet
         return max(0.0, min(1.0, (pz - self.gate_from) / max(1e-6, nxt - self.gate_from)))
+
+    @property
+    def festive(self):
+        """True once Voyage's last gate is passed: the victory lap, endless, with no drones and
+        no clock, festive decorations all along, until Tab takes the racer back to the title."""
+        return not self.course and self.level >= VOYAGE_GATES
 
     @property
     def rush(self):
@@ -193,8 +200,8 @@ class Game:
         if self.tutorial.clock and not clock:   # the clock starts: so does the run to the next gate
             self.gate_from = pz
             self.gate_clock = self.time_left
-        if self.tutorial.clock:             # the tutorial holds the clock back for a while
-            self.time_left -= dt
+        if self.tutorial.clock and not self.festive:   # held back by the tutorial, stopped for the
+            self.time_left -= dt                          # victory lap
         if self.time_left <= 0 and self.state == "play":
             self.time_left = 0.0
             if not self.engine_off:             # time up: the engine cuts out, the music fades
@@ -484,6 +491,8 @@ class Game:
                     self.gate_from = z
                     if self.engine_off:             # time is up: no more time to give
                         pass
+                    elif self.festive:                # Voyage's last gate: the victory lap
+                        self._last_gate()
                     elif self.course:                 # a level keeps the old, generous rule
                         bonus = max(11.0, 16.0 - 0.6 * self.level)
                         self.time_left += bonus
@@ -498,6 +507,8 @@ class Game:
                 keep.append(o)
         tr.objects = keep + self.spawned
         self.spawned = []
+        if self.festive:
+            self._vanish()
 
     def par(self):
         """Voyage's pace for the run to the next gate, as a share of cruising speed."""
@@ -513,6 +524,22 @@ class Game:
         self.time_left = min(CLOCK_MAX, self.time_left + bonus)
         self.gate_clock, self.pace = self.time_left, bonus
         self.msg = ("GATE %d   +%.1f s" % (self.level, bonus), 2.0)
+
+    def _last_gate(self):
+        """Voyage's last gate passed: the clock stops (see update), and the drones still about
+        vanish (see _vanish); none come after it."""
+        self.lap_t = self.t     # the HUD's "You made it !" fades in from now
+        self.msg = ("", 0.0)
+        self.split = (0.0, 0.0)
+
+    def _vanish(self):
+        """The victory lap: any drone left on the track vanishes in a burst of colour."""
+        tr = self.track
+        for o in tr.objects:
+            if o["kind"] == "drone":
+                self.effects.append({"z": o["z"], "a": o["a"], "age": 0.0, "h": drones.height(o),
+                                     "size": 1.5, "life": 0.8, "cols": ((255, 255, 255), (255, 80, 200))})
+        tr.objects = [o for o in tr.objects if o["kind"] != "drone"]
 
     def _finish(self):
         """Over a level's finish line: the time it took is what counts."""

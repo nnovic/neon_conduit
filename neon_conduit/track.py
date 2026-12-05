@@ -4,7 +4,7 @@ import random
 
 from .config import (AIR_CHANCE, BOOST_CHANCE, BOOST_HW, FLOOR_HW, FLOOR_Y, GATE_SEGS, LINE_BEND, LINE_GAIN,
                      LINE_MAX, OPEN_CHANCE, OPEN_RUN, SEG, SLED_HW, STAR_BEND, STAR_EVERY, STAR_REACH,
-                     START_PATTERN, START_STRAIGHT, TUNNEL_MIN, WIDE_CHANCE, WIDE_HW, WIDE_TAPER)
+                     START_PATTERN, START_STRAIGHT, TUNNEL_MIN, VOYAGE_GATES, LAP_OPEN_CHANCE, LAP_SECTION, LAP_TUNNEL_MIN, WIDE_CHANCE, WIDE_HW, WIDE_TAPER)
 from . import drones
 from .geometry import floor_limit, lat_pos, snap
 from .palette import PALETTES, kerb_cols
@@ -76,12 +76,18 @@ class Track:
         self.next_gate = GATE_SEGS
         self.last_drone = -PACK_CLEAR_BEFORE   # segment of the last drone the random track put
         self.quiet_until = 0       # no drone before this segment (one follows a pack)
+        self.gates_placed = 0      # gates put on the track so far...
+        self.last_gate = None      # ...and the segment of the last one, once all VOYAGE_GATES are
+                                   # placed: past it, no more gates and no drones
 
     def ensure(self, seg_index, level):
         """Generate track up to segment seg_index, with the difficulty of gate level."""
         while len(self.curv) < seg_index:
-            # Never two outdoor runs close together: at least TUNNEL_MIN segments of tube between.
-            if len(self.curv) - self.tube_start >= TUNNEL_MIN and self.rng.random() < OPEN_CHANCE:
+            # Never two outdoor runs close together: at least TUNNEL_MIN segments of tube between
+            # (fewer on the victory lap, where outdoor runs come more often).
+            lap = self.past_last_gate(len(self.curv))
+            least, chance = (LAP_TUNNEL_MIN, LAP_OPEN_CHANCE) if lap else (TUNNEL_MIN, OPEN_CHANCE)
+            if len(self.curv) - self.tube_start >= least and self.rng.random() < chance:
                 self._open_run(level)
             else:
                 self._section(*self._shape(level), False, level)
@@ -103,7 +109,8 @@ class Track:
 
     def has_star(self, i):
         """True where a hint star floats over the fast line at the start of segment i."""
-        return i % STAR_EVERY == 0 and self.bend(i) >= STAR_BEND and i not in self.no_star
+        return (i % STAR_EVERY == 0 and self.bend(i) >= STAR_BEND and i not in self.no_star
+                and not self.past_last_gate(i))         # none on the victory lap
 
     def hw_at(self, z):
         """Floor half-width at depth z."""
@@ -123,7 +130,11 @@ class Track:
     def gate_glow(self, i):
         """True where the tube's walls glow white around a gate: the segments either side of
         each one, on the random track's fixed grid of gates."""
-        return i % GATE_SEGS in (0, GATE_SEGS - 1)
+        return i % GATE_SEGS in (0, GATE_SEGS - 1) and (self.last_gate is None or i <= self.last_gate)
+
+    def past_last_gate(self, i):
+        """True from the segment of Voyage's last gate on: the victory lap, drone-free."""
+        return self.last_gate is not None and i >= self.last_gate
 
     def door_angle(self, i):
         """Tilt of door i's split line: vertical, horizontal or either diagonal, picked at
@@ -168,7 +179,7 @@ class Track:
     def _shape(self, level):
         """Length, peak curvature and peak pitch of a new section."""
         rng = self.rng
-        n = rng.randint(24, 56)
+        n = rng.randint(*LAP_SECTION) if self.past_last_gate(len(self.curv)) else rng.randint(24, 56)
         c = 0.0
         if rng.random() < 0.72:
             peak = min(0.55, 0.30 + 0.04 * level)
@@ -212,14 +223,19 @@ class Track:
             self.air.append(air)
             self.stretch.append(self.runs)
             self.width.append(widths[j] if widths else FLOOR_HW)
-        # Checkpoint gates at fixed intervals.
-        while self.next_gate < start + n:
+        # Checkpoint gates at fixed intervals, up to Voyage's last.
+        while self.next_gate < start + n and self.last_gate is None:
             self.objects.append({"kind": "gate", "z": self.next_gate * SEG})
+            self.gates_placed += 1
+            if self.gates_placed >= VOYAGE_GATES:
+                self.last_gate = self.next_gate
             self.next_gate += GATE_SEGS
         if empty:
             return
 
         n_boost = 1 if rng.random() < BOOST_CHANCE else 0
+        if self.past_last_gate(start):
+            n_boost = 0                                 # no boost pads on the victory lap
         n_drone = rng.randint(0, min(3, 1 + level // 3))
         slots = rng.sample(range(3, n - 2), n_boost + n_drone)
         slots = slots[:n_boost] + sorted(slots[n_boost:])     # drones in order along the track
@@ -243,6 +259,8 @@ class Track:
             else:
                 # Drones, in order along the track, kept away from packs (PACK_CLEAR_...).
                 k = start + j
+                if self.past_last_gate(k):
+                    continue                        # the victory lap: no drones
                 pack = drones.spawn(drones.pick(rng, level), z, rng, gate=level)
                 if k < self.quiet_until or (len(pack) > 1 and k - self.last_drone < PACK_CLEAR_BEFORE):
                     continue

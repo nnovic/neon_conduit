@@ -61,6 +61,13 @@ These were settled with the user; don't change them without asking.
 - At least `TUNNEL_MIN` (100) segments of tube between two outdoor runs; outdoor runs are
   ground-level or in the air, and their doors sit in a bulkhead.
 - The sled is invincible while it boosts.
+- A Voyage has `VOYAGE_GATES` (100) gates. Past the last one it goes on as an endless victory
+  lap: no drones (none placed, any left vanish), no hint stars, no boost pads, no clock;
+  a large "You made it !" caption, "Press TAB to return to the main menu" in the clock's
+  place; short sections and outdoor runs often (`LAP_*` in config.py, overriding
+  `TUNNEL_MIN`); festive decorations (festive.py): fireworks over ground runs, an aurora
+  over air runs, coloured lightbulbs on the tunnel walls. tools/play_festive.py plays a
+  Voyage cut to 1 gate, to try it.
 - When time is up the engine cuts out (no hum, no flames, boost and shield gone) and the
   sled glides to a stop, gently, in `COAST_TIME` (sled.py); steering on, guns off, gates
   and boost pads no use. The race is over (TIME UP) once it stands still.

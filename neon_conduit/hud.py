@@ -22,6 +22,12 @@ TITLE_GLOW = (255, 50, 170)
 TIP_COL = (255, 255, 160)        # the tutorial's tips (see tutorial.py)...
 TIP_Y = 150                     # ...centred this far down the screen
 SKIP_COL = (170, 180, 210)      # "TAB  skip tutorial", shown there between two tips
+HOME_COL = (255, 220, 150)      # Voyage's victory lap: how to go back to the title, in the clock's place...
+HOME_PULSE = 2.0                # ...glowing brighter and dimmer this many times a second
+MADE_IT = "You made it !"       # the victory lap's caption, in the title's neon lettering...
+MADE_IT_WIDTH = 0.62            # ...spanning this much of the screen's width...
+MADE_IT_Y = 150                 # ...its middle this far down the screen...
+MADE_IT_FADE = 1.0              # ...fading in over this many seconds as the last gate is passed
 BAND_Y = 110                    # the title screen's dark band leaves this much clear above and below
 # The title screen's credits banner, scrolling along the bottom: a summary of CREDITS.md.
 CREDITS_LINE = ('Music: "Hero Immortal" by Trevor Lentz (CC BY-SA 3.0, opengameart.org)     \u2022     '
@@ -102,6 +108,7 @@ class Hud:
         self.credits_strip = None   # the credits banner's strip, and its line of text
         self.credits_text = None
         self.menu_fonts = None      # the title menu's fonts: mode names, descriptions
+        self.made_it = None         # the victory lap's caption, made once
 
     def text(self, font, s, pos, col=TEXT, center=False):
         """Text with a drop shadow, at its top-left corner or centred on pos."""
@@ -118,7 +125,12 @@ class Hud:
     def draw(self, game):
         """Clock, gate, speed, distance, tally and progress to the next gate."""
         w = self.w
-        if game.tutorial.clock:             # hidden while the tutorial holds it back
+        if game.festive:                    # the victory lap: the caption, and the way home
+            self.made_it_caption(game)        # in place of the clock
+            glow = 0.75 + 0.25 * math.sin(game.t * 2 * math.pi * HOME_PULSE)
+            self.text(self.font, "Press TAB to return to the main menu", (w // 2, 30),
+                      tuple(int(c * glow) for c in HOME_COL), center=True)
+        elif game.tutorial.clock:           # hidden while the tutorial holds it back
             tcol = (255, 70, 60) if game.time_left < 6 and int(game.t * 4) % 2 else TEXT
             self.text(self.mid, "%04.1f" % game.time_left, (w // 2, 30), tcol, center=True)
         self.text(self.font, "GATE %d" % game.level, (20, 16))
@@ -134,7 +146,7 @@ class Hud:
         ty = y + SPEEDO_H - TALLY_H                                 # bottom in line with the speedometer's
         self.tally.draw(self.screen, (8, ty + round(SWAP_DROP * k)), game, 1.0 - k)
         self.now_playing.draw(self.screen, (8, y - round(SWAP_DROP * (1.0 - k))), game.now_playing, age, k)
-        if game.tutorial.clock:             # no gates to run for while the tutorial is on
+        if game.tutorial.clock and not game.festive:   # no gate to run for in the tutorial or after the last
             prog = game.gate_progress
             pygame.draw.rect(self.screen, (40, 44, 70), (w // 2 - 150, 56, 300, 8))
             pygame.draw.rect(self.screen, (255, 255, 160), (w // 2 - 150, 56, int(300 * prog), 8))
@@ -145,6 +157,14 @@ class Hud:
             self.text(self.font, "%+.1f s %s" % (gain, "AHEAD" if gain >= 0 else "BEHIND"),
                       (w // 2, 156), SPLIT_AHEAD if gain >= 0 else SPLIT_BEHIND, center=True)
         self.tip(game)
+
+    def made_it_caption(self, game):
+        """The victory lap's big "You made it !", fading in as the last gate is passed."""
+        if self.made_it is None:
+            self.made_it = neon_title(MADE_IT, int(self.w * MADE_IT_WIDTH))[0]
+        since = game.t - game.lap_t if game.lap_t is not None else MADE_IT_FADE
+        self.made_it.set_alpha(int(255 * min(1.0, since / MADE_IT_FADE)))
+        self.screen.blit(self.made_it, self.made_it.get_rect(center=(self.w // 2, MADE_IT_Y)))
 
     def tip(self, game):
         """The tutorial's tip, if one is up, under the clock; and in between, while the

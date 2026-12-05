@@ -16,7 +16,7 @@ from .config import (SHADOW_H, SHADOW_LIGHT, BOOST_FOCAL, BOOST_WARP, FLOOR_HW, 
                      STAR_REACH, STAR_STRETCH, WALL_H, WALL_T)
 from .geometry import (FLOOR_SIDES, OPEN_X, SIDE_A, SIDE_COS, SIDE_LIGHT, SIDE_MID, SIDE_R, SIDE_SIN,
                        TUBE_XS, WALL_COLUMN, bank, clip, wall_xy, wrap)
-from . import decor, drones, sled
+from . import decor, drones, festive, sled
 from .themes import THEMES
 from .palette import DOOR_COL, DOOR_EDGE, FLOOR_COLS, FOG, GATE_GLOW, fogged, mix, tube_palette
 from .patterns import BY_NAME
@@ -142,6 +142,7 @@ class Renderer:
         self.stars = [(star_rng.uniform(-900, 900), star_rng.uniform(-900, 900),
                        star_rng.randint(90, 230)) for _ in range(220)]
         self.panoramas = decor.panoramas(THEMES, focal / FOCAL)
+        self.fireworks = festive.Sky()      # the victory lap's fireworks going on
 
     def draw(self, game):
         """Draw the world as seen from behind game's sled (no HUD)."""
@@ -157,8 +158,14 @@ class Renderer:
         # The track dipping or climbing tilts the view: the horizon rises or sinks.
         k = self.focal / FOCAL
         self.rise = -SKY_RISE_MAX * k * math.tanh(game.dive * SKY_RISE_GAIN / SKY_RISE_MAX)
+        self.festive = game.festive         # Voyage's victory lap: festive decorations
         if theme:
             decor.draw(self, theme, game.heading, self.rise)
+            if self.festive:                # fireworks over the ground, an aurora in the air
+                if tr.outdoor_kind(self.sky_seg) == "air":
+                    festive.aurora(self, theme, game.heading, game.t)
+                else:
+                    self.fireworks.fireworks(self, theme, game.heading, game.t)
         else:
             scr.fill(FOG)
             self._stars(game)
@@ -264,7 +271,9 @@ class Renderer:
         ahead = next((i for i in range(DRAW) if tr.outdoor(base + i)), None)
         behind = next((j for j in range(1, fade_out + 1) if base >= j and tr.outdoor(base - j)), None)
         theme, haze, amount = None, FOG, 0.0
+        self.sky_seg = None                         # the segment whose backdrop shows
         if ahead is not None:
+            self.sky_seg = base + ahead
             theme = self.panoramas[tr.outdoor_theme(base + ahead)]
             haze, amount = theme.fog, max(0.0, 1.0 - ahead / fade_in)
         if behind is not None and 1.0 - behind / fade_out > amount:
@@ -399,6 +408,8 @@ class Renderer:
                 c = mix(pal[0], pal[1], pattern.shade(si, WALL_COLUMN[s], self.game.t))
             pygame.draw.polygon(self.screen, fogged(c, SIDE_LIGHT[s], fog, self.fog_col),
                                 (r0[s], r0[s + 1], r1[s + 1], r1[s]))
+        if self.festive:                    # the victory lap: strings of lightbulbs
+            festive.bulbs(self, si, r1, fog)
 
     def _open_segment(self, tr, si, r0, r1, fog):
         band = si // 2

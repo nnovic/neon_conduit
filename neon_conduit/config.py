@@ -147,6 +147,13 @@ SCRAPE_FLOOR = 0.5      # ...down to this fraction of top speed
 
 # ----------------------------------------------------------- race & speed
 GATE_SEGS = 260         # segments between checkpoint gates
+VOYAGE_GATES = 100      # Voyage has this many gates; past the last one the track goes on for
+                        # ever as a victory lap: no drones, no clock, festive decorations
+# The victory lap's track changes often, to show off its decorations: short sections,
+# and outdoor runs coming soon and often (instead of TUNNEL_MIN and OPEN_CHANCE).
+LAP_SECTION = (10, 24)  # segments in a section, at random in this range (the race's: 24 to 56)
+LAP_TUNNEL_MIN = 40     # segments of tube at least between two outdoor runs
+LAP_OPEN_CHANCE = 0.4   # chance that the next stretch of track is an outdoor run
 START_TIME = 25.0
 # Voyage's time trial: each gate gives the time the run to the next one takes at a pace
 # above cruising speed (cruising speed x PAR), the pace rising gate after gate; time on the

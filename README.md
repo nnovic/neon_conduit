@@ -74,7 +74,7 @@ python3 play.py
 | ← / → or A / D | Steer round the tube (on the title screen: pick a game mode) |
 | ↓ / ↑ | Aim higher / lower |
 | Space | Fire (one shot per press) |
-| Tab | Skip the tutorial (until its last door is in view) |
+| Tab | Skip the tutorial (until its last door is in view); after Voyage's last gate, return to the main menu |
 | P | Pause |
 | F11 | Full screen on / off |
 | F3 | Frames per second and frame time on / off |
@@ -114,6 +114,13 @@ python3 play.py
   - **Haulers** (yellow wings, from gate 4) fly: only shots aimed up with Down hit them. Each one
     drops a **mine** (a red spiked ball, one shot) just ahead of you.
 - **Speed:** each gate raises your cruising speed and brings more drones.
+- **The end of the voyage:** a Voyage has 100 gates. Past the last one, the race becomes an
+  endless victory lap under a big "You made it !": no more drones, stars or boost pads, the
+  clock stops, the track changes often (short bends, outdoor runs coming one after the
+  other), fireworks burst over the roads,
+  an aurora ripples across the sky of the runs in the air, and strings of coloured
+  lightbulbs blink along the tunnel walls. Press Tab to return to the main menu (your
+  distance counts towards your best).
 
 ## The pattern editor
 
@@ -179,6 +186,7 @@ The other settings in that file control the tube, the track, the physics and the
 | [`tools/sound_mix.py`](tools/sound_mix.py) | Balances the music, the engine and each sound effect with sliders, with a race demo to hear them all together; S saves them in `config.py` | — |
 | [`tools/aim_tuner.py`](tools/aim_tuner.py) | A test bench for the guns: the sled still in a tube of any bend and slope, a ring of drones at any depth, crosshairs on the drones a volley would down, red marks on those that would hit the sled, the beams' lines in the race and in top and side views; sliders for the guns, the Up / Down aim and the crash box, S saves them in `config.py` | — |
 | [`tools/drone_viewer.py`](tools/drone_viewer.py) | Shows one kind of drone (picked in the list on the left, as in the pattern editor, or with Tab or 1 to 6) as the game draws it, in the tube, on a ground-level run or an air run (T), any wall pattern or theme (N), straight or bending (B): still in front of the sled, at the distance and angle you set (Up / Down, Left / Right), or live (Space), doing its moves while the sled cruises; the patterns a drone comes in packs in (a ring of stingers...) are listed under it, P to pick; S saves a screenshot | — |
+| [`tools/play_festive.py`](tools/play_festive.py) | Plays the game with Voyage cut down to its first gate, to try the victory lap that follows a Voyage's last gate | — |
 | [`tools/make_panoramas.py`](tools/make_panoramas.py) | Paints the 360° outdoor backdrops, `neon_conduit/assets/sky_*.jpg` | numpy |
 | [`promo/make_ad.py`](promo/make_ad.py) | Renders a short vertical promo video, using the game's own engine | GStreamer (`gst-launch-1.0`, x264enc, mp4mux) |
 | [`promo/make_tools_video.py`](promo/make_tools_video.py) | Renders a 32-second landscape video of the tuning tools and the level editor at work, each driven by a script with a visible pointer, with captions | GStreamer (`gst-launch-1.0`, x264enc, mp4mux) |

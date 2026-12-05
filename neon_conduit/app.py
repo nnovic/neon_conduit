@@ -16,7 +16,7 @@ LAUNCH_FADE = 0.8               # ...and the title then takes to fade into the g
 # The title menu's game modes: name, what it is, and whether it can be played yet
 # (a mode not ready is shown greyed out and Enter does nothing on it).
 MODES = (("CHALLENGE", "Coming soon", False),
-         ("VOYAGE", "An endless track, new every race: reach each gate before the clock runs out", True))
+         ("VOYAGE", "A new track every race: reach each of its 100 gates before the clock runs out", True))
 
 
 def read_controls(keys, fire):
@@ -71,6 +71,16 @@ class App:
             self.game.reset()
         self.game.state = "play"
         self.paused = False
+
+    def to_title(self):
+        """Back to the title screen from Voyage's victory lap (Tab): the distance counts for
+        the best, the race music gives way to the title's."""
+        game = self.game
+        game.best_distance = max(game.best_distance, game.distance)
+        game.state = "title"
+        game.now_playing = None
+        self.paused = False
+        self.audio.music(TITLE_MUSIC, TITLE_MUSIC_VOLUME, TITLE_MUSIC_FADE)
 
     def engine_sound(self):
         """The sled's engine: idling at the start line, following the speed in the race,
@@ -160,6 +170,9 @@ class App:
                         self.show_fps = not self.show_fps
                         continue
                     if self.launch_t is not None:         # nothing to do while it plays
+                        continue
+                    if ev.key == pygame.K_TAB and game.state == "play" and game.festive:
+                        self.to_title()                    # off the victory lap, back to the title
                         continue
                     if ev.key == pygame.K_TAB and game.state in ("brief", "play"):
                         game.skip_tutorial()               # skip the tutorial (first race, until its door)
