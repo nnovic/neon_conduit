@@ -99,7 +99,8 @@ These were settled with the user; don't change them without asking.
   and crashes are shared (`Game._shoot`, `Game._objects`). A boost lets the sled ram through
   any drone unharmed.
 - Kinds: **wisp** (the basic one, met from the front, 1 shot), **stinger** (overtakes from
-  behind out of reach, then cuts across ahead, 1 shot) and **chain** (3 linked pods in a
+  behind, unable to crash into the sled until it has gone past, though shots can down it
+  any time; then cuts across ahead, 1 shot) and **chain** (3 linked pods in a
   line, flying straight forward on one line of the wall, no sway; 1 shot each, nearest
   first), **warden** (can't be shot: shots spark off it; dodge it, or boost through it
   unharmed; it stays, harmless once met) and **hauler** (flies high over the sled's lane:

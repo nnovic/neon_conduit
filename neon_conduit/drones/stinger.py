@@ -1,7 +1,8 @@
-"""The stinger: small and fast. It waits until the sled reaches it, then comes from behind,
-overtakes out of reach (it can't hit nor be hit meanwhile: the racer can't see it coming),
-cuts across onto the sled's line well ahead and slows down, to be caught up with: shoot it
-(one shot) or steer round it."""
+"""The stinger: small and fast. It waits until the sled reaches it, then comes from behind and
+overtakes. Meanwhile it can't crash into the sled, even touching it: the racer can't see it
+coming, so that would not be fair; but the sled's beams can down it as soon as it is in
+front of the guns. Once well past, it cuts across onto the sled's line and slows down, to
+be caught up with: from then on it crashes the sled; shoot it (one shot) or steer round it."""
 import math
 import random
 
@@ -52,7 +53,13 @@ def move(o, game, dt, pz):
 
 
 def harmless(o):
+    """No crash with the sled until it has gone past and cuts across."""
     return o["phase"] in ("wait", "pass")
+
+
+def shootable(o):
+    """Beams hit it as soon as it is in play, overtaking included (not while it waits)."""
+    return o["phase"] != "wait"
 
 
 def hit(o):

@@ -104,8 +104,8 @@ python3 play.py
   up with Down hit only flying ones, and pass the others by. More kinds join in as you pass
   gates:
   - **Wisps** (orange diamonds) sway on the wall ahead. One shot.
-  - **Stingers** (cyan darts, from gate 1) come from behind, overtake you, then cut across
-    your line ahead. One shot.
+  - **Stingers** (cyan darts, from gate 1) come from behind, overtake you (they can't crash
+    into you while passing, but can be shot), then cut across your line ahead. One shot.
   - **Chains** (from gate 2) are three linked magenta pods in a line. One shot per pod.
   - **Wardens** (wide dark hexagons, from gate 3) can't be shot down: steer round them, or
     boost through them.

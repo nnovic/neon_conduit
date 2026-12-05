@@ -6,7 +6,9 @@
     move(o, game, dt, pz)
                    moves it and returns True; or returns False to leave it to the moves all
                    drones share (forward at its speed, swaying on its sine: Game._objects)
-    harmless(o)    True while it can neither hit the sled nor be hit
+    harmless(o)    True while it can't crash into the sled (nor be rammed by it)
+    shootable(o)   (optional) True while beams can hit it: not harmless(o) if not given
+                   (a stinger overtaking can be shot, though it can't crash into the sled)
     hit(o)         it is shot, rammed or crashed into (where o["z"], o["a"] say it is):
                    True if that downs it, False if it takes more (a piece of it goes)
     height(o)      (optional) how high its middle is above the surface, in world units: 1.5
@@ -30,7 +32,8 @@ Every drone is a track object of kind "drone", with a "type" naming its module (
 wisp). Beams and crashes are the same for all (Game._shoot, Game._objects).
 
     wisp     met from the front, swaying on the wall: the basic drone
-    stinger  comes from behind, overtakes the sled out of reach, then cuts across its way
+    stinger  comes from behind, overtakes the sled (no crash, but it can be shot), then
+             cuts across its way
     chain    three pods in a line, flying straight forward: each shot pops the nearest one
     warden   can't be shot down: steer round it, or boost through it
     hauler   flies high (aim up to hit it), keeps ahead of the sled and drops mines
@@ -74,6 +77,12 @@ def move(o, game, dt, pz):
 
 def harmless(o):
     return kind(o).harmless(o)
+
+
+def shootable(o):
+    """True while beams can hit drone o (see shootable in the list above)."""
+    f = getattr(kind(o), "shootable", None)
+    return f(o) if f else not harmless(o)
 
 
 def hit(o):

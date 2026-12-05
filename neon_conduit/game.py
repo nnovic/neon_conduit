@@ -307,7 +307,7 @@ class Game:
         for o in self.track.objects:
             z = o["z"]
             if (o["kind"] != "drone" or not z0 < z < end or (best and z >= best["z"])
-                    or id(o) in gone or drones.harmless(o) or not self.beam_can_hit(o)):
+                    or id(o) in gone or not drones.shootable(o) or not self.beam_can_hit(o)):
                 continue
             bx, by = self._beam_at(x0, y0, vx, vy, z0, z)
             ox, oy = self._drone_xy(o)

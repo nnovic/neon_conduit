@@ -586,7 +586,7 @@ class Renderer:
         for o in game.track.objects:
             z = o["z"]
             if (o["kind"] != "drone" or not z0 < z < far or (best and z >= best["z"])
-                    or id(o) in gone or drones.harmless(o) or not game.beam_can_hit(o)):
+                    or id(o) in gone or not drones.shootable(o) or not game.beam_can_hit(o)):
                 continue
             p = self.proj(z, o["a"], 0.0, drones.height(o), True)
             if p and _to_line(line, p) < max(2.0, p[2] * (1.0 + drones.reach(o))) + BEAM_R * p[2]:
