@@ -93,6 +93,8 @@ These were settled with the user; don't change them without asking.
   A beam passes the drones it can't hit as if they were not there.
 
 ### Drones
+- DRONES.md holds the drone guidelines (fairness, beams, crashes, each kind, adding one):
+  keep it up to date when a drone changes.
 - Neon Conduit has drones, not "enemies". Each kind of drone is a module of its own in
   `neon_conduit/drones/` (when the random track brings it, its set-up, moves and look; the
   interface is described in `drones/__init__.py`), registered in `TYPES` there. Beams

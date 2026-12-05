@@ -1,0 +1,75 @@
+# Drones
+
+How the drones of Neon Conduit behave, and the rules every kind follows. It is a reference
+for designing new kinds and tuning existing ones. The code is in `neon_conduit/drones/`. Each
+kind's module holds its own numbers, and `tools/drone_viewer.py` shows any kind in the tube or
+in the open.
+
+## Shared rules
+
+### Fairness
+- **A drone can't crash into the sled unless the player could see it coming.** A drone that
+  comes from behind can't collide with the sled, even if they touch, until it has gone past
+  and is in front of the player. Only then does it become dangerous.
+- **A drone is never met by surprise.** It is drawn and in reach of the guns for long enough
+  to be shot or steered round: a hauler drops its mine about half a second ahead of the sled,
+  not under it.
+- **Shots are always welcome.** As soon as a drone is in play and drawn in front of the
+  guns, the beams can down it, whatever it is doing (a stinger still overtaking included).
+  It can't be shot only while it isn't there yet (a stinger waiting for the sled) or when
+  it is armoured (the warden).
+
+### Beams
+- Each volley is two straight laser beams that strike at once (no travel time). Each beam
+  ends on the first drone it meets. Walls don't stop beams.
+- A beam hits what it is **drawn over** on screen (the nearest such drone), whatever the
+  depths say. The rules of physics are bent on purpose.
+- Straight beams (level, or lowered with Up) hit only drones on the ground or walls. Beams
+  aimed up (Down held) hit only flying drones (`FLYING = True`). A beam passes through the
+  drones it can't hit as if they weren't there.
+- An armoured drone (`ARMOURED = True`) stops the beam with sparks and isn't harmed.
+
+### Crashes
+- Crashing into a drone costs speed: the sled keeps `CRASH_KEEP` (20 %) of it. The drone is
+  downed by the crash (or loses the piece that was hit). An armoured one stays, harmless
+  from then on.
+- The crash zone reaches `CRASH_BACK` behind the sled, `CRASH_FRONT` ahead and `CRASH_WIDTH`
+  to either side along the wall. A wider drone (`HALF_W`) reaches that much further.
+- A drone flying higher than `CRASH_HIGH` above the surface passes over the sled: it can't
+  crash into it.
+- **A boost makes the sled invincible**: it rams through any drone unharmed. A rammed drone
+  counts as downed, except an armoured one, which stays (harmless).
+
+### Look
+- Each kind has a colour and shape of its own, readable at a glance in any tunnel pattern
+  or outdoor theme. Each casts a see-through shadow on the surface under it.
+- "Drones", never "enemies", in the game, code and docs.
+- A downed drone counts in the tally (bottom-left corner). There is no score.
+
+## The kinds
+
+| Kind | From gate | Look | Moves | Shots to down | Crash |
+|---|---|---|---|---|---|
+| **wisp** | 0 (most common) | orange diamond, pale eye | flies forward slower than the sled, so it is met from the front; sways from side to side on the wall | 1, straight | yes |
+| **stinger** | 1 | cyan dart with a trail | waits until the sled reaches it, then comes from behind a little way round the tube and overtakes; once 40 units ahead, cuts across onto the sled's line and slows down to be caught up with | 1, straight, from the moment it is in play (overtaking included) | only once it has gone past and cuts across |
+| **chain** | 2 | 3 linked magenta pods | flies straight forward on one line of the wall, no sway, slower than a wisp | 1 per pod, nearest first | yes, per pod |
+| **warden** | 3 | dark hexagon, pulsing white rim, wide | creeps forward, swaying slowly over a strip of wall | can't be shot: sparks | yes, once; then harmless until left behind |
+| **hauler** | 4 | wide yellow wing, high up | comes from the front, then keeps just ahead of the sled, closing in at the same slow pace whatever the sled's speed; drops one mine | 1, aimed up (Down) | no: flies too high |
+| **mine** | dropped by haulers only | red spiked ball, blinking light | falls to the surface 50 units ahead of the sled and lies there | 1, straight | yes |
+
+Levels can place any kind as an object (`OBJECT_KINDS` in `level.py`), including mines.
+The random track never places a mine on its own.
+
+## Adding a kind
+
+1. A module in `neon_conduit/drones/` with the interface described in `drones/__init__.py`:
+   `UNLOCK`, `ARMOURED`, `setup`, `move`, `harmless`, `hit`, `draw`, and the optional
+   `shootable`, `height`, `HALF_W`, `FLYING`, `SHADOW` / `shadow`. Its tunable numbers are
+   named constants at the top, each with a comment giving its meaning and unit.
+2. Register it in `TYPES` and add its line to the list in that module's docstring (the
+   drone viewer shows that line).
+3. For levels, add an entry in `OBJECT_KINDS` (level.py) and its creation in `Level`.
+4. Check it against the shared rules above, especially fairness: when can it crash into the
+   sled, and when can it be shot?
+5. Add it to this file, to README.md and to the design notes in CLAUDE.md, then look at it
+   in the drone viewer in the tube, on a ground run and an air run.
