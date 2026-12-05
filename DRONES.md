@@ -51,11 +51,26 @@ in the open.
 | Kind | From gate | Look | Moves | Shots to down | Crash |
 |---|---|---|---|---|---|
 | **wisp** | 0 (most common) | orange diamond, pale eye | flies forward slower than the sled, so it is met from the front; sways from side to side on the wall | 1, straight | yes |
-| **stinger** | 1 | cyan dart with a trail | waits until the sled reaches it, then comes from behind a little way round the tube and overtakes; once 40 units ahead, cuts across onto the sled's line, turning round to face it, and slows down to be caught up with | 1, straight, from the moment it is in play (overtaking included) | only once it has gone past and cuts across |
+| **stinger** | 1 | cyan dart with a trail | waits until the sled reaches it, then comes from behind a little way round the tube and overtakes; once 40 units ahead, cuts across onto the sled's line, turning round to face it, and slows down to be caught up with. Usually in packs (below) | 1, straight, from the moment it is in play (overtaking included) | only once it has gone past and cuts across |
 | **chain** | 2 | 3 linked magenta pods | flies straight forward on one line of the wall, no sway, slower than a wisp | 1 per pod, nearest first | yes, per pod |
 | **warden** | 3 | dark hexagon, pulsing white rim, wide | creeps forward, swaying slowly over a strip of wall | can't be shot: sparks | yes, once; then harmless until left behind |
 | **hauler** | 4 | wide yellow wing, high up | comes from the front, then keeps just ahead of the sled, closing in at the same slow pace whatever the sled's speed; drops one mine | 1, aimed up (Down) | no: flies too high |
 | **mine** | dropped by haulers only | red spiked ball, blinking light | falls to the surface 50 units ahead of the sled and lies there | 1, straight | yes |
+
+## Packs
+
+A kind of drone can come in packs, in patterns of its own (`PACKS` in its module). The
+random track picks a pattern each time it brings the kind (`PACK_ODDS`); a level chooses
+one (the object's `pack` setting); the drone viewer lists them under the kind (P to pick).
+Each member of a pack is a drone of its own: shot, rammed or crashed into alone.
+
+| Kind | Pattern | What the player sees | Random track |
+|---|---|---|---|
+| **stinger** | single | one stinger alone | 30 % |
+| | ring | 6 stingers evenly round the tube, one on the sled's line (as it was when the pack set off), overtaking all at once; each keeps its place in the ring instead of cutting across, turns round there to face the sled and slows down: a ring to shoot or slip between. On an outdoor run they spread across the floor instead | 35 % |
+| | ring in turn | the same ring, the stingers setting off one after the other, 0.4 s apart, going round the ring | 35 % |
+
+The other kinds come alone for now; their patterns are still to be described.
 
 Levels can place any kind as an object (`OBJECT_KINDS` in `level.py`), including mines.
 The random track never places a mine on its own.
@@ -64,7 +79,8 @@ The random track never places a mine on its own.
 
 1. A module in `neon_conduit/drones/` with the interface described in `drones/__init__.py`:
    `UNLOCK`, `ARMOURED`, `setup`, `move`, `harmless`, `hit`, `draw`, and the optional
-   `shootable`, `height`, `HALF_W`, `FLYING`, `SHADOW` / `shadow`. Its tunable numbers are
+   `shootable`, `height`, `HALF_W`, `FLYING`, `SHADOW` / `shadow`, and `PACKS`,
+   `PACK_ODDS`, `pack` if it comes in packs. Its tunable numbers are
    named constants at the top, each with a comment giving its meaning and unit.
 2. Register it in `TYPES` and add its line to the list in that module's docstring (the
    drone viewer shows that line).

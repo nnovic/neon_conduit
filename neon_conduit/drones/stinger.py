@@ -2,12 +2,21 @@
 overtakes. Meanwhile it can't crash into the sled, even touching it: the racer can't see it
 coming, so that would not be fair; but the sled's beams can down it as soon as it is in
 front of the guns. Once well past, it cuts across onto the sled's line, turning round
-as it goes to face the sled, and slows down, to be caught up with: from then on it crashes the sled; shoot it (one shot) or steer round it."""
+as it goes to face the sled, and slows down, to be caught up with: from then on it crashes
+the sled; shoot it (one shot) or steer round it.
+
+Stingers usually come in packs (PACKS). A ring is RING stingers evenly round the tube (one
+on the sled's line, as it was when the pack set off), overtaking all at once or one after
+the other; each keeps its place in the ring instead of cutting across, turns round there
+and slows down: the sled meets a ring of stingers facing it, to shoot or slip between. On
+an outdoor run, with no tube to go round, the ring is spread across the floor instead."""
 import math
 import random
 
 import pygame
 
+from ..config import SEG
+from ..geometry import floor_limit
 from ..palette import mix
 
 ARMOURED = False                # shots down it
@@ -29,9 +38,36 @@ SWING_RATE = 3.0                # how fast it swings (radians a second)
 SWING_LAG = 0.5                 # how far behind each piece swings the one before (radians)
 SHADOW = ((2.2, 0.0), (-1.6, 0.9), (-1.2, 0.0), (-1.6, -0.9))   # its dart's outline, from above
 
+# Packs: the patterns stingers come in, and what the player sees of each
+PACKS = {"single": "one stinger alone",
+         "ring": "a ring of 6 round the tube, overtaking all at once",
+         "ring in turn": "the same ring of 6, overtaking one after the other"}
+PACK_ODDS = {"single": 0.3, "ring": 0.35, "ring in turn": 0.35}   # the random track: mostly packs
+RING = 6                        # stingers in a ring
+RING_GAP = 0.4                  # in turn: seconds between one setting off and the next
+
 
 def setup(o, rng):
-    o.update(v=0.0, phase="wait")       # out of play until the sled reaches its z
+    # Out of play until the sled reaches its z, then after `delay` seconds; `slot`: its
+    # place in a ring (None: a lone stinger)
+    o.update(v=0.0, phase="wait", delay=0.0, slot=None)
+
+
+def pack(pattern):
+    """The members of a pack: their places in the ring and, in turn, when each sets off
+    (going round the ring)."""
+    gap = RING_GAP if pattern == "ring in turn" else 0.0
+    return [{"slot": i, "delay": i * gap} for i in range(RING)]
+
+
+def ring_angle(o, base, game):
+    """Where round the tube ring member o flies: its place in the ring, the first one at
+    angle base. Outdoors, its place spread evenly across the floor."""
+    i = o["slot"]
+    if game.track.open[int(o["z"] // SEG)]:
+        lim = floor_limit(1.0, game.track.hw_at(o["z"]))
+        return lim * (2 * (i + 0.5) / RING - 1)
+    return math.remainder(base + 2 * math.pi * i / RING, 2 * math.pi)
 
 
 def move(o, game, dt, pz):
@@ -39,20 +75,37 @@ def move(o, game, dt, pz):
     if phase == "wait":
         if pz < o["z"]:
             return True
-        # In play: behind the sled, a little way round the tube, and closing in.
-        o.update(phase="pass", z=pz - FROM, a0=game.theta + random.choice((-1, 1)) * LANE)
+        if "base" not in o:                     # the sled's line as the pack sets off
+            o["base"] = game.theta
+        if o["delay"] > 0:                      # in turn: its time to come is not yet
+            o["delay"] -= dt
+            o["z"] = pz                         # (kept up with the sled, not left behind)
+            return True
+        # In play: behind the sled, a little way round the tube (or at its place in the
+        # ring), and closing in.
+        o.update(phase="pass", z=pz - FROM)
+        if o["slot"] is None:
+            o["a0"] = game.theta + random.choice((-1, 1)) * LANE
+        else:
+            o["a0"] = ring_angle(o, o["base"], game)
         o["a"] = o["a0"]
     if o["phase"] == "pass":
         o["vel"] = game.speed + OVERTAKE
         if o["z"] - pz > CUT_AT:
-            o.update(phase="cut", cut_t=0.0, cut_from=o["a"], cut_to=game.theta)
+            # A lone one cuts across onto the sled's line; a ring member keeps its place.
+            to = game.theta if o["slot"] is None else o["a"]
+            d = math.remainder(to - o["a"], 2 * math.pi)
+            if abs(d) < 1e-6:                   # turning round on the spot: towards the sled
+                d = math.remainder(game.theta - o["a"], 2 * math.pi) or 1.0
+            o.update(phase="cut", cut_t=0.0, cut_from=o["a"], cut_to=to, turn=d)
     else:                                       # cutting across, then cruising
         o["cut_t"] += dt
         k = min(1.0, o["cut_t"] / CUT_TIME)
         k = k * k * (3 - 2 * k)
         d = math.remainder(o["cut_to"] - o["cut_from"], 2 * math.pi)
         o["a"] = o["a0"] = o["cut_from"] + d * k
-        o["head"] = math.copysign(math.pi * k, d)   # nose swinging round towards where it goes
+        o["head"] = math.copysign(math.pi * k, o["turn"])   # nose swinging round towards
+                                                            # where it goes
         o["vel"] += (SLOW * game.max_speed - o["vel"]) * min(1.0, EASE * dt)
     o["z"] += o["vel"] * dt
     return True

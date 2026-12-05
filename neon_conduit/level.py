@@ -13,7 +13,7 @@
         {"kind": "drone", "seg": 120, "angle": 0.5, "sway": 0.4, "rate": 1.6, "speed": 0.5},
         {"kind": "chain", "seg": 140, "angle": 0.0, "speed": 0.4},
         {"kind": "warden", "seg": 145, "angle": 0.5, "sway": 0.6, "rate": 0.7, "speed": 0.25},
-        {"kind": "stinger", "seg": 150},
+        {"kind": "stinger", "seg": 150, "pack": "ring"},
         {"kind": "hauler", "seg": 170},
         {"kind": "mine", "seg": 180, "angle": -0.3},
         {"kind": "gate", "seg": 200},
@@ -29,7 +29,8 @@ outdoor section's `theme` one of the outdoor themes (outdoor_themes.txt); null p
 at random, as the endless track does. A door closes every outdoor run as the tube resumes.
 
 Objects sit at segment `seg` from the start, at wall angle `angle` (radians: 0 the
-middle of the floor, +/- pi the ceiling). Their kinds, with their own settings, are listed
+middle of the floor, +/- pi the ceiling). Their kinds, with their own settings (numbers, or
+named choices such as a stinger's `pack`: single, ring or ring in turn), are listed
 in OBJECT_KINDS: a new kind of obstacle is an entry there, plus what it does in
 Game._objects and how it looks in Renderer._object.
 
@@ -59,12 +60,13 @@ START_TIME = (30.0, 5.0, 300.0, 5.0)
 
 
 class ObjectKind:
-    def __init__(self, label, key, colour, angle=True, settings=None, length=0.0):
+    def __init__(self, label, key, colour, angle=True, settings=None, length=0.0, choices=None):
         self.label = label          # its name in the editor
         self.key = key              # the editor's keyboard shortcut for its tool
         self.colour = colour        # how it shows on the editor's map
         self.angle = angle          # False: it spans the whole tube (no angle)
         self.settings = settings or {}   # name: (default, lowest, highest, step)
+        self.choices = choices or {}     # name: (the default, then the other options)
         self.length = length        # world units it reaches along the track
 
 
@@ -90,9 +92,11 @@ OBJECT_KINDS = {
     "hauler": ObjectKind("Hauler", "h", (255, 210, 40), angle=False),
     # Lies on the surface: one shot, or steer round it (drones/mine.py).
     "mine": ObjectKind("Mine", "m", (230, 30, 40)),
-    # Overtakes from behind as the sled passes it, then cuts across (drones.py): no angle of
-    # its own, it picks its lane from the sled's.
-    "stinger": ObjectKind("Stinger", "t", (40, 220, 255), angle=False),
+    # Overtakes from behind as the sled passes it, then cuts across (drones/stinger.py): no
+    # angle of its own, it picks its lane from the sled's. `pack`: alone, or the pattern of
+    # the pack it comes in.
+    "stinger": ObjectKind("Stinger", "t", (40, 220, 255), angle=False,
+                          choices={"pack": drones.packs("stinger")}),
     "gate": ObjectKind("Gate", "g", (255, 255, 160), angle=False),
 }
 
@@ -115,6 +119,8 @@ def new_object(kind, seg, angle=0.0):
         o["angle"] = angle
     for name, (default, _, _, _) in k.settings.items():
         o[name] = default
+    for name, options in k.choices.items():
+        o[name] = options[0]
     return o
 
 
@@ -164,6 +170,8 @@ class Level:
                 d["angle"] = round(o["angle"], 3)
             for name in k.settings:
                 d[name] = round(o[name], 3)
+            for name in k.choices:
+                d[name] = o[name]
             objects.append(d)
         return {"name": self.name, "start_time": self.start_time, "sections": sections,
                 "objects": objects}
@@ -229,6 +237,11 @@ def from_dict(d):
             obj["angle"] = _num(o, "angle", where, (-math.pi, math.pi), 0.0)
         for name, (default, lo, hi, _) in k.settings.items():
             obj[name] = _num(o, name, where, (lo, hi), default)
+        for name, options in k.choices.items():
+            obj[name] = o.get(name, options[0])
+            if obj[name] not in options:
+                raise LevelError("%s: %s should be one of %s, not %r"
+                                 % (where, name, ", ".join(options), obj[name]))
         objects.append(obj)
     st = _num(d, "start_time", "the level", START_TIME[1:3], START_TIME[0])
     return Level(str(d.get("name", "Untitled")), st, sections, objects)
@@ -334,7 +347,7 @@ class CourseTrack(Track):
         if kind == "mine":
             return [drones.new("mine", z, None, a0=o["angle"], a=o["angle"])]
         if kind == "stinger":
-            return [drones.new("stinger", z, random.Random(i))]
+            return drones.spawn("stinger", z, random.Random(i), o.get("pack", "single"))
         if kind == "gate":
             self.gates.update((o["seg"], o["seg"] - 1))
             return [{"kind": "gate", "z": z}]

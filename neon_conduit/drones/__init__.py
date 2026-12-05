@@ -27,6 +27,11 @@
                    (Renderer.shadow). A round one, a wisp's size, if not given
     shadow(r, o)   (optional) draws its shadow itself instead (several parts, or none for
                    now), with r.shadow; drawn just before draw(r, o)
+    PACKS          (optional) the patterns it comes in: {name: what the player sees}, the
+                   first one "single" (one drone alone). Only "single" if not given
+    PACK_ODDS      (optional) {pattern: weight}: how often the random track brings each
+    pack(pattern)  (optional) the members of a pack of that pattern: a list of settings
+                   for new(), one per drone (where it goes in the pack, when it comes...)
 
 Every drone is a track object of kind "drone", with a "type" naming its module (none: a
 wisp). Beams and crashes are the same for all (Game._shoot, Game._objects).
@@ -69,6 +74,32 @@ def new(name, z, rng, **over):
     TYPES[name].setup(o, rng)
     o.update(over)
     return o
+
+
+def packs(name):
+    """The pack patterns drone type name comes in, "single" (alone) first."""
+    return tuple(getattr(TYPES[name], "PACKS", None) or ("single",))
+
+
+def pack_blurb(name, pattern):
+    """What the player sees of drone type name coming in that pattern."""
+    return (getattr(TYPES[name], "PACKS", None) or {}).get(pattern, "")
+
+
+def spawn(name, z, rng, pattern=None):
+    """The drones of a pack of type name at depth z, in that pattern; None: picked at random
+    with the type's PACK_ODDS (as the random track does), or alone if it has none."""
+    m = TYPES[name]
+    odds = getattr(m, "PACK_ODDS", None)
+    if pattern is None and odds:
+        r = rng.uniform(0, sum(odds.values()))
+        for pattern, w in odds.items():
+            r -= w
+            if r <= 0:
+                break
+    if pattern in (None, "single") or pattern not in packs(name):
+        return [new(name, z, rng)]
+    return [new(name, z, rng, **member) for member in m.pack(pattern)]
 
 
 def move(o, game, dt, pz):

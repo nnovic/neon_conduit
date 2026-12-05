@@ -275,6 +275,13 @@ class LevelEditor:
             o[key] = round(wrap(o[key]), 3)
         self.rebuild()
 
+    def pick(self, key, options, d):
+        """The selected object's option key: the next one (d = 1) or the one before (-1)."""
+        o = self.obj
+        self.change()
+        o[key] = options[(options.index(o[key]) + d) % len(options)]
+        self.rebuild()
+
     def set_start_time(self, d):
         _, lo, hi, _ = START_TIME
         self.change()
@@ -577,6 +584,10 @@ class LevelEditor:
         for name, (_, lo, hi, step) in k.settings.items():
             self.stepper(y, name, "%.2f" % o[name], lambda n=name, s=step, a=lo, b=hi: self.nudge(n, -s, a, b),
                          lambda n=name, s=step, a=lo, b=hi: self.nudge(n, s, a, b))
+            y += 30
+        for name, options in k.choices.items():
+            self.stepper(y, name, o[name], lambda n=name, c=options: self.pick(n, c, -1),
+                         lambda n=name, c=options: self.pick(n, c, 1))
             y += 30
         y += 10
         self.button((16, y, 114, 26), "Delete", lambda: self.delete_object(o))
