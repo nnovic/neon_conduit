@@ -104,7 +104,7 @@ These were settled with the user; don't change them without asking.
   any drone unharmed.
 - Kinds: **wisp** (the basic one, met from the front, 1 shot), **stinger** (overtakes from
   behind, unable to crash into the sled until it has gone past, though shots can down it
-  any time; then cuts across ahead, 1 shot; usually in packs: a ring of 6 round the tube (for now: the pack size is a parameter,
+  any time; then cuts across ahead, 1 shot; in packs (never alone on the random track; a level may place one alone): a ring of 6 round the tube (for now: the pack size is a parameter,
   its rule in `pack_size` in stinger.py, to be settled: level setting, gates passed...),
   all at once or one after the other 0.4 s apart, each holding its place in the ring and
   turning round to face the sled) and **chain** (3 linked pods in a

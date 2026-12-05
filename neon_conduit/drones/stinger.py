@@ -45,7 +45,7 @@ SHADOW = ((2.2, 0.0), (-1.6, 0.9), (-1.2, 0.0), (-1.6, -0.9))   # its dart's out
 PACKS = {"single": "one stinger alone",
          "ring": "a ring round the tube, overtaking all at once",
          "ring in turn": "the same ring, overtaking one after the other"}
-PACK_ODDS = {"single": 0.3, "ring": 0.35, "ring in turn": 0.35}   # the random track: mostly packs
+PACK_ODDS = {"ring": 0.5, "ring in turn": 0.5}   # the random track: always a pack, never alone
 RING = 6                        # stingers in a ring, for now (see pack_size)
 RING_GAP = 0.4                  # in turn: seconds between one setting off and the next
 

@@ -106,7 +106,7 @@ python3 play.py
   - **Wisps** (orange diamonds) sway on the wall ahead. One shot.
   - **Stingers** (cyan darts, from gate 1) come from behind, overtake you (they can't crash
     into you while passing, but can be shot), then cut across your line ahead. One shot.
-    They usually come in packs: a ring of six round the tube, overtaking all at once or one
+    They come in packs: a ring of six round the tube, overtaking all at once or one
     after the other, each turning round where it is in the ring to face you.
   - **Chains** (from gate 2) are three linked magenta pods in a line. One shot per pod.
   - **Wardens** (wide dark hexagons, from gate 3) can't be shot down: steer round them, or

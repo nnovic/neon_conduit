@@ -66,9 +66,9 @@ Each member of a pack is a drone of its own: shot, rammed or crashed into alone.
 
 | Kind | Pattern | What the player sees | Random track |
 |---|---|---|---|
-| **stinger** | single | one stinger alone | 30 % |
-| | ring | 6 stingers (for now: see below) evenly round the tube, one on the sled's line (as it was when the pack set off), overtaking all at once; each keeps its place in the ring instead of cutting across, turns round there to face the sled and slows down: a ring to shoot or slip between. On an outdoor run they spread across the floor instead | 35 % |
-| | ring in turn | the same ring, the stingers setting off one after the other, 0.4 s apart, going round the ring | 35 % |
+| **stinger** | single | one stinger alone (levels and the drone viewer only) | never |
+| | ring | 6 stingers (for now: see below) evenly round the tube, one on the sled's line (as it was when the pack set off), overtaking all at once; each keeps its place in the ring instead of cutting across, turns round there to face the sled and slows down: a ring to shoot or slip between. On an outdoor run they spread across the floor instead | 50 % |
+| | ring in turn | the same ring, the stingers setting off one after the other, 0.4 s apart, going round the ring | 50 % |
 
 The number of drones in a pack is a parameter: `drones.spawn()` takes a `size`, and when
 none is given the kind's `pack_size(pattern, gate)` decides (gate: the gates passed so
