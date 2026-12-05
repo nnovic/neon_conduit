@@ -51,7 +51,7 @@ in the open.
 | Kind | From gate | Look | Moves | Shots to down | Crash |
 |---|---|---|---|---|---|
 | **wisp** | 0 (most common) | orange diamond, pale eye | flies forward slower than the sled, so it is met from the front; sways from side to side on the wall | 1, straight | yes |
-| **stinger** | 1 | cyan dart with a trail | waits until the sled reaches it, then comes from behind a little way round the tube and overtakes; once 40 units ahead, cuts across onto the sled's line and slows down to be caught up with | 1, straight, from the moment it is in play (overtaking included) | only once it has gone past and cuts across |
+| **stinger** | 1 | cyan dart with a trail | waits until the sled reaches it, then comes from behind a little way round the tube and overtakes; once 40 units ahead, cuts across onto the sled's line, turning round to face it, and slows down to be caught up with | 1, straight, from the moment it is in play (overtaking included) | only once it has gone past and cuts across |
 | **chain** | 2 | 3 linked magenta pods | flies straight forward on one line of the wall, no sway, slower than a wisp | 1 per pod, nearest first | yes, per pod |
 | **warden** | 3 | dark hexagon, pulsing white rim, wide | creeps forward, swaying slowly over a strip of wall | can't be shot: sparks | yes, once; then harmless until left behind |
 | **hauler** | 4 | wide yellow wing, high up | comes from the front, then keeps just ahead of the sled, closing in at the same slow pace whatever the sled's speed; drops one mine | 1, aimed up (Down) | no: flies too high |

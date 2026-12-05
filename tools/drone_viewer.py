@@ -151,7 +151,7 @@ class Viewer:
         if name == "chain":
             o["zb"] = z
         elif name == "stinger":
-            o["phase"] = "cut"
+            o.update(phase="cut", head=math.pi)     # facing the sled, as once it has cut across
         elif name == "hauler":
             o["phase"] = "hold"
 
