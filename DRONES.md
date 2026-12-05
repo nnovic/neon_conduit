@@ -64,6 +64,11 @@ random track picks a pattern each time it brings the kind (`PACK_ODDS`); a level
 one (the object's `pack` setting); the drone viewer lists them under the kind (P to pick).
 Each member of a pack is a drone of its own: shot, rammed or crashed into alone.
 
+Neon Conduit is a race first: a pack must never be one more thing among many. The random
+track puts no pack within `PACK_CLEAR_BEFORE` (30) segments after another drone, and no
+other drone within `PACK_CLEAR_AFTER` (110) segments after a pack, about the 3 to 5 s it
+takes to overtake, hold ahead and be passed (both in track.py).
+
 | Kind | Pattern | What the player sees | Random track |
 |---|---|---|---|
 | **stinger** | single | one stinger alone (levels and the drone viewer only) | never |

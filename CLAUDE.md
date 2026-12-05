@@ -93,6 +93,8 @@ These were settled with the user; don't change them without asking.
   A beam passes the drones it can't hit as if they were not there.
 
 ### Drones
+- It is a race first, not a shooter: drones must never swamp it. The random track keeps
+  other drones away from a pack (`PACK_CLEAR_BEFORE` / `_AFTER` in track.py).
 - Drones can come in packs, each kind with patterns of its own (`PACKS` in its module), shown
   in the drone viewer, picked at random by the random track and chosen in levels.
 - DRONES.md holds the drone guidelines (fairness, beams, crashes, each kind, adding one):

@@ -12,6 +12,12 @@ from .patterns import BY_NAME, PATTERNS
 from .themes import THEMES, of_kind
 
 LOOK_BITS = 32          # size of the random number that sets a track's decoration
+# A pack of drones (a ring of stingers...) keeps the racer busy for a few seconds: the
+# random track keeps other drones away from it, so it is never one more thing among many.
+PACK_CLEAR_BEFORE = 30  # no pack within this many segments after another drone (more would
+                        # leave hardly any room for packs: drones are 1 to 3 a section)
+PACK_CLEAR_AFTER = 110  # no other drone within this many segments after a pack (it overtakes,
+                        # holds ahead and is passed in about 3 s, 5 s in turn, at cruising)
 
 
 class Track:
@@ -68,6 +74,8 @@ class Track:
         self.look = 0              # decoration seed (see __init__): 0 keeps a level's look fixed
         self.tube_start = 0        # where the current stretch of tube began
         self.next_gate = GATE_SEGS
+        self.last_drone = -PACK_CLEAR_BEFORE   # segment of the last drone the random track put
+        self.quiet_until = 0       # no drone before this segment (one follows a pack)
 
     def ensure(self, seg_index, level):
         """Generate track up to segment seg_index, with the difficulty of gate level."""
@@ -214,6 +222,7 @@ class Track:
         n_boost = 1 if rng.random() < BOOST_CHANCE else 0
         n_drone = rng.randint(0, min(3, 1 + level // 3))
         slots = rng.sample(range(3, n - 2), n_boost + n_drone)
+        slots = slots[:n_boost] + sorted(slots[n_boost:])     # drones in order along the track
         for i, j in enumerate(slots):
             z = (start + j) * SEG
             hw = min(self.width[start + j], self.width[start + j + 2])
@@ -232,4 +241,12 @@ class Track:
                 for k in range(int((z - STAR_REACH) // SEG), int((z + 10 + STAR_REACH) // SEG) + 1):
                     self.no_star.add(k)
             else:
-                self.objects.extend(drones.spawn(drones.pick(rng, level), z, rng, gate=level))
+                # Drones, in order along the track, kept away from packs (PACK_CLEAR_...).
+                k = start + j
+                pack = drones.spawn(drones.pick(rng, level), z, rng, gate=level)
+                if k < self.quiet_until or (len(pack) > 1 and k - self.last_drone < PACK_CLEAR_BEFORE):
+                    continue
+                self.objects.extend(pack)
+                self.last_drone = k
+                if len(pack) > 1:
+                    self.quiet_until = k + PACK_CLEAR_AFTER
