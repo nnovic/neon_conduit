@@ -22,6 +22,10 @@ EASE = 1.5                      # how fast its speed eases to that (fraction of 
 COL = (40, 220, 255)            # its cyan dart...
 CORE = (220, 250, 255)          # ...its pale fin...
 TRAIL = 6                       # ...and the pieces of its trail, 1.5 world units each
+# The trail swings gently from side to side, a wave running down it from the dart to its tip
+SWING = 0.6                     # how far its tip swings either side (world units)
+SWING_RATE = 3.0                # how fast it swings (radians a second)
+SWING_LAG = 0.5                 # how far behind each piece swings the one before (radians)
 SHADOW = ((2.2, 0.0), (-1.6, 0.9), (-1.2, 0.0), (-1.6, -0.9))   # its dart's outline, from above
 
 
@@ -72,16 +76,23 @@ def shadow(r, o):
 
 
 def draw(r, o):
-    """A thin dart pointing ahead along the track, with a fading trail behind it."""
+    """A thin dart pointing ahead along the track, with a fading trail behind it, swinging
+    gently from side to side (more towards its tip)."""
     if o["phase"] == "wait":
         return
     scr, proj, z, a = r.screen, r.proj, o["z"], o["a"]
     nose, tail = proj(z + 2.2, a, 0.0, 1.5, True), proj(z - 1.6, a, 0.0, 1.5, True)
     if not (nose and tail):
         return
+    t = r.game.t
+
+    def swing(k):
+        """How far piece k's end of the trail is off to the side (0: the dart's tail)."""
+        return SWING * (k / TRAIL) * math.sin(t * SWING_RATE - k * SWING_LAG)
+
     for k in range(1, TRAIL + 1):
-        p0 = proj(z - 1.6 - (k - 1) * 1.5, a, 0.0, 1.5, True)
-        p1 = proj(z - 1.6 - k * 1.5, a, 0.0, 1.5, True)
+        p0 = proj(z - 1.6 - (k - 1) * 1.5, a, swing(k - 1), 1.5, True)
+        p1 = proj(z - 1.6 - k * 1.5, a, swing(k), 1.5, True)
         if not (p0 and p1):
             break
         fade = 1.0 - k / (TRAIL + 1)
