@@ -86,14 +86,14 @@ python3 play.py
 - **The tutorial:** the first race opens with a short guided course: shooting through a ring
   of drones, aiming up at a hauler, the stars through the bends, boost pads and the clock, up
   to a door into the real race. Tab skips it; later races start straight away.
-- **The clock:** you start with 25 seconds. When the clock reaches zero, the engine cuts
+- **The clock:** you start with 50 seconds. When the clock reaches zero, the engine cuts
   out and the sled glides on, slowing gently; you can still steer, but not shoot, and gates
   and boost pads no longer help. The game ends once it stands still.
   There are no points: what counts is how far you went, the glide included, shown in metres
   beside your best. Each gate you reach adds the time the run to the next gate takes at
   a set pace. That pace starts at your cruising speed and rises with every gate, up to
   1.35 times cruising speed, so later on you only keep up by holding the fast line, chaining
-  boosts and not crashing. The clock holds 30 seconds at most, so you can't build up spare
+  boosts and not crashing. The clock holds 60 seconds at most, so you can't build up spare
   time. Under the gate's message, a green "AHEAD" or red "BEHIND" says how many seconds you
   gained or lost on the run you just finished.
 - **Bends:** the fast line runs up the outside wall. The gold stars mark it; ride through them.
@@ -204,7 +204,9 @@ a block (at the level picked at the top), drag a block to move it or its top or 
 to stretch it (it overwrites what it covers); click a block and press 1 to 9 (or click a
 level at the top) to change its level; right-click or Delete removes it. The wheel scrolls,
 Ctrl+wheel or + / - zooms, 0 shows the whole Voyage. Drones without levels yet are shown
-greyed, from the gate they come at. Ctrl+S saves the plan; the planner and the difficulty
+greyed, from the gate they come at. Beside each gate is the time it is reached at the pace
+the clock asks for (from the start line, without the tutorial), and the header gives the
+whole Voyage's: about 30 minutes at that pace, 40 at plain cruising speed. Ctrl+S saves the plan; the planner and the difficulty
 editor can be open together, each picking up the other's saves.
 
 ## Developer mode

@@ -29,6 +29,22 @@ BEAM_REACH = (DRAW - 2) * SEG   # how far ahead of the guns a beam can down a dr
 SPARK = {"cols": ((255, 255, 255), (120, 190, 255)), "size": 0.5, "life": 0.2}
 
 
+def cruise_speed(gates):
+    """Cruising speed (world units a second) after that many gates."""
+    return min(SPEED_CAP, BASE_SPEED + 4.0 * gates)
+
+
+def pace(gates):
+    """Voyage's pace for the run after that many gates, as a share of cruising speed."""
+    return min(PAR_TOP, PAR_START + PAR_STEP * gates)
+
+
+def run_time(gates):
+    """Seconds Voyage's clock gives for the run to the next gate after that many gates: the
+    run at its pace (see Game._gate_clock)."""
+    return GATE_SEGS * SEG / (cruise_speed(gates) * pace(gates))
+
+
 class Game:
     def __init__(self, seed=None, audio=None, course=None, start_seg=0):
         """course: a level (see level.py) to race to its finish line, instead of the endless
@@ -149,7 +165,7 @@ class Game:
 
     @property
     def max_speed(self):
-        return min(SPEED_CAP, BASE_SPEED + 4.0 * self.level)
+        return cruise_speed(self.level)
 
     @property
     def sled_z(self):
@@ -510,17 +526,13 @@ class Game:
         if self.festive:
             self._vanish()
 
-    def par(self):
-        """Voyage's pace for the run to the next gate, as a share of cruising speed."""
-        return min(PAR_TOP, PAR_START + PAR_STEP * self.level)
-
     def _gate_clock(self):
         """A gate passed in Voyage (self.level already counts it): the clock gets the time the
         next run takes at the pace, up to CLOCK_MAX; the gain or loss on the run just done
         against the pace is put up under the gate message."""
         if self.pace is not None:
             self.split = (self.pace - (self.gate_clock - self.time_left), SPLIT_SHOW)
-        bonus = GATE_SEGS * SEG / (self.max_speed * self.par())
+        bonus = run_time(self.level)
         self.time_left = min(CLOCK_MAX, self.time_left + bonus)
         self.gate_clock, self.pace = self.time_left, bonus
         self.msg = ("GATE %d   +%.1f s" % (self.level, bonus), 2.0)

@@ -147,7 +147,8 @@ SCRAPE_DRAG = 130.0     # speed lost per second while grinding along a kerb
 SCRAPE_FLOOR = 0.5      # ...down to this fraction of top speed
 
 # ----------------------------------------------------------- race & speed
-GATE_SEGS = 260         # segments between checkpoint gates
+GATE_SEGS = 640         # segments between checkpoint gates: about 30 minutes for a whole
+                        # Voyage at the clock's pace (see edit_voyage.py)
 VOYAGE_GATES = 100      # Voyage has this many gates; past the last one the track goes on for
                         # ever as a victory lap: no drones, no clock, festive decorations
 # The victory lap's track changes often, to show off its decorations: short sections,
@@ -155,14 +156,15 @@ VOYAGE_GATES = 100      # Voyage has this many gates; past the last one the trac
 LAP_SECTION = (10, 24)  # segments in a section, at random in this range (the race's: 24 to 56)
 LAP_TUNNEL_MIN = 40     # segments of tube at least between two outdoor runs
 LAP_OPEN_CHANCE = 0.4   # chance that the next stretch of track is an outdoor run
-START_TIME = 25.0
+START_TIME = 50.0       # seconds on the clock as it starts (the run to the first gate: about
+                        # 32 s at cruising speed after the tutorial)
 # Voyage's time trial: each gate gives the time the run to the next one takes at a pace
 # above cruising speed (cruising speed x PAR), the pace rising gate after gate; time on the
 # clock is capped, so a good stretch can't bank slack for later.
 PAR_START = 1.00        # the pace at gate 0, as a share of cruising speed (plain cruising)...
 PAR_STEP = 0.04         # ...rising by this much at each gate...
 PAR_TOP = 1.35          # ...up to this (cruising alone falls behind: boosts and clean lines needed)
-CLOCK_MAX = 30.0        # seconds: the most the clock can hold in Voyage
+CLOCK_MAX = 60.0        # seconds: the most the clock can hold in Voyage (runs take 17 to 32 s)
 SPLIT_SHOW = 2.0        # seconds the gain or loss on the last run stays up under the gate message
 BASE_SPEED = 100.0      # cruising speed at the first gate
 SPEED_CAP = 135.0       # cruising speed stops rising here

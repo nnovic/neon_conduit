@@ -6,7 +6,10 @@ Laid out like a week in a calendar: a column for each kind of drone, and down th
 instead of the hours, Voyage's gates from 1 to 100 (the row of gate N is the run up to it).
 A block in a column is a span of gates at one of that drone's difficulty levels, as defined
 in edit_drones.py; where no block is, that drone doesn't come. Drones without levels (no
-packs yet) come from a fixed gate on, shown greyed.
+packs yet) come from a fixed gate on, shown greyed. Like a calendar's hours, the gates have
+their times: when each is reached at the pace Voyage's clock asks for (the time each gate
+gives is the next run at that pace), from the start line (the tutorial left out); the
+header gives the whole Voyage's, and at plain cruising speed for comparison.
 
     drag in an empty part of a column      a new block, at the level chosen at the top
     drag a block / its top or bottom edge  move it / stretch it (it overwrites what it covers)
@@ -26,10 +29,12 @@ import pygame
 
 from . import difficulty, drones
 from .config import DIFFICULTY_FILE
+from .config import GATE_SEGS, SEG
 from .editor import BG, DIM, LINE, PANEL, TEXT, WARN
+from .game import cruise_speed, run_time
 
 W, H = 1280, 800
-GUTTER = 70                     # the gates' labels, left of the grid (pixels)
+GUTTER = 118                    # the gates' labels and times, left of the grid (pixels)
 TOP = 112                       # top of the grid: the header is above it...
 BOTTOM = 36                     # ...and the status line below it
 EDGE = 5                        # pixels from a block's top or bottom edge that stretch it
@@ -38,6 +43,13 @@ ZOOMS = (0.0, 10, 16, 24, 34)   # row heights to zoom through (pixels; 0: the wh
 LEVEL_COLS = ((70, 130, 255), (60, 190, 110), (255, 160, 40), (225, 70, 150), (150, 100, 255),
               (40, 190, 210), (235, 85, 65), (190, 190, 70), (120, 140, 160))
 RELOAD_EVERY = 1.0              # seconds between looks at the file, for edit_drones.py's saves
+
+
+def clock(secs):
+    """secs as minutes and seconds, like 12:05 (hours too past one: 1:02:05)."""
+    m, s = divmod(int(round(secs)), 60)
+    h, m = divmod(m, 60)
+    return "%d:%02d:%02d" % (h, m, s) if h else "%d:%02d" % (m, s)
 
 
 def level_col(n):
@@ -70,6 +82,11 @@ class VoyageEditor:
         self.dirty = False
         self.note, self.note_t = "", 0.0
         self.quit_armed = 0.0
+        # When each gate is reached from the start line: at the clock's pace, and at plain
+        # cruising speed (seconds; row N: gate N + 1).
+        runs = [run_time(g) for g in range(difficulty.ROWS)]
+        self.reached = [sum(runs[:n + 1]) for n in range(difficulty.ROWS)]
+        self.reached_cruising = sum(GATE_SEGS * SEG / cruise_speed(g) for g in range(difficulty.ROWS))
 
     # ------------------------------------------------------------- the grid
     @property
@@ -338,6 +355,9 @@ class VoyageEditor:
         self.text("Voyage planner", (16, 12), font=self.big)
         title = "%s%s" % (os.path.basename(self.path), "  (unsaved)" if self.dirty else "")
         self.text(title, (W - 16 - self.small.size(title)[0], 18), WARN if self.dirty else DIM, font=self.small)
+        total = "Whole Voyage: %s at the clock's pace  (%s at cruising speed)" % (
+            clock(self.reached[-1]), clock(self.reached_cruising))
+        self.text(total, (W - 16 - self.font.size(total)[0], 48), TEXT)
         kind = self.kinds[self.col]
         if kind in self.data:
             self.text("New %s blocks:" % kind, (16, 50), DIM, font=self.small)
@@ -362,7 +382,10 @@ class VoyageEditor:
             elif rh >= 8:
                 pygame.draw.line(scr, (34, 38, 62), (GUTTER, y), (grid.right, y))
             if row < difficulty.ROWS and (row + 1) % every == 0 or row == 0:
-                self.text("gate %d" % (row + 1), (8, y + min(rh, 18) / 2 - 7), DIM, font=self.small)
+                ly = y + min(rh, 18) / 2 - 7
+                self.text("gate %d" % (row + 1), (8, ly), DIM, font=self.small)
+                t = clock(self.reached[row])
+                self.text(t, (GUTTER - 8 - self.small.size(t)[0], ly), DIM, font=self.small)
         # The columns and their blocks.
         for i, name in enumerate(self.kinds):
             c = self.col_rect(i)
@@ -420,7 +443,8 @@ class VoyageEditor:
             return "Drag in a column: a new block.  Drag a block or its edge: move or stretch it.  " \
                    "1-9: its level.  Right-click: remove.  Wheel: scroll, Ctrl+wheel: zoom"
         kind, row = self.kinds[i], self.row_at(y)
-        where = "%s, the run to gate %d: " % (kind.capitalize(), row + 1)
+        where = "%s, the run to gate %d (%.1f s, reached at %s): " % (
+            kind.capitalize(), row + 1, run_time(row), clock(self.reached[row]))
         if kind not in self.data:
             return where + "comes from gate %d on (no levels yet)" % (drones.TYPES[kind].UNLOCK[0] + 1)
         blk = self.block_at(i, row)
