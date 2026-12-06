@@ -113,16 +113,24 @@ These were settled with the user; don't change them without asking.
   any drone unharmed.
 - Kinds: **wisp** (the basic one, met from the front, 1 shot), **stinger** (overtakes from
   behind, unable to crash into the sled until it has gone past, though shots can down it
-  any time; then cuts across ahead, 1 shot; in packs (never alone on the random track; a level may place one alone): a ring of 6 round the tube (for now: the pack size is a parameter,
-  its rule in `pack_size` in stinger.py, to be settled: level setting, gates passed...),
+  any time; then cuts across ahead, 1 shot; in packs (never alone on the random track; a level may place one alone): a ring round the tube,
   all at once or one after the other 0.4 s apart, each holding its place in the ring and
-  turning round to face the sled) and **chain** (3 linked pods in a
+  turning round to face the sled; a ring may have a gap (2 places empty, never on the
+  sled's line) and stingers may be suicidal (red, homing in on the sled once turned round,
+  at most `HOME_RATE`, slower than the sled swerves)) and **chain** (3 linked pods in a
   line, flying straight forward on one line of the wall, no sway; 1 shot each, nearest
   first), **warden** (can't be shot: shots spark off it; dodge it, or boost through it
   unharmed; it stays, harmless once met) and **hauler** (flies high over the sled's lane:
   aim up with the Down key, 1 shot; keeps ahead and drops a single **mine**, close to the
   sled (50 units ahead), 1 shot, that crashes the sled; it matches the sled's speed so it
   always comes at the same slow pace in front of it, whatever the sled's speed).
+
+### Drone difficulty
+- On the random track (Voyage), packs follow each drone kind's difficulty levels, set in
+  `edit_drones.py` and saved in `neon_conduit/difficulty.json` (difficulty.py). Only
+  stingers have them so far. A level holds from its gate on (the first from the start) and
+  sets each pattern's chance and least / most drones, and the kind's `EXTRAS` as chances
+  in percent (stinger: `gap`, `suicidal`). Hand-made levels place their packs as they are.
 
 ### Boost view effect
 - Above cruising speed (~400) the view widens (focal) and bends (perspective warp), eased in

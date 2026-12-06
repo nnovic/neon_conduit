@@ -1,0 +1,21 @@
+{
+  "stinger": [
+    {
+      "from_gate": 0,
+      "patterns": {
+        "ring": {
+          "odds": 50,
+          "min": 6,
+          "max": 6
+        },
+        "ring in turn": {
+          "odds": 50,
+          "min": 6,
+          "max": 6
+        }
+      },
+      "gap": 0,
+      "suicidal": 0
+    }
+  ]
+}

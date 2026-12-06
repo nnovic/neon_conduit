@@ -20,6 +20,7 @@ FLOOR_Y = R * math.cos(FLOOR_A)
 FLOOR_HW = FLOOR_Y * math.tan(FLOOR_A)   # half-width of the flat floor
 FLAT_MAX = 1.4          # angles are clamped here when mapped onto an open section's flat floor
 PATTERNS_FILE = os.path.join(os.path.dirname(__file__), "conduit_patterns.txt")   # tunnel wall patterns
+DIFFICULTY_FILE = os.path.join(os.path.dirname(__file__), "difficulty.json")   # drones' difficulty levels (edit_drones.py)
 
 # ------------------------------------------------------------------ music
 TITLE_MUSIC = os.path.join(os.path.dirname(__file__), "assets", "Hero_Immortal.mp3")   # see CREDITS.md

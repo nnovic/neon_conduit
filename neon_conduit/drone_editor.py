@@ -1,0 +1,504 @@
+"""Editor for the drones' difficulty levels on the random track (Voyage), with a live
+preview of the packs a level brings.
+
+    python3 edit_drones.py [difficulty-file]        (default: neon_conduit/difficulty.json)
+
+On the left, the kinds of drone: those that come in packs have difficulty levels (only
+stingers for now). In the middle, the chosen kind's levels in gate order (the first holds
+from the start of the race, each other one from its gate on) and the settings of the
+chosen level: each pack pattern's chance and its least and most drones, and the kind's
+extras (a ring's gap, suicidal stingers), as chances in percent. On the right, packs drawn
+from that level come at the sled, one after the other.
+
+    click - / +    change a setting (Shift: ten times as much); the wheel over it too
+    Up / Down      the level before / after
+    A              add a level after the chosen one; Delete removes it
+    R              a new pack in the preview;  T  the preview's surroundings: tube or ground
+    Ctrl+Z         undo;  Ctrl+S  save;  Esc  quit (twice if there are unsaved changes)
+"""
+import copy
+import os
+import random
+import sys
+
+import pygame
+
+from . import difficulty, drones
+from .audio import Silent
+from .config import DIFFICULTY_FILE, PLAYER_D, SEG, VOYAGE_GATES
+from .editor import ACCENT, BG, DIM, LINE, PANEL, TEXT, WARN, Button
+from .game import Controls, Game
+from .level import Level, new_section
+from .render import Renderer
+
+W, H = 1280, 800
+LIST_W = 220                    # the drone list's width, in pixels
+LEVELS_X, LEVELS_W = 232, 396   # the levels and settings column
+ROW_H = 26                      # height of one line of a list, in pixels
+LEVEL_ROWS = 6                  # lines of the level list shown at once; more scroll
+PREVIEW = pygame.Rect(640, 20, 628, 470)
+STEP_BOX = 22                   # size of a - / + box, in pixels
+GATE_STEP = 10                  # a new level starts this many gates after the one it follows
+PACK_AHEAD = 15.0               # a preview pack is placed this far ahead of the sled (world units)
+PACK_MAX = 11.0                 # seconds before the preview brings the next pack, at the latest...
+PACK_BEHIND = 40.0              # ...or once every drone of it is this far behind the sled
+SURROUNDINGS = ("tube", "ground")
+
+
+class Stepper:
+    """A setting with a - and a + box: get() its value, put(v) to change it (from lo to hi,
+    by step, ten times as much with Shift), shown by fmt."""
+
+    def __init__(self, label, get, put, lo, hi, step=1, fmt="%d", note=None, enabled=True):
+        self.label, self.get, self.put = label, get, put
+        self.lo, self.hi, self.step, self.fmt = lo, hi, step, fmt
+        self.note, self.enabled = note, enabled
+        self.minus = self.plus = self.row = None
+
+    def place(self, x, y, value_x):
+        self.row = pygame.Rect(x, y, LEVELS_W - (x - LEVELS_X) - 8, ROW_H)
+        self.minus = pygame.Rect(value_x, y + 2, STEP_BOX, STEP_BOX)
+        self.plus = pygame.Rect(value_x + STEP_BOX + 52, y + 2, STEP_BOX, STEP_BOX)
+
+    def nudge(self, d, big=False):
+        if not self.enabled:
+            return False
+        v = max(self.lo, min(self.hi, self.get() + d * self.step * (10 if big else 1)))
+        if v == self.get():
+            return False
+        self.put(v)
+        return True
+
+
+class DroneEditor:
+    def __init__(self, path=DIFFICULTY_FILE):
+        pygame.init()
+        pygame.display.set_caption("Neon Conduit - drone difficulty editor")
+        self.screen = pygame.display.set_mode((W, H))
+        self.clock = pygame.time.Clock()
+        self.font = pygame.font.Font(None, 24)
+        self.small = pygame.font.Font(None, 19)
+        self.big = pygame.font.Font(None, 32)
+        self.path = path
+        self.levels = difficulty.load(path)
+        self.kinds = list(drones.TYPES)
+        self.editable = difficulty.kinds()
+        self.kind = self.kinds.index(self.editable[0]) if self.editable else 0
+        self.sel = 0                    # the chosen level of the chosen kind
+        self.level_top = 0
+        self.undo_stack = []
+        self.dirty = False
+        self.note, self.note_t = "", 0.0
+        self.quit_armed = 0.0
+        self.where = 0                  # the preview's surroundings, in SURROUNDINGS
+        self.packs_made = 0
+        self.preview_surface = pygame.Surface(PREVIEW.size)
+        self.renderer = Renderer(self.preview_surface)
+        self.game = None
+        self.pack = []
+        self.caption = ""
+        self.buttons = [
+            Button((LEVELS_X, 0, 120, 26), "Add level", self.add_level, lambda: self.can_edit),
+            Button((LEVELS_X + 128, 0, 120, 26), "Delete level", self.delete_level,
+                   lambda: self.can_edit and len(self.cur_levels) > 1),
+            Button((PREVIEW.x, PREVIEW.bottom + 44, 150, 28), "New pack  (R)", self.new_pack),
+            Button((PREVIEW.x + 160, PREVIEW.bottom + 44, 220, 28),
+                   lambda: "Surroundings: %s  (T)" % SURROUNDINGS[self.where], self.toggle_where),
+            Button((PREVIEW.right - 110, PREVIEW.bottom + 44, 110, 28), "Save  (^S)", self.save,
+                   lambda: self.dirty),
+        ]
+        self.new_pack()
+
+    # ------------------------------------------------------------- levels
+    @property
+    def kind_name(self):
+        return self.kinds[self.kind]
+
+    @property
+    def can_edit(self):
+        return self.kind_name in self.levels
+
+    @property
+    def cur_levels(self):
+        return self.levels.get(self.kind_name, [])
+
+    @property
+    def cur(self):
+        lv = self.cur_levels
+        return lv[min(self.sel, len(lv) - 1)] if lv else None
+
+    def change(self):
+        """Call before every edit: remembers the state for undo."""
+        self.undo_stack.append((copy.deepcopy(self.levels), self.kind, self.sel))
+        del self.undo_stack[:-200]
+        self.dirty = True
+
+    def undo(self):
+        if self.undo_stack:
+            self.levels, self.kind, self.sel = self.undo_stack.pop()
+            self.dirty = True
+            self.say("Undone")
+
+    def say(self, msg, secs=3.0):
+        self.note, self.note_t = msg, secs
+
+    def select_kind(self, i):
+        self.kind = i % len(self.kinds)
+        self.sel = self.level_top = 0
+        self.new_pack()
+
+    def select_level(self, i):
+        lv = self.cur_levels
+        if not lv:
+            return
+        self.sel = max(0, min(len(lv) - 1, i))
+        self.level_top = max(min(self.level_top, self.sel), self.sel - LEVEL_ROWS + 1)
+        self.new_pack()
+
+    def gate_room(self, i):
+        """The gates level i can start from: after the level before it, before the one
+        after it (levels keep their order); the first level holds from the start."""
+        lv = self.cur_levels
+        if i == 0:
+            return 0, 0
+        hi = lv[i + 1]["from_gate"] - 1 if i + 1 < len(lv) else VOYAGE_GATES
+        return lv[i - 1]["from_gate"] + 1, hi
+
+    def add_level(self):
+        """A new level after the chosen one, a copy of it, GATE_STEP gates later (or half way
+        to the next level)."""
+        lv, i = self.cur_levels, self.sel
+        here = lv[i]["from_gate"]
+        if i + 1 < len(lv):
+            nxt = lv[i + 1]["from_gate"]
+            if nxt - here < 2:
+                self.say("No room: level %d starts at gate %d, the next one at gate %d" % (i + 1, here, nxt))
+                return
+            gate = min(here + GATE_STEP, (here + nxt) // 2)
+        else:
+            if here >= VOYAGE_GATES:
+                self.say("No room: Voyage has %d gates" % VOYAGE_GATES)
+                return
+            gate = min(VOYAGE_GATES, here + GATE_STEP)
+        self.change()
+        new = copy.deepcopy(lv[i])
+        new["from_gate"] = gate
+        lv.insert(i + 1, new)
+        self.select_level(i + 1)
+        self.say("Level %d added, from gate %d" % (i + 2, gate))
+
+    def delete_level(self):
+        lv = self.cur_levels
+        if len(lv) < 2:
+            return
+        self.change()
+        del lv[self.sel]
+        lv[0]["from_gate"] = 0                      # the first one holds from the start
+        self.select_level(min(self.sel, len(lv) - 1))
+        self.say("Level deleted")
+
+    def steppers(self):
+        """The settings of the chosen level, as steppers, laid out down the column."""
+        lv = self.cur
+        if lv is None:
+            return []
+        out = []
+
+        def setter(d, key):
+            def put(v):
+                self.change()
+                d[key] = v
+            return put
+
+        def size_setter(p, key):
+            def put(v):
+                self.change()
+                p[key] = v
+                if p["min"] > p["max"]:             # the other end follows
+                    p["max" if key == "min" else "min"] = v
+            return put
+
+        lo, hi = self.gate_room(self.sel)
+        out.append(("From gate", Stepper("From gate", lambda: lv["from_gate"], setter(lv, "from_gate"),
+                                         lo, hi, enabled=self.sel > 0,
+                                         fmt="%d" if self.sel else "start")))
+        total = sum(p["odds"] for p in lv["patterns"].values())
+        for pattern, p in lv["patterns"].items():
+            share = "%d %% of packs" % round(100 * p["odds"] / total) if total else "-"
+            out.append((pattern, None))             # a heading: the pattern's name
+            out.append(("Chance", Stepper("Chance", lambda p=p: p["odds"], setter(p, "odds"), 0, 100, 5,
+                                          note=share)))
+            out.append(("Least", Stepper("Least", lambda p=p: p["min"], size_setter(p, "min"), 1,
+                                         difficulty.SIZE_MAX, note="drones")))
+            out.append(("Most", Stepper("Most", lambda p=p: p["max"], size_setter(p, "max"), 1,
+                                        difficulty.SIZE_MAX, note="drones")))
+        extras = getattr(drones.TYPES[self.kind_name], "EXTRAS", {})
+        if extras:
+            out.append(("extras", None))
+        for name, blurb in extras.items():
+            out.append((name, Stepper(name.capitalize(), lambda name=name: lv[name], setter(lv, name),
+                                      0, 100, 5, fmt="%d %%", note=blurb)))
+        return out
+
+    def layout(self):
+        """Steppers and headings with their places on screen: [(label, stepper or None, y)]."""
+        y = 52 + LEVEL_ROWS * ROW_H + 50
+        rows = []
+        for label, st in self.steppers():
+            if st is None:
+                y += 8
+                rows.append((label, None, y))
+                y += ROW_H
+                continue
+            st.place(LEVELS_X + 16, y, LEVELS_X + 130)
+            rows.append((label, st, y))
+            y += ROW_H
+        return rows
+
+    # ----------------------------------------------------------- the file
+    def save(self):
+        for name in self.levels:
+            self.levels[name] = difficulty.tidy(name, self.levels[name])
+        difficulty.save(self.levels, self.path)
+        difficulty.use(self.levels)
+        self.dirty = False
+        self.say("Saved %s" % os.path.basename(self.path))
+
+    def try_quit(self):
+        if not self.dirty or self.quit_armed > 0:
+            return True
+        self.quit_armed = 2.0
+        self.say("Unsaved changes: Esc again to quit without saving, Ctrl+S to save", 2.0)
+        return False
+
+    # ------------------------------------------------------------ preview
+    def toggle_where(self):
+        self.where = (self.where + 1) % len(SURROUNDINGS)
+        self.new_pack()
+
+    def new_pack(self):
+        """A fresh run in the preview, a pack drawn from the chosen level ahead of the sled."""
+        w = SURROUNDINGS[self.where]
+        sections = [new_section(length=400, kind=w) for _ in range(3)]
+        g = self.game = Game(None, Silent(), Level("preview", 999.0, sections, []))
+        g.state = "play"
+        g.cam_z = 20 * SEG - PLAYER_D
+        g.prev_z = g.sled_z
+        g.speed = g.max_speed
+        g.flat = 0.0 if w == "tube" else 1.0
+        g.theta = g.roll = g.omega = 0.0
+        self.pack_t = 0.0
+        self.pack, self.caption = [], ""
+        if self.cur is None:
+            return
+        self.packs_made += 1
+        rng = random.Random(self.packs_made)
+        self.pack = drones.spawn(self.kind_name, g.sled_z + PACK_AHEAD, rng, level=self.cur)
+        g.track.objects = list(self.pack)
+        self.caption = self.describe(self.pack)
+
+    def describe(self, pack):
+        """What a pack is, in words: its pattern, size, gap, suicidal drones."""
+        if not pack:
+            return ""
+        o = pack[0]
+        if o.get("slot") is None:
+            return "one %s alone" % self.kind_name
+        words = ["ring in turn" if any(m.get("delay", 0) > 0 for m in pack) else "ring",
+                 "%d %ss" % (len(pack), self.kind_name)]
+        if o["ring"] > len(pack):
+            words.append("with a gap")
+        mad = sum(1 for m in pack if m.get("suicidal"))
+        if mad:
+            words.append("%d suicidal" % mad)
+        return ",  ".join(words)
+
+    def step(self, dt):
+        g = self.game
+        g.update(dt, Controls(0, False))
+        g.time_left = 999.0
+        g.speed = max(g.speed, g.max_speed * 0.5)   # a crash slows it, but the show goes on
+        self.pack_t += dt
+        live = [o for o in g.track.objects if o.get("kind") == "drone"]
+        behind = all(o.get("phase") != "wait" and o["z"] < g.sled_z - PACK_BEHIND for o in live)
+        if self.pack_t > PACK_MAX or (self.pack and behind):
+            self.new_pack()
+
+    # ------------------------------------------------------------- input
+    def on_key(self, ev):
+        """Handle a key; True to quit."""
+        ctrl = ev.mod & pygame.KMOD_CTRL
+        if ev.key == pygame.K_ESCAPE:
+            return self.try_quit()
+        if ctrl and ev.key == pygame.K_s:
+            self.save()
+        elif ctrl and ev.key == pygame.K_z:
+            self.undo()
+        elif ev.key == pygame.K_UP:
+            self.select_level(self.sel - 1)
+        elif ev.key == pygame.K_DOWN:
+            self.select_level(self.sel + 1)
+        elif ev.key == pygame.K_a and self.can_edit:
+            self.add_level()
+        elif ev.key == pygame.K_DELETE and self.can_edit:
+            self.delete_level()
+        elif ev.key == pygame.K_r:
+            self.new_pack()
+        elif ev.key == pygame.K_t:
+            self.toggle_where()
+        return False
+
+    def on_mouse_down(self, ev):
+        pos = ev.pos
+        big = pygame.key.get_mods() & pygame.KMOD_SHIFT
+        if ev.button in (4, 5):                     # the wheel: a setting, or the level list
+            d = 1 if ev.button == 4 else -1
+            for _, st, _ in self.layout():
+                if st and st.row.collidepoint(pos):
+                    st.nudge(d, big)
+                    return
+            if self.levels_rect().collidepoint(pos):
+                n = len(self.cur_levels)
+                self.level_top = max(0, min(max(0, n - LEVEL_ROWS), self.level_top - d))
+            return
+        if ev.button != 1:
+            return
+        for b in self.buttons:
+            if b.rect.collidepoint(pos) and b.enabled():
+                b.action()
+                return
+        if pos[0] < LIST_W:
+            i = (pos[1] - 52) // ROW_H
+            if 0 <= i < len(self.kinds):
+                self.select_kind(i)
+            return
+        if self.levels_rect().collidepoint(pos):
+            self.select_level(self.level_top + (pos[1] - 52) // ROW_H)
+            return
+        for _, st, _ in self.layout():
+            if st and st.minus.collidepoint(pos):
+                st.nudge(-1, big)
+                return
+            if st and st.plus.collidepoint(pos):
+                st.nudge(1, big)
+                return
+
+    def levels_rect(self):
+        return pygame.Rect(LEVELS_X, 52, LEVELS_W - 8, LEVEL_ROWS * ROW_H)
+
+    # -------------------------------------------------------------- draw
+    def text(self, s, pos, col=TEXT, center=False, font=None):
+        img = (font or self.font).render(s, True, col)
+        r = img.get_rect(center=pos) if center else img.get_rect(topleft=pos)
+        self.screen.blit(img, r)
+        return r
+
+    def draw(self):
+        scr = self.screen
+        scr.fill(BG)
+        # The drone list.
+        pygame.draw.rect(scr, PANEL, (0, 0, LIST_W, H))
+        self.text("Drones", (16, 16), font=self.big)
+        for i, name in enumerate(self.kinds):
+            r = pygame.Rect(8, 52 + i * ROW_H, LIST_W - 16, ROW_H - 2)
+            if i == self.kind:
+                pygame.draw.rect(scr, (48, 54, 88), r, border_radius=4)
+            on = name in self.levels
+            self.text(name, (r.x + 8, r.y + 4), TEXT if on else DIM)
+            if not on:
+                self.text("no packs yet", (r.right - 86, r.y + 6), DIM, font=self.small)
+        # The levels of the chosen kind.
+        x = LEVELS_X
+        self.text("%s difficulty" % self.kind_name.capitalize(), (x, 16), font=self.big)
+        lv = self.cur_levels
+        if not lv:
+            self.text("This drone comes alone for now:", (x, 60), DIM)
+            self.text("it has no difficulty levels.", (x, 84), DIM)
+        for i in range(self.level_top, min(len(lv), self.level_top + LEVEL_ROWS)):
+            r = pygame.Rect(x, 52 + (i - self.level_top) * ROW_H, LEVELS_W - 8, ROW_H - 2)
+            if i == self.sel:
+                pygame.draw.rect(scr, (48, 54, 88), r, border_radius=4)
+                pygame.draw.rect(scr, ACCENT, r, 1, border_radius=4)
+            g = lv[i]["from_gate"]
+            self.text("Level %d" % (i + 1), (r.x + 8, r.y + 4))
+            self.text("from the start" if i == 0 else "from gate %d" % g, (r.x + 110, r.y + 4), DIM)
+        if len(lv) > LEVEL_ROWS:
+            self.text("%d levels: the wheel scrolls" % len(lv), (x + 260, 52 + LEVEL_ROWS * ROW_H + 4),
+                      DIM, font=self.small)
+        by = 52 + LEVEL_ROWS * ROW_H + 10
+        for b in self.buttons[:2]:
+            b.rect.y = by
+        # The chosen level's settings.
+        if self.cur is not None:
+            pygame.draw.rect(scr, PANEL, (x, by + 34, LEVELS_W - 8, H - by - 70), border_radius=6)
+        for label, st, y in self.layout():
+            if st is None:
+                head = "Extras (chances)" if label == "extras" else "Pattern: %s" % label
+                self.text(head, (x + 8, y + 4), ACCENT)
+                continue
+            self.text(st.label, (st.row.x, y + 4), TEXT if st.enabled else DIM)
+            for box, sign in ((st.minus, "-"), (st.plus, "+")):
+                pygame.draw.rect(scr, (36, 40, 66), box, border_radius=4)
+                pygame.draw.rect(scr, LINE, box, 1, border_radius=4)
+                self.text(sign, box.center, TEXT if st.enabled else DIM, center=True)
+            v = st.fmt if "%" not in st.fmt else st.fmt % st.get()
+            self.text(v, ((st.minus.right + st.plus.left) // 2, y + 13), TEXT if st.enabled else DIM, center=True)
+            if st.note:
+                self.text(st.note, (st.plus.right + 10, y + 6), DIM, font=self.small)
+        # The preview.
+        self.renderer.draw(self.game)
+        scr.blit(self.preview_surface, PREVIEW)
+        pygame.draw.rect(scr, LINE, PREVIEW.inflate(2, 2), 1)
+        if self.cur is not None:
+            self.text("Level %d:  %s" % (self.sel + 1, self.caption or "-"), (PREVIEW.x, PREVIEW.bottom + 12))
+        else:
+            self.text("No difficulty levels for this drone", (PREVIEW.x, PREVIEW.bottom + 12), DIM)
+        for b in self.buttons:
+            b.draw(self)
+        # What the keys do, and the last note.
+        hints = ["Click - / + to change a setting (Shift: x10); the wheel too",
+                 "Up / Down: level    A: add level    Delete: remove it    R: new pack    T: surroundings",
+                 "Ctrl+Z: undo    Ctrl+S: save    Esc: quit"]
+        for i, s in enumerate(hints):
+            self.text(s, (PREVIEW.x, PREVIEW.bottom + 90 + i * 22), DIM, font=self.small)
+        title = "%s%s" % (os.path.basename(self.path), "  (unsaved)" if self.dirty else "")
+        self.text(title, (PREVIEW.x, H - 30), WARN if self.dirty else DIM)
+        if self.note_t > 0:
+            self.text(self.note, (PREVIEW.x + 260, H - 30), WARN)
+
+    def run(self, frames=None, screenshot=None, script=None):
+        """script: {frame: function(editor)} to drive it in tests."""
+        count = 0
+        while True:
+            dt = 1 / 60 if frames else min(0.05, self.clock.tick(60) / 1000.0)
+            for ev in pygame.event.get():
+                if ev.type == pygame.QUIT and self.try_quit():
+                    return
+                if ev.type == pygame.KEYDOWN and self.on_key(ev):
+                    return
+                if ev.type == pygame.MOUSEBUTTONDOWN:
+                    self.on_mouse_down(ev)
+            if script and count in script:
+                script[count](self)
+            self.note_t -= dt
+            self.quit_armed = max(0.0, self.quit_armed - dt)
+            self.step(dt)
+            self.draw()
+            pygame.display.flip()
+            count += 1
+            if frames and count >= frames:
+                if screenshot:
+                    pygame.image.save(self.screen, screenshot)
+                return
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else DIFFICULTY_FILE
+    try:
+        editor = DroneEditor(path)
+    except (OSError, ValueError) as e:
+        sys.exit("Can't edit %s: %s" % (path, e))
+    try:
+        editor.run()
+    finally:
+        pygame.quit()

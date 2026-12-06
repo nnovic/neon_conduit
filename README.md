@@ -171,6 +171,24 @@ press Space to fly through. P races the level as it is in the game, Shift+P from
 Levels are saved as JSON (Ctrl+S); [`neon_conduit/level.py`](neon_conduit/level.py)
 explains the format.
 
+## The drone difficulty editor
+
+```sh
+python3 edit_drones.py
+```
+
+Sets how the drones come on the random track as a Voyage goes on (only stingers so far).
+Each drone has as many difficulty levels as you like: the first holds from the start of
+the race, each other one from its gate on. A level sets, for each pack pattern (a ring
+of stingers overtaking all at once, or one after the other), how often it comes and its
+least and most stingers, and the chances that a ring has a gap (an escape route) and that
+each stinger is suicidal (drawn red, it steers for the sled once it has turned round).
+Click - / + to change a setting (Shift for ten steps), A adds a level, Delete removes it.
+On the right, packs drawn from the chosen level come at the sled, one after the other
+(R for a new one, T to see them in a tube or on a road). Ctrl+S saves
+`neon_conduit/difficulty.json`, which [`neon_conduit/difficulty.py`](neon_conduit/difficulty.py)
+describes.
+
 ## Developer mode
 
 Set `DEVELOPER_MODE = True` in [`neon_conduit/config.py`](neon_conduit/config.py) to draw
@@ -197,6 +215,7 @@ The other settings in that file control the tube, the track, the physics and the
 play.py                 start the game
 edit_patterns.py        start the pattern editor
 edit_level.py           start the level editor
+edit_drones.py          start the drone difficulty editor
 levels/                 hand-made levels (example.json)
 neon_conduit/
   app.py                window, main loop, command line
@@ -217,6 +236,9 @@ neon_conduit/
   level.py              hand-made levels: the file format, and their tracks
   level_editor.py       the level editor
   drones/               the kinds of drone, one module each: how they move and look
+  difficulty.py         the drones' difficulty levels on the random track (difficulty.json)
+  drone_editor.py       the drone difficulty editor
+  festive.py            the victory lap's decorations: fireworks, aurora, comets, lightbulbs
   model.py              loads the racer's OBJ model
   audio.py              generated sound effects, and the music
   geometry.py, palette.py, config.py

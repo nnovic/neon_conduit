@@ -9,7 +9,12 @@ Stingers usually come in packs (PACKS). A ring is a number of stingers (pack_siz
 on the sled's line, as it was when the pack set off), overtaking all at once or one after
 the other; each keeps its place in the ring instead of cutting across, turns round there
 and slows down: the sled meets a ring of stingers facing it, to shoot or slip between. On
-an outdoor run, with no tube to go round, the ring is spread across the floor instead."""
+an outdoor run, with no tube to go round, the ring is spread across the floor instead.
+
+Difficulty levels (difficulty.py, edit_drones.py) can leave a gap in a ring, an escape
+route (EXTRAS "gap"), and make stingers suicidal ("suicidal"): drawn red, once turned
+round to face the sled such a stinger steers for it instead of holding its line, though
+slower than the sled can swerve."""
 import math
 import random
 
@@ -31,6 +36,8 @@ SLOW = 0.35                     # ...and slows down to this fraction of top spee
 EASE = 1.5                      # how fast its speed eases to that (fraction of the gap per second)
 COL = (40, 220, 255)            # its cyan dart...
 CORE = (220, 250, 255)          # ...its pale fin...
+MAD_COL = (255, 50, 70)         # a suicidal one's red dart, warning it will come for the sled...
+MAD_CORE = (255, 210, 200)      # ...and its fin
 TRAIL = 6                       # ...and the pieces of its trail, 1.5 world units each
 # The trail swings gently from side to side, a wave running down it from the dart to its tip
 SWING = 0.6                     # how far its tip swings either side (world units)
@@ -48,26 +55,40 @@ PACKS = {"single": "one stinger alone",
 PACK_ODDS = {"ring": 0.5, "ring in turn": 0.5}   # the random track: always a pack, never alone
 RING = 6                        # stingers in a ring, for now (see pack_size)
 RING_GAP = 0.4                  # in turn: seconds between one setting off and the next
+GAP_PLACES = 2                  # a ring with a gap leaves this many places of it empty, side by
+                                # side (never the one on the sled's line): the ring is laid out
+                                # with that many more places, so it keeps its number of stingers
+HOME_RATE = 1.2                 # a suicidal stinger steers for the sled this fast round the tube
+                                # (radians a second; the sled swerves up to about 4.6)
+EXTRAS = {"gap": "rings with a gap", "suicidal": "stingers homing in"}  # the editor's notes
 
 
 def setup(o, rng):
     # Out of play until the sled reaches its z, then after `delay` seconds; `slot`: its
     # place in a ring (None: a lone stinger)
-    o.update(v=0.0, phase="wait", delay=0.0, slot=None)
+    o.update(v=0.0, phase="wait", delay=0.0, slot=None, suicidal=False)
 
 
 def pack_size(pattern, gate):
     """How many stingers come in a pack of that pattern, gate: the gates passed so far
-    (0 in a level). The rule is to be settled: for now, always RING. Change it here (or pass
-    a size to drones.spawn) to make packs grow with the race, follow a level's setting..."""
+    (0 in a level), when no difficulty level says (a hand-made level's packs): RING."""
     return RING
 
 
-def pack(pattern, size):
+def pack(pattern, size, rng=random, gap=0.0, suicidal=0.0):
     """The members of a pack of `size` stingers: their places in the ring and, in turn,
-    when each sets off (going round the ring)."""
-    gap = RING_GAP if pattern == "ring in turn" else 0.0
-    return [{"slot": i, "ring": size, "delay": i * gap} for i in range(size)]
+    when each sets off (going round the ring). gap: the chance (0 .. 1) that the ring has a
+    gap of GAP_PLACES empty places; suicidal: each stinger's chance to be suicidal."""
+    places = size
+    empty = ()
+    if size >= 2 and rng.random() < gap:
+        places = size + GAP_PLACES
+        start = rng.randint(1, places - GAP_PLACES)     # never the place on the sled's line
+        empty = range(start, start + GAP_PLACES)
+    wait = RING_GAP if pattern == "ring in turn" else 0.0
+    slots = [i for i in range(places) if i not in empty]
+    return [{"slot": s, "ring": places, "delay": k * wait, "suicidal": rng.random() < suicidal}
+            for k, s in enumerate(slots)]
 
 
 def ring_angle(o, base, game):
@@ -110,9 +131,14 @@ def move(o, game, dt, pz):
             o.update(phase="cut", cut_t=0.0, cut_from=o["a"], cut_to=to, turn=d)
     else:                                       # cutting across, then cruising
         o["cut_t"] += dt
-        k = _ease(o["cut_t"] / CUT_TIME)
-        d = math.remainder(o["cut_to"] - o["cut_from"], 2 * math.pi)
-        o["a"] = o["a0"] = o["cut_from"] + d * k
+        if o.get("suicidal") and o["cut_t"] - dt >= CUT_TIME:
+            # Turned round: a suicidal one steers for the sled (no faster than HOME_RATE).
+            d = math.remainder(game.theta - o["a"], 2 * math.pi)
+            o["a"] = o["a0"] = o["a"] + max(-HOME_RATE * dt, min(HOME_RATE * dt, d))
+        else:
+            k = _ease(o["cut_t"] / CUT_TIME)
+            d = math.remainder(o["cut_to"] - o["cut_from"], 2 * math.pi)
+            o["a"] = o["a0"] = o["cut_from"] + d * k
         o["head"] = heading(o)
         o["vel"] += (SLOW * game.max_speed - o["vel"]) * min(1.0, EASE * dt)
     o["z"] += o["vel"] * dt
@@ -173,6 +199,7 @@ def draw(r, o):
     if o["phase"] == "wait":
         return
     scr, z, a = r.screen, o["z"], o["a"]
+    col, core = (MAD_COL, MAD_CORE) if o.get("suicidal") else (COL, CORE)
     turn = turned(o)
 
     def proj(along, a, across, h, rigid):
@@ -200,9 +227,9 @@ def draw(r, o):
         if not (p0 and p1):
             break
         fade = 1.0 - k / (TRAIL + 1)
-        pygame.draw.line(scr, mix(r.fog_col, COL, fade), p0[:2], p1[:2], max(1, int(p0[2] * 0.35 * fade)))
+        pygame.draw.line(scr, mix(r.fog_col, col, fade), p0[:2], p1[:2], max(1, int(p0[2] * 0.35 * fade)))
     left, right = proj(z - 1.6, a, -0.9, 1.5, True), proj(z - 1.6, a, 0.9, 1.5, True)
     fin = proj(z - 1.2, a, 0.0, 2.3, True)
     if left and right and fin:
-        pygame.draw.polygon(scr, COL, (nose[:2], left[:2], tail[:2], right[:2]))
-        pygame.draw.polygon(scr, CORE, (nose[:2], fin[:2], tail[:2]))
+        pygame.draw.polygon(scr, col, (nose[:2], left[:2], tail[:2], right[:2]))
+        pygame.draw.polygon(scr, core, (nose[:2], fin[:2], tail[:2]))

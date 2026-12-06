@@ -72,13 +72,22 @@ takes to overtake, hold ahead and be passed (both in track.py).
 | Kind | Pattern | What the player sees | Random track |
 |---|---|---|---|
 | **stinger** | single | one stinger alone (levels and the drone viewer only) | never |
-| | ring | 6 stingers (for now: see below) evenly round the tube, one on the sled's line (as it was when the pack set off), overtaking all at once; each keeps its place in the ring instead of cutting across, turns round there to face the sled and slows down: a ring to shoot or slip between. On an outdoor run they spread across the floor instead | 50 % |
+| | ring | a number of stingers (see below) evenly round the tube, one on the sled's line (as it was when the pack set off), overtaking all at once; each keeps its place in the ring instead of cutting across, turns round there to face the sled and slows down: a ring to shoot or slip between. On an outdoor run they spread across the floor instead | 50 % |
 | | ring in turn | the same ring, the stingers setting off one after the other, 0.4 s apart, going round the ring | 50 % |
 
-The number of drones in a pack is a parameter: `drones.spawn()` takes a `size`, and when
-none is given the kind's `pack_size(pattern, gate)` decides (gate: the gates passed so
-far, 0 in a level). For stingers it is always 6 for now; its rule (a level setting, more
-with each gate...) is to be settled, in that one function.
+On the random track, packs follow the kind's **difficulty levels** (`edit_drones.py`,
+saved in `difficulty.json`, read by `difficulty.py`): each level holds from its gate on and
+sets each pattern's chance (replacing the odds above) and its least and most drones, plus
+the kind's `EXTRAS`, chances given to its `pack()`. For stingers:
+- **gap**: the chance that a ring has an escape route, `GAP_PLACES` (2) places side by side
+  left empty, never the one on the sled's line (the ring is laid out with that many more
+  places, so it keeps its number of stingers);
+- **suicidal**: each stinger's chance to be suicidal: drawn red from the start (fair
+  warning), once turned round to face the sled it steers for it, at `HOME_RATE` (1.2
+  radians a second, where the sled swerves at up to about 4.6), instead of holding its place.
+
+Without levels (a hand-made level's packs, or a kind with none), `drones.spawn()` takes a
+`size`, or the kind's `pack_size(pattern, gate)` decides: 6 stingers.
 
 The other kinds come alone for now; their patterns are still to be described.
 
@@ -90,7 +99,7 @@ The random track never places a mine on its own.
 1. A module in `neon_conduit/drones/` with the interface described in `drones/__init__.py`:
    `UNLOCK`, `ARMOURED`, `setup`, `move`, `harmless`, `hit`, `draw`, and the optional
    `shootable`, `height`, `HALF_W`, `FLYING`, `SHADOW` / `shadow`, and `PACKS`,
-   `PACK_ODDS`, `pack_size`, `pack` if it comes in packs. Its tunable numbers are
+   `PACK_ODDS`, `pack_size`, `pack` (and `EXTRAS`, for its difficulty levels) if it comes in packs. Its tunable numbers are
    named constants at the top, each with a comment giving its meaning and unit.
 2. Register it in `TYPES` and add its line to the list in that module's docstring (the
    drone viewer shows that line).
