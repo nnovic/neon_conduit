@@ -2,7 +2,7 @@
 """Render a short vertical promo video (1080x1920, 30 fps) for social networks.
 
 Footage comes straight from the game: its title screen, then the engine driven by
-its auto-pilot, and the pattern editor at work; captions and cuts are added on top.
+its auto-pilot; captions and cuts are added on top.
 The video is silent. Encoding uses GStreamer (gst-launch-1.0 with x264enc and mp4mux).
 
     python3 promo/make_ad.py [-o promo/neon_conduit_ad.mp4] [--preview DIR] [--only SCENE ...]
@@ -21,8 +21,6 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 import pygame                                                      # noqa: E402
 from neon_conduit import Track                                     # noqa: E402
-from neon_conduit import patterns as P                             # noqa: E402
-from neon_conduit import track as track_module                     # noqa: E402
 from neon_conduit.app import App                                   # noqa: E402
 from neon_conduit.config import BOOST_MULT, GATE_SEGS, PLAYER_D, SEG   # noqa: E402
 from neon_conduit.speedo import H as SPEEDO_H, W as SPEEDO_W       # noqa: E402
@@ -36,7 +34,7 @@ BPM = 120                         # the cuts keep to a beat, though the video is
 BEAT = 60.0 / BPM
 # Beats per scene, in order.
 SCENES = (("intro", 5), ("hook", 6), ("tunnels", 8), ("outdoors", 6), ("sky", 6), ("door", 5),
-          ("drones", 6), ("gate", 7), ("editor", 8), ("end_card", 8))
+          ("drones", 6), ("gate", 7), ("end_card", 8))
 
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-BoldOblique.ttf"
 PINK = (255, 60, 170)
@@ -324,7 +322,7 @@ class Ad:
                 best, best_kills = start, kills
         print("drones clip: %d kills" % best_kills)
         tr = world(drones=True)
-        tr.tube_styles[tr.stretch[best]] = "chevron_alt"
+        tr.tube_styles[tr.stretch[best]] = "chevron"
         place(self.g, tr, best)
         self.cut()
         t = self.txt
@@ -359,73 +357,6 @@ class Ad:
         self.ride(beats * BEAT, [(t.neon("BEAT THE", 140, WHITE, glow=PINK), 0.0, 3.5, 380),
                                  (t.neon("CLOCK", 170, WHITE, glow=PINK), 0.0, 3.5, 540)],
                   overlay=clock, clock=True)
-
-    def editor(self, beats):
-        """The pattern editor: a new pattern painted cell by cell, the tunnel in its
-        preview taking it on as it goes."""
-        from neon_conduit import editor as E
-        saved = dict(P.BY_NAME), track_module.OPEN_CHANCE
-        set_mode = pygame.display.set_mode
-        pygame.display.set_mode = lambda size, *a, **k: pygame.Surface(size)   # keep the ad's screen
-        try:
-            ed = E.Editor()
-        finally:
-            pygame.display.set_mode = set_mode
-        target = P.BY_NAME["chevron"].texts
-        ed.patterns.insert(len(ed.patterns), P.Pattern("my_tunnel", ["." * P.WIDTH] * len(target)))
-        ed.register()
-        ed.select(len(ed.patterns) - 1)
-        ed.zone = 0
-        ed.set_zone()                           # the violet zone (set_zone steps to the next)
-        ed.new_preview()
-        ed.paused = False
-        # Paint near rows first, one brush at a time within each row.
-        cells = [(r, c, target[r][c]) for r in range(len(target) - 1, -1, -1)
-                 for c in sorted(range(P.WIDTH), key=lambda c: target[r][c]) if target[r][c] != "."]
-        n = int(round(beats * BEAT * FPS))
-        lead, per = 12, 3                         # frames before the first dab, frames per dab
-        t = self.txt
-        cap1, cap2 = t.neon("DESIGN YOUR", 120, CYAN), t.neon("OWN TUNNELS", 120, CYAN)
-        scale = VW / E.W
-        ew, eh = VW, int(E.H * scale)
-        pv = E.PREVIEW
-        pw = 900
-        ph = int(pv.h * pw / pv.w)
-        bg = E.BG
-        cursor = [(0, 0), (0, 22), (6, 17), (11, 27), (15, 25), (10, 16), (17, 16)]
-        pos = (E.GRID.centerx, E.GRID.bottom)
-        self.cut()
-        try:
-            for f in range(n):
-                tc = f / FPS
-                k = (f - lead) // per
-                if f >= lead and (f - lead) % per == 0 and k < len(cells):
-                    r, c, ch = cells[k]
-                    ed.brush = ch
-                    ed.paint(r, c, ch)
-                if f >= lead and k < len(cells):
-                    r, c, _ = cells[min(k + 1, len(cells) - 1)]
-                    goal = (E.GRID.x + c * E.CELL + E.CELL // 2, E.GRID.y + (r - ed.grid_top) * E.CELL + E.CELL // 2)
-                    pos = (pos[0] + (goal[0] - pos[0]) * 0.5, pos[1] + (goal[1] - pos[1]) * 0.5)
-                for _ in range(STEPS):
-                    ed.step_preview(1.0 / (FPS * STEPS))
-                ed.draw()
-                pygame.draw.polygon(ed.screen, WHITE, [(pos[0] + x, pos[1] + y) for x, y in cursor])
-                pygame.draw.polygon(ed.screen, (0, 0, 0), [(pos[0] + x, pos[1] + y) for x, y in cursor], 2)
-                self.scr.fill(bg)
-                y0 = 600
-                self.scr.blit(pygame.transform.smoothscale(ed.screen, (ew, eh)), (0, y0))
-                big = pygame.transform.smoothscale(ed.preview_surface, (pw, ph))
-                box = big.get_rect(midtop=(VW // 2, y0 + eh + 40))
-                self.scr.blit(big, box)
-                pygame.draw.rect(self.scr, PINK, box.inflate(8, 8), 4, border_radius=6)
-                blit_pop(self.scr, cap1, (VW // 2, 300), tc, 99)
-                blit_pop(self.scr, cap2, (VW // 2, 440), tc - 0.2, 99)
-                self.emit()
-        finally:
-            P.BY_NAME.clear()
-            P.BY_NAME.update(saved[0])
-            track_module.OPEN_CHANCE = saved[1]
 
     def end_card(self, beats):
         t = self.txt
