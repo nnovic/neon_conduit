@@ -126,11 +126,15 @@ These were settled with the user; don't change them without asking.
   always comes at the same slow pace in front of it, whatever the sled's speed).
 
 ### Drone difficulty
-- On the random track (Voyage), packs follow each drone kind's difficulty levels, set in
-  `edit_drones.py` and saved in `neon_conduit/difficulty.json` (difficulty.py). Only
-  stingers have them so far. A level holds from its gate on (the first from the start) and
-  sets each pattern's chance and least / most drones, and the kind's `EXTRAS` as chances
-  in percent (stinger: `gap`, `suicidal`). Hand-made levels place their packs as they are.
+- On the random track (Voyage), packs follow each drone kind's difficulty levels, saved in
+  `neon_conduit/difficulty.json` (difficulty.py). Only stingers have them so far.
+  `edit_drones.py` defines what each level is (each pattern's chance and least / most
+  drones, the kind's `EXTRAS` as chances in percent: stinger `gap`, `suicidal`), with no
+  gate. `edit_voyage.py`, a calendar (a column per drone, gates 1-100 down the page, blocks
+  of levels to drag), plans which level comes on which gates: a level can be used on several
+  spans; where no block is, that drone doesn't come at all (it replaces UNLOCK for kinds with
+  levels). Row N is the run up to gate N. Each editor saves only its own part of the file.
+  Hand-made levels place their packs as they are.
 
 ### Boost view effect
 - Above cruising speed (~400) the view widens (focal) and bends (perspective warp), eased in

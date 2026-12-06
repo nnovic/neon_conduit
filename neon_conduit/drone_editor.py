@@ -4,15 +4,15 @@ preview of the packs a level brings.
     python3 edit_drones.py [difficulty-file]        (default: neon_conduit/difficulty.json)
 
 On the left, the kinds of drone: those that come in packs have difficulty levels (only
-stingers for now). In the middle, the chosen kind's levels in gate order (the first holds
-from the start of the race, each other one from its gate on) and the settings of the
+stingers for now). In the middle, the chosen kind's levels (Level 1, Level 2...: when
+each comes in Voyage is planned with edit_voyage.py, a calendar) and the settings of the
 chosen level: each pack pattern's chance and its least and most drones, and the kind's
 extras (a ring's gap, suicidal stingers), as chances in percent. On the right, packs drawn
 from that level come at the sled, one after the other.
 
     click - / +    change a setting (Shift: ten times as much); the wheel over it too
     Up / Down      the level before / after
-    A              add a level after the chosen one; Delete removes it
+    A              add a level (a copy of the chosen one); Delete removes it
     R              a new pack in the preview;  T  the preview's surroundings: tube or ground
     Ctrl+Z         undo;  Ctrl+S  save;  Esc  quit (twice if there are unsaved changes)
 """
@@ -25,7 +25,7 @@ import pygame
 
 from . import difficulty, drones
 from .audio import Silent
-from .config import DIFFICULTY_FILE, PLAYER_D, SEG, VOYAGE_GATES
+from .config import DIFFICULTY_FILE, PLAYER_D, SEG
 from .editor import ACCENT, BG, DIM, LINE, PANEL, TEXT, WARN, Button
 from .game import Controls, Game
 from .level import Level, new_section
@@ -38,11 +38,11 @@ ROW_H = 26                      # height of one line of a list, in pixels
 LEVEL_ROWS = 6                  # lines of the level list shown at once; more scroll
 PREVIEW = pygame.Rect(640, 20, 628, 470)
 STEP_BOX = 22                   # size of a - / + box, in pixels
-GATE_STEP = 10                  # a new level starts this many gates after the one it follows
 PACK_AHEAD = 15.0               # a preview pack is placed this far ahead of the sled (world units)
 PACK_MAX = 11.0                 # seconds before the preview brings the next pack, at the latest...
 PACK_BEHIND = 40.0              # ...or once every drone of it is this far behind the sled
 SURROUNDINGS = ("tube", "ground")
+RELOAD_EVERY = 1.0              # seconds between looks at the file, for edit_voyage.py's saves
 
 
 class Stepper:
@@ -81,6 +81,9 @@ class DroneEditor:
         self.big = pygame.font.Font(None, 32)
         self.path = path
         self.levels = difficulty.load(path)
+        self.removed = []               # (kind, level number) deleted since the last save
+        self.mtime = os.path.getmtime(path) if os.path.exists(path) else 0
+        self.reload_t = 0.0
         self.kinds = list(drones.TYPES)
         self.editable = difficulty.kinds()
         self.kind = self.kinds.index(self.editable[0]) if self.editable else 0
@@ -119,8 +122,13 @@ class DroneEditor:
         return self.kind_name in self.levels
 
     @property
+    def entry(self):
+        """The chosen kind's levels and plan (None if it has no levels)."""
+        return self.levels.get(self.kind_name)
+
+    @property
     def cur_levels(self):
-        return self.levels.get(self.kind_name, [])
+        return self.entry["levels"] if self.entry else []
 
     @property
     def cur(self):
@@ -129,13 +137,13 @@ class DroneEditor:
 
     def change(self):
         """Call before every edit: remembers the state for undo."""
-        self.undo_stack.append((copy.deepcopy(self.levels), self.kind, self.sel))
+        self.undo_stack.append((copy.deepcopy(self.levels), self.kind, self.sel, list(self.removed)))
         del self.undo_stack[:-200]
         self.dirty = True
 
     def undo(self):
         if self.undo_stack:
-            self.levels, self.kind, self.sel = self.undo_stack.pop()
+            self.levels, self.kind, self.sel, self.removed = self.undo_stack.pop()
             self.dirty = True
             self.say("Undone")
 
@@ -155,47 +163,32 @@ class DroneEditor:
         self.level_top = max(min(self.level_top, self.sel), self.sel - LEVEL_ROWS + 1)
         self.new_pack()
 
-    def gate_room(self, i):
-        """The gates level i can start from: after the level before it, before the one
-        after it (levels keep their order); the first level holds from the start."""
-        lv = self.cur_levels
-        if i == 0:
-            return 0, 0
-        hi = lv[i + 1]["from_gate"] - 1 if i + 1 < len(lv) else VOYAGE_GATES
-        return lv[i - 1]["from_gate"] + 1, hi
+    def used_on(self, n):
+        """Where level n (from 1) of the chosen kind is used in the Voyage plan, in words."""
+        runs = [(a, b) for a, b, k in difficulty.spans(self.entry["plan"]) if k == n]
+        if not runs:
+            return "not used in Voyage"
+        words = ["%d" % a if a == b else "%d-%d" % (a, b) for a, b in runs]
+        return "gates " + ", ".join(words[:3]) + (" ..." if len(words) > 3 else "")
 
     def add_level(self):
-        """A new level after the chosen one, a copy of it, GATE_STEP gates later (or half way
-        to the next level)."""
-        lv, i = self.cur_levels, self.sel
-        here = lv[i]["from_gate"]
-        if i + 1 < len(lv):
-            nxt = lv[i + 1]["from_gate"]
-            if nxt - here < 2:
-                self.say("No room: level %d starts at gate %d, the next one at gate %d" % (i + 1, here, nxt))
-                return
-            gate = min(here + GATE_STEP, (here + nxt) // 2)
-        else:
-            if here >= VOYAGE_GATES:
-                self.say("No room: Voyage has %d gates" % VOYAGE_GATES)
-                return
-            gate = min(VOYAGE_GATES, here + GATE_STEP)
+        """A new level at the end of the list, a copy of the chosen one (not used in Voyage
+        until the plan says so: edit_voyage.py)."""
         self.change()
-        new = copy.deepcopy(lv[i])
-        new["from_gate"] = gate
-        lv.insert(i + 1, new)
-        self.select_level(i + 1)
-        self.say("Level %d added, from gate %d" % (i + 2, gate))
+        self.cur_levels.append(copy.deepcopy(self.cur))
+        self.select_level(len(self.cur_levels) - 1)
+        self.say("Level %d added: plan it with edit_voyage.py" % len(self.cur_levels))
 
     def delete_level(self):
         lv = self.cur_levels
         if len(lv) < 2:
             return
         self.change()
-        del lv[self.sel]
-        lv[0]["from_gate"] = 0                      # the first one holds from the start
+        n = self.sel + 1
+        difficulty.remove_level(self.entry, n)
+        self.removed.append((self.kind_name, n))
         self.select_level(min(self.sel, len(lv) - 1))
-        self.say("Level deleted")
+        self.say("Level %d deleted (and its gates in the plan emptied)" % n)
 
     def steppers(self):
         """The settings of the chosen level, as steppers, laid out down the column."""
@@ -218,10 +211,6 @@ class DroneEditor:
                     p["max" if key == "min" else "min"] = v
             return put
 
-        lo, hi = self.gate_room(self.sel)
-        out.append(("From gate", Stepper("From gate", lambda: lv["from_gate"], setter(lv, "from_gate"),
-                                         lo, hi, enabled=self.sel > 0,
-                                         fmt="%d" if self.sel else "start")))
         total = sum(p["odds"] for p in lv["patterns"].values())
         for pattern, p in lv["patterns"].items():
             share = "%d %% of packs" % round(100 * p["odds"] / total) if total else "-"
@@ -257,9 +246,14 @@ class DroneEditor:
 
     # ----------------------------------------------------------- the file
     def save(self):
-        for name in self.levels:
-            self.levels[name] = difficulty.tidy(name, self.levels[name])
-        difficulty.save(self.levels, self.path)
+        """Save the levels; the Voyage plan stays as the file has it (edit_voyage.py's), but
+        for the gates of levels deleted here, emptied."""
+        difficulty.save(self.levels, self.path, parts=("levels",), removed=self.removed)
+        self.removed = []
+        plans = difficulty.load(self.path)
+        for name, e in self.levels.items():
+            e["plan"] = plans[name]["plan"]
+        self.mtime = os.path.getmtime(self.path)
         difficulty.use(self.levels)
         self.dirty = False
         self.say("Saved %s" % os.path.basename(self.path))
@@ -313,7 +307,24 @@ class DroneEditor:
             words.append("%d suicidal" % mad)
         return ",  ".join(words)
 
+    def reload_plans(self):
+        """Pick up the Voyage plan as edit_voyage.py last saved it (where each level is used),
+        keeping this editor's own levels and the deletions not saved yet."""
+        if not os.path.exists(self.path) or os.path.getmtime(self.path) == self.mtime:
+            return
+        self.mtime = os.path.getmtime(self.path)
+        fresh = difficulty.load(self.path)
+        for name, n in self.removed:
+            if n <= len(fresh[name]["levels"]):
+                difficulty.remove_level(fresh[name], n)
+        for name, e in self.levels.items():
+            e["plan"] = [k if k <= len(e["levels"]) else 0 for k in fresh[name]["plan"]]
+
     def step(self, dt):
+        self.reload_t += dt
+        if self.reload_t >= RELOAD_EVERY:
+            self.reload_t = 0.0
+            self.reload_plans()
         g = self.game
         g.update(dt, Controls(0, False))
         g.time_left = 999.0
@@ -419,9 +430,8 @@ class DroneEditor:
             if i == self.sel:
                 pygame.draw.rect(scr, (48, 54, 88), r, border_radius=4)
                 pygame.draw.rect(scr, ACCENT, r, 1, border_radius=4)
-            g = lv[i]["from_gate"]
             self.text("Level %d" % (i + 1), (r.x + 8, r.y + 4))
-            self.text("from the start" if i == 0 else "from gate %d" % g, (r.x + 110, r.y + 4), DIM)
+            self.text(self.used_on(i + 1), (r.x + 90, r.y + 4), DIM)
         if len(lv) > LEVEL_ROWS:
             self.text("%d levels: the wheel scrolls" % len(lv), (x + 260, 52 + LEVEL_ROWS * ROW_H + 4),
                       DIM, font=self.small)

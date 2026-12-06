@@ -177,17 +177,35 @@ explains the format.
 python3 edit_drones.py
 ```
 
-Sets how the drones come on the random track as a Voyage goes on (only stingers so far).
-Each drone has as many difficulty levels as you like: the first holds from the start of
-the race, each other one from its gate on. A level sets, for each pack pattern (a ring
+Sets how the drones come on the random track (only stingers so far). Each drone has as
+many difficulty levels as you like, Level 1, Level 2...; when each comes in a Voyage is
+planned in the Voyage planner (below). A level sets, for each pack pattern (a ring
 of stingers overtaking all at once, or one after the other), how often it comes and its
 least and most stingers, and the chances that a ring has a gap (an escape route) and that
 each stinger is suicidal (drawn red, it steers for the sled once it has turned round).
-Click - / + to change a setting (Shift for ten steps), A adds a level, Delete removes it.
+Click - / + to change a setting (Shift for ten steps), A adds a level (a copy of the chosen
+one), Delete removes it. Each level shows the gates it is planned on.
 On the right, packs drawn from the chosen level come at the sled, one after the other
 (R for a new one, T to see them in a tube or on a road). Ctrl+S saves
 `neon_conduit/difficulty.json`, which [`neon_conduit/difficulty.py`](neon_conduit/difficulty.py)
 describes.
+
+## The Voyage planner
+
+```sh
+python3 edit_voyage.py
+```
+
+A calendar of a Voyage, laid out like a week in Outlook or Gmail: a column for each kind of
+drone and, down the page, the gates from 1 to 100 instead of the hours (the row of gate N is
+the run up to it). A block is a span of gates at one of that drone's difficulty levels;
+where there is no block, that drone doesn't come. Drag in an empty part of a column to make
+a block (at the level picked at the top), drag a block to move it or its top or bottom edge
+to stretch it (it overwrites what it covers); click a block and press 1 to 9 (or click a
+level at the top) to change its level; right-click or Delete removes it. The wheel scrolls,
+Ctrl+wheel or + / - zooms, 0 shows the whole Voyage. Drones without levels yet are shown
+greyed, from the gate they come at. Ctrl+S saves the plan; the planner and the difficulty
+editor can be open together, each picking up the other's saves.
 
 ## Developer mode
 
@@ -216,6 +234,7 @@ play.py                 start the game
 edit_patterns.py        start the pattern editor
 edit_level.py           start the level editor
 edit_drones.py          start the drone difficulty editor
+edit_voyage.py          start the Voyage planner
 levels/                 hand-made levels (example.json)
 neon_conduit/
   app.py                window, main loop, command line
@@ -238,6 +257,7 @@ neon_conduit/
   drones/               the kinds of drone, one module each: how they move and look
   difficulty.py         the drones' difficulty levels on the random track (difficulty.json)
   drone_editor.py       the drone difficulty editor
+  voyage_editor.py      the Voyage planner: a calendar of the drones' levels, gate by gate
   festive.py            the victory lap's decorations: fireworks, aurora, comets, lightbulbs
   model.py              loads the racer's OBJ model
   audio.py              generated sound effects, and the music

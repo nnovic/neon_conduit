@@ -76,9 +76,11 @@ takes to overtake, hold ahead and be passed (both in track.py).
 | | ring in turn | the same ring, the stingers setting off one after the other, 0.4 s apart, going round the ring | 50 % |
 
 On the random track, packs follow the kind's **difficulty levels** (`edit_drones.py`,
-saved in `difficulty.json`, read by `difficulty.py`): each level holds from its gate on and
-sets each pattern's chance (replacing the odds above) and its least and most drones, plus
-the kind's `EXTRAS`, chances given to its `pack()`. For stingers:
+saved in `difficulty.json`, read by `difficulty.py`): each level sets each pattern's chance
+(replacing the odds above) and its least and most drones, plus the kind's `EXTRAS`, chances
+given to its `pack()`. Which level comes on which gates is the **Voyage plan**
+(`edit_voyage.py`, a calendar); on gates it leaves empty, that kind doesn't come at all (for
+kinds with levels it replaces `UNLOCK`'s gate; its weight still counts). For stingers:
 - **gap**: the chance that a ring has an escape route, `GAP_PLACES` (2) places side by side
   left empty, never the one on the sled's line (the ring is laid out with that many more
   places, so it keeps its number of stingers);
