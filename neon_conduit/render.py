@@ -142,7 +142,7 @@ class Renderer:
         self.stars = [(star_rng.uniform(-900, 900), star_rng.uniform(-900, 900),
                        star_rng.randint(90, 230)) for _ in range(220)]
         self.panoramas = decor.panoramas(THEMES, focal / FOCAL)
-        self.fireworks = festive.Sky()      # the victory lap's fireworks going on
+        self.festive_sky = festive.Sky()    # the victory lap's fireworks and comets going on
 
     def draw(self, game):
         """Draw the world as seen from behind game's sled (no HUD)."""
@@ -161,11 +161,12 @@ class Renderer:
         self.festive = game.festive         # Voyage's victory lap: festive decorations
         if theme:
             decor.draw(self, theme, game.heading, self.rise)
-            if self.festive:                # fireworks over the ground, an aurora in the air
+            if self.festive:                # fireworks over the ground, an aurora and comets in the air
                 if tr.outdoor_kind(self.sky_seg) == "air":
                     festive.aurora(self, theme, game.heading, game.t)
+                    self.festive_sky.comets(self, theme, game.heading, game.t)
                 else:
-                    self.fireworks.fireworks(self, theme, game.heading, game.t)
+                    self.festive_sky.fireworks(self, theme, game.heading, game.t)
         else:
             scr.fill(FOG)
             self._stars(game)

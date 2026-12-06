@@ -37,8 +37,21 @@ SHELL_COLS = (((255, 90, 90), (255, 220, 120)), ((120, 200, 255), (255, 255, 255
               ((120, 255, 140), (255, 255, 160)), ((255, 120, 240), (255, 220, 255)),
               ((255, 200, 60), (255, 120, 40)))     # (spark, its bright head) of each kind
 
+# ------------------------------------------------------------------- comets
+COMET_GAP = (0.3, 0.9)      # seconds between two comets, at random in this range
+COMET_LIFE = (1.0, 1.8)     # seconds one takes to cross the sky
+COMET_SPEED = (500, 900)    # pixels a second it flies (at the game's usual focal)
+COMET_TAIL = (300, 550)     # pixels its tail trails behind it
+COMET_PIECES = 14           # pieces its tail is drawn in, thinning and fading to its end
+COMET_HEAD = 9              # pixels: its head's radius (its glow's, twice that)
+COMET_FADE = 0.25           # seconds it takes to fade in, and out at the end of its run
+COMET_HIGH = (60, 380)      # it starts this many pixels above the horizon...
+COMET_DIVE = (0.15, 0.6)    # ...and dives this steeply (drop per pixel across)
+COMET_SINK = 80             # pixels above the horizon over which it fades out, diving into it
+# Colours: a white-hot head over a tail in one of the aurora's colours (see AURORA_COLS).
+
 # ------------------------------------------------------------------- aurora
-AURORA_STEP = 6             # pixels between two columns of the aurora's curtain
+AURORA_STEP = 8             # pixels between two columns of the aurora's curtain
 AURORA_LOW = 45             # pixels above the horizon of the curtain's lower edge, on average...
 AURORA_TALL = 230           # ...and its height, on average (both wave along it and with time)
 # Its colours: pure, in rainbow order (red, yellow, green, cyan, blue, magenta, then red
@@ -64,13 +77,62 @@ BULB_WALLS = [s for s in range(SIDES) if abs(SIDE_MID[s]) >= FLOOR_A]   # none o
 
 
 class Sky:
-    """The fireworks going on: the rockets up, each a launch time, a place in the backdrop,
-    a height, a size and colours. Kept from frame to frame, with its own random numbers."""
+    """The fireworks and comets going on: the rockets up, each a launch time, a place in the
+    backdrop, a height, a size and colours, and the comets flying. Kept from frame to frame,
+    with its own random numbers."""
 
     def __init__(self):
         self.rng = random.Random(1)
         self.shells = []
         self.next_t = None      # game time the next rocket goes up
+        self.comet_list = []
+        self.comet_t = None     # game time the next comet comes
+
+    def comets(self, r, pano, heading, t):
+        """Comets streaking across the sky of backdrop pano for renderer r, each a white-hot
+        head trailing a long tail of colour that thins and fades behind it."""
+        rng = self.rng
+        if self.comet_t is None or self.comet_t > t + COMET_GAP[1]:   # a new race: start afresh
+            self.comet_list, self.comet_t = [], t
+        ahead = heading * pano.ppu
+        k = r.focal / 600.0
+        while self.comet_t <= t:
+            side = rng.choice((-1, 1))              # flying left to right, or right to left
+            self.comet_list.append((self.comet_t, ahead, -side * rng.uniform(0.2, 0.7) * r.w,
+                                    rng.uniform(*COMET_HIGH) * k, side * rng.uniform(*COMET_SPEED) * k,
+                                    rng.uniform(*COMET_DIVE), rng.uniform(*COMET_TAIL) * k,
+                                    rng.uniform(*COMET_LIFE), rng.choice(AURORA_COLS)))
+            self.comet_t += rng.uniform(*COMET_GAP)
+        self.comet_list = [c for c in self.comet_list if t - c[0] < c[7]]
+        sky = pano.top
+        cr, sr, pcx, pcy = r.cr, r.sr, r.pcx, r.pcy
+        scr = r.screen
+
+        def at(x, y):                               # off the vanishing point, rolled with the view
+            return pcx + x * cr - y * sr, pcy + x * sr + y * cr
+
+        for t0, ahead0, x0, high, vx, dive, tail, life, col in self.comet_list:
+            age = t - t0
+            turned = (ahead - ahead0 + pano.w / 2) % pano.w - pano.w / 2
+            x = x0 + vx * age - SHELL_FOLLOW * turned
+            y = r.rise - high + abs(vx) * dive * age
+            show = min(1.0, age / COMET_FADE, (life - age) / COMET_FADE)
+            show *= max(0.0, min(1.0, (r.rise - y) / COMET_SINK))   # it burns out at the horizon
+            if show <= 0:
+                continue
+            # The tail: back along its path, in pieces thinning and fading into the sky.
+            norm = math.hypot(vx, abs(vx) * dive)
+            ux, uy = -vx / norm, -abs(vx) * dive / norm
+            prev = (x, y)
+            for j in range(1, COMET_PIECES + 1):
+                f = j / COMET_PIECES
+                cur = (x + ux * tail * f, y + uy * tail * f)
+                c = mix(sky, mix((255, 255, 255), col, min(1.0, f * 3)), show * (1 - f) ** 0.8)
+                pygame.draw.line(scr, c, at(*prev), at(*cur), max(1, round(COMET_HEAD * 1.6 * (1 - f) * k)))
+                prev = cur
+            head = at(x, y)
+            pygame.draw.circle(scr, mix(sky, col, 0.8 * show), head, COMET_HEAD * 2 * k)
+            pygame.draw.circle(scr, mix(sky, (255, 255, 255), show), head, COMET_HEAD * k)
 
     def fireworks(self, r, pano, heading, t):
         """Launch rockets as they are due, and draw them for renderer r over backdrop pano."""
@@ -157,20 +219,34 @@ def aurora(r, pano, heading, t):
         cols.append((x, r.rise - base, height, glow, hue))
         x += AURORA_STEP
     scr = r.screen
-    n, m = len(AURORA_BANDS), len(AURORA_COLS)
+    m = len(AURORA_COLS)
     for (x0, y0, h0, g0, hue), (x1, y1, h1, g1, _) in zip(cols, cols[1:]):
         g = (g0 + g1) / 2
         if g < 0.05:
             continue
         base = mix(AURORA_COLS[int(hue)], AURORA_COLS[(int(hue) + 1) % m], hue - int(hue))
-        for b, (white, strength) in enumerate(AURORA_BANDS):
+        for f0, f1, white, strength in _AURORA_SPANS:
             c = mix(base, (255, 255, 255), white)
-            f0, f1 = b / n, (b + 1) / n
             quad = ((x0, y0 - h0 * f0), (x1, y1 - h1 * f0), (x1, y1 - h1 * f1), (x0, y0 - h0 * f1))
             up = min(1.0, (r.rise - quad[0][1]) / (r.h * 0.6))
             sky = mix(haze, top, up)                # roughly the sky's colour behind it
             pts = [(pcx + qx * cr - qy * sr, pcy + qx * sr + qy * cr) for qx, qy in quad]
             pygame.draw.polygon(scr, mix(sky, c, g * strength), pts)
+
+
+def _spans(bands):
+    """The aurora's bands as (bottom, top, white, strength), bottom and top shares of its
+    height, with neighbours alike merged into one: fewer polygons to draw."""
+    n, out = len(bands), []
+    for b, (white, strength) in enumerate(bands):
+        if out and out[-1][2:] == (white, strength):
+            out[-1] = (out[-1][0], (b + 1) / n, white, strength)
+        else:
+            out.append((b / n, (b + 1) / n, white, strength))
+    return out
+
+
+_AURORA_SPANS = _spans(AURORA_BANDS)
 
 
 def bulbs(r, si, ring, fog):
