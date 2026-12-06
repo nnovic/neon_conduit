@@ -61,6 +61,14 @@ GAP_PLACES = 2                  # a ring with a gap leaves this many places of i
 HOME_RATE = 1.2                 # a suicidal stinger steers for the sled this fast round the tube
                                 # (radians a second; the sled swerves up to about 4.6)
 EXTRAS = {"gap": "rings with a gap", "suicidal": "stingers homing in"}  # the editor's notes
+# How hard a pack is, for the drone editor's rating (see rate): rough weights, a judgement
+# of what the racer has to do, not measured.
+RATE_CROWD = 1.3                # a ring's difficulty grows as its size to this power: the more
+                                # stingers, the narrower the room between them to slip through
+RATE_IN_TURN = 0.8              # one after the other: time to shoot each as it comes
+RATE_GAP = 0.4                  # an escape route takes this share of a ring's difficulty away
+RATE_SUICIDAL = 0.8             # a suicidal stinger is this much harder than a plain one (it
+                                # closes the room left round it, so it has to be shot)
 
 
 def setup(o, rng):
@@ -89,6 +97,17 @@ def pack(pattern, size, rng=random, gap=0.0, suicidal=0.0):
     slots = [i for i in range(places) if i not in empty]
     return [{"slot": s, "ring": places, "delay": k * wait, "suicidal": rng.random() < suicidal}
             for k, s in enumerate(slots)]
+
+
+def rate(pattern, size, gap=0.0, suicidal=0.0):
+    """How hard a pack is (no unit: only compared with others), gap and suicidal being the
+    chances (0 .. 1) of a gap and of each stinger being suicidal."""
+    r = size ** RATE_CROWD * (1 + RATE_SUICIDAL * suicidal)
+    if pattern == "ring in turn":
+        r *= RATE_IN_TURN
+    if size >= 2:                               # a lone stinger has no ring to leave a gap in
+        r *= 1 - RATE_GAP * gap
+    return r
 
 
 def ring_angle(o, base, game):

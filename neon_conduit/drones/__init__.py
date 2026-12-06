@@ -36,6 +36,9 @@
     pack_size(pattern, gate)
                    (optional) how many drones in a pack of that pattern, gate: the gates
                    passed so far (0 in a level), when no difficulty level says
+    rate(pattern, size, **extras)
+                   (optional) how hard such a pack is (no unit, only compared): the drone
+                   editor's difficulty rating
     EXTRAS         (optional) {name: what it does}: chances (in %) a difficulty level sets
                    for it besides its patterns and sizes, given to pack() (0 .. 1)
     pack(pattern, size, rng, **extras)

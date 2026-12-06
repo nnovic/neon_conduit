@@ -88,6 +88,12 @@ kinds with levels it replaces `UNLOCK`'s gate; its weight still counts). For sti
   warning), once turned round to face the sled it steers for it, at `HOME_RATE` (1.2
   radians a second, where the sled swerves at up to about 4.6), instead of holding its place.
 
+The drone editor rates each level (100: the kind's default level) from the kind's
+optional `rate(pattern, size, **extras)`, averaged over the level's patterns and sizes.
+For stingers it is rough weights (`RATE_*`): a ring's size to the power 1.3, x0.8 one after
+the other, x(1 - 0.4 gap), x(1 + 0.8 suicidal). A judgement, not measured: retune them if a
+level plays harder or easier than its rating says.
+
 Without levels (a hand-made level's packs, or a kind with none), `drones.spawn()` takes a
 `size`, or the kind's `pack_size(pattern, gate)` decides: 6 stingers.
 
@@ -101,7 +107,7 @@ The random track never places a mine on its own.
 1. A module in `neon_conduit/drones/` with the interface described in `drones/__init__.py`:
    `UNLOCK`, `ARMOURED`, `setup`, `move`, `harmless`, `hit`, `draw`, and the optional
    `shootable`, `height`, `HALF_W`, `FLYING`, `SHADOW` / `shadow`, and `PACKS`,
-   `PACK_ODDS`, `pack_size`, `pack` (and `EXTRAS`, for its difficulty levels) if it comes in packs. Its tunable numbers are
+   `PACK_ODDS`, `pack_size`, `pack` (and `EXTRAS` and `rate`, for its difficulty levels) if it comes in packs. Its tunable numbers are
    named constants at the top, each with a comment giving its meaning and unit.
 2. Register it in `TYPES` and add its line to the list in that module's docstring (the
    drone viewer shows that line).

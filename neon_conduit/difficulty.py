@@ -130,15 +130,15 @@ def load(path=DIFFICULTY_FILE):
     return {name: _entry(name, raw.get(name)) for name in kinds()}
 
 
-def save(data, path=DIFFICULTY_FILE, parts=("levels", "plan"), removed=()):
+def save(data, path=DIFFICULTY_FILE, parts=("levels", "plan"), edits=()):
     """Write data to path. parts: what of it to write, the rest kept as the file has it, so
-    the two editors (levels, plan) can be open side by side. removed: (kind, level number)
-    of each level deleted since the file was read, in order: the plan kept from the file
-    follows them (see remove_level)."""
+    the two editors (levels, plan) can be open side by side. edits: (kind, what, level
+    number) of each level deleted or moved since the file was read, in order: the plan
+    kept from the file follows them (see renumber)."""
     on_disk = load(path)
-    for name, n in removed:
-        if name in on_disk and n <= len(on_disk[name]["levels"]):
-            remove_level(on_disk[name], n)
+    for name, what, n in edits:
+        if name in on_disk:
+            renumber(on_disk[name], what, n)
     for name, entry in data.items():
         for part in parts:
             on_disk[name][part] = entry[part]
@@ -156,6 +156,22 @@ def remove_level(entry, n):
     levels follow them down one number."""
     del entry["levels"][n - 1]
     entry["plan"] = [0 if k == n else k - 1 if k > n else k for k in entry["plan"]]
+
+
+def swap_levels(entry, n):
+    """Swap levels n and n + 1 (from 1) of entry: the plan's rows follow their levels."""
+    lv = entry["levels"]
+    lv[n - 1], lv[n] = lv[n], lv[n - 1]
+    entry["plan"] = [n + 1 if k == n else n if k == n + 1 else k for k in entry["plan"]]
+
+
+def renumber(entry, what, n):
+    """Apply one of the drone editor's edits to entry: "remove" level n, or "swap" levels
+    n and n + 1 (nothing if the entry has no such levels)."""
+    if what == "remove" and n <= len(entry["levels"]):
+        remove_level(entry, n)
+    elif what == "swap" and n + 1 <= len(entry["levels"]):
+        swap_levels(entry, n)
 
 
 LEVELS = None                   # the levels and plans in use: loaded on first need, or the editors'
@@ -199,6 +215,29 @@ def summary(lv):
         if k != "patterns" and v:
             parts.append("%s %d%%" % (k, v))
     return ", ".join(parts) or "nothing"
+
+
+def rating(name, lv):
+    """How hard level lv of drone kind name is, on average over its packs: 100 is the
+    kind's default level (its packs as they came before levels), 200 twice as hard. From
+    the kind's rate(pattern, size, **extras); None if it has none."""
+    from . import drones
+    m = drones.TYPES[name]
+    if not hasattr(m, "rate"):
+        return None
+
+    def mean(level):
+        pats = level["patterns"]
+        total = sum(p["odds"] for p in pats.values())
+        extras = {k: v / 100.0 for k, v in level.items() if k != "patterns"}
+        out = 0.0
+        for pattern, p in pats.items():
+            share = p["odds"] / total if total else (1.0 if pattern == next(iter(pats)) else 0.0)
+            sizes = range(p["min"], p["max"] + 1)
+            out += share * sum(m.rate(pattern, n, **extras) for n in sizes) / len(sizes)
+        return out
+
+    return 100.0 * mean(lv) / max(1e-9, mean(default_level(name)))
 
 
 def draw(lv, rng):

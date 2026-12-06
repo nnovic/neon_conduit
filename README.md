@@ -184,7 +184,13 @@ of stingers overtaking all at once, or one after the other), how often it comes 
 least and most stingers, and the chances that a ring has a gap (an escape route) and that
 each stinger is suicidal (drawn red, it steers for the sled once it has turned round).
 Click - / + to change a setting (Shift for ten steps), A adds a level (a copy of the chosen
-one), Delete removes it. Each level shows the gates it is planned on.
+one), Delete removes it, Shift+Up / Shift+Down moves the chosen level up or down the list
+(the Voyage plan's gates follow their levels). Each level shows the gates it is planned on, and a difficulty
+rating: 100 is the packs as they came before levels, 200 twice as hard, with how much harder
+(red) or easier (green) it is than the level above it; the chosen level is compared with
+the levels on both sides. The rating is a rough estimate from weights in the drone's module
+(more stingers are harder, one after the other easier, a gap easier, suicidal harder), not a
+measurement.
 On the right, packs drawn from the chosen level come at the sled, one after the other
 (R for a new one, T to see them in a tube or on a road). Ctrl+S saves
 `neon_conduit/difficulty.json`, which [`neon_conduit/difficulty.py`](neon_conduit/difficulty.py)
