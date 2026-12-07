@@ -42,9 +42,12 @@
     EXTRAS         (optional) {name: what it does}: settings a difficulty level has for it
                    besides its pattern and sizes, given to pack(): chances (in %, given
                    as 0 .. 1), or numbers for those in COUNTS
-    COUNTS, count_max(extra, least)
-                   (optional) the EXTRAS that are numbers, from 0 to count_max for a level
-                   of `least` drones at least
+    COUNTS, count_max(extra, size)
+                   (optional) the EXTRAS that are numbers, from 0 to count_max for a pack
+                   of that size (in a tube)
+    size_for(spacing, track=None, z=0)
+                   (with difficulty levels) how many drones a pack has with `spacing`
+                   metres between them, placed at depth z of track (None: in a tube)
     pack(pattern, size, rng, **extras)
                    (optional) the members of a pack of that pattern and size: a list of
                    settings for new(), one per drone (where it goes in the pack, when it
@@ -107,19 +110,20 @@ def pack_blurb(name, pattern):
     return (getattr(TYPES[name], "PACKS", None) or {}).get(pattern, "")
 
 
-def spawn(name, z, rng, pattern=None, size=None, gate=0, level=None):
+def spawn(name, z, rng, pattern=None, size=None, gate=0, level=None, track=None):
     """The drones of a pack of type name at depth z, in that pattern; None: as the type's
     difficulty level at gate (the gates passed so far) draws it (difficulty.py), or else
     picked at random with its PACK_ODDS, or alone if it has none. size: how many drones in
     the pack; None: as the level draws it, or else as the type's pack_size says for gate.
-    level: a difficulty level to draw the pack from instead of the one at gate."""
+    level: a difficulty level to draw the pack from instead of the one at gate. track: the
+    track the pack is placed on (None: as in a tube), which a level's spacing sizes it for."""
     m = TYPES[name]
     odds = getattr(m, "PACK_ODDS", None)
     extras = {}
     if pattern is None and odds:
         level = level or difficulty.level(name, gate)
     if pattern is None and level:
-        pattern, drawn, extras = difficulty.draw(name, level, rng)
+        pattern, drawn, extras = difficulty.draw(name, level, rng, track, z)
         size = drawn if size is None else size
     if pattern is None and odds:
         r = rng.uniform(0, sum(odds.values()))

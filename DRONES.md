@@ -77,15 +77,20 @@ takes to overtake, hold ahead and be passed (both in track.py).
 
 On the random track, packs follow the kind's **difficulty levels** (`edit_drones.py`,
 saved in `difficulty.json`, read by `difficulty.py`): each level sets one pattern
-(the odds above no longer count) and its least and most drones, plus the kind's `EXTRAS`, chances
-given to its `pack()`. Which level comes on which gates is the **Voyage plan**
+(the odds above no longer count) and its **spacing**, the metres between neighbours, plus
+the kind's `EXTRAS`, given to its `pack()`. The spacing, not a number of drones, so a pack
+suits where it forms: the kind's `size_for(spacing, track, z)` works out how many drones
+fit there (a stinger ring: the tube's whole wall, about 61 m round, or across a road's
+floor: 6 stingers in a tube at 10 m, 1 to 3 on a road). A ring under 3 places has no gap. Which level comes on which gates is the **Voyage plan**
 (`edit_voyage.py`, a calendar); on gates it leaves empty, that kind doesn't come at all (for
 kinds with levels it replaces `UNLOCK`'s gate; its weight still counts). For stingers:
-- **gap** (a number, in the module's `COUNTS`, from 0 to half the level's Least,
+- **gap** (a number, in the module's `COUNTS`, from 0 to half the ring in a tube,
   `count_max`): 0, no gap; else the ring has an escape route, one of its places left empty,
   that many places from the one on the sled's line, either side at random (1: a short
   swerve away; half the ring: straight overhead). The ring keeps its size, so it has one
-  stinger less;
+  stinger less. A smaller ring (on a road) has it as far as it goes. On a road the ring's
+  first place is the one nearest the sled, and the ring is turned over if that keeps the
+  gap on the road;
 - **suicidal**: each stinger's chance to be suicidal: drawn red from the start (fair
   warning), once turned round to face the sled it steers for it, at `HOME_RATE` (1.2
   radians a second, where the sled swerves at up to about 4.6), instead of holding its place.
@@ -109,7 +114,7 @@ The random track never places a mine on its own.
 1. A module in `neon_conduit/drones/` with the interface described in `drones/__init__.py`:
    `UNLOCK`, `ARMOURED`, `setup`, `move`, `harmless`, `hit`, `draw`, and the optional
    `shootable`, `height`, `HALF_W`, `FLYING`, `SHADOW` / `shadow`, and `PACKS`,
-   `PACK_ODDS`, `pack_size`, `pack` (and `EXTRAS`, `COUNTS` / `count_max` and `rate`, for its difficulty levels) if it comes in packs. Its tunable numbers are
+   `PACK_ODDS`, `pack_size`, `pack` (and `size_for`, `EXTRAS`, `COUNTS` / `count_max` and `rate`, for its difficulty levels) if it comes in packs. Its tunable numbers are
    named constants at the top, each with a comment giving its meaning and unit.
 2. Register it in `TYPES` and add its line to the list in that module's docstring (the
    drone viewer shows that line).

@@ -6,8 +6,9 @@ preview of the packs a level brings.
 On the left, the kinds of drone: those that come in packs have difficulty levels (only
 stingers for now). In the middle, the chosen kind's levels (Level 1, Level 2...: when
 each comes in Voyage is planned with edit_voyage.py, a calendar) and the settings of the
-chosen level: its pack pattern (one per level), its least and most drones, and the kind's
-extras (a ring's gap: how many places from the sled's line, up to half the Least, 0 for
+chosen level: its pack pattern (one per level), its spacing (metres between neighbours:
+how many drones that makes, many round a tube, few across a road), and the kind's
+extras (a ring's gap: how many places from the sled's line, up to half the ring, 0 for
 none; suicidal stingers: a chance in percent). Each level is rated
 (difficulty.rating: 100 for the packs as they came before levels) and compared with its
 neighbours. On the right, packs drawn from that level come at the sled, one after the other.
@@ -15,7 +16,7 @@ neighbours. On the right, packs drawn from that level come at the sled, one afte
     click - / +    change a setting (Shift: ten times as much); the wheel over it too
     click a choice the level's pack pattern
     Up / Down      the level before / after;  Shift+Up / Down  move the chosen level up / down
-    A              add a level (a copy of the chosen one); Delete removes it
+    A              add a level (a copy of the chosen one, below it); Delete removes it
     R              a new pack in the preview;  T  the preview's surroundings: tube or ground
     Ctrl+Z         undo;  Ctrl+S  save;  Esc  quit (twice if there are unsaved changes)
 """
@@ -28,7 +29,7 @@ import pygame
 
 from . import difficulty, drones
 from .audio import Silent
-from .config import DIFFICULTY_FILE, PLAYER_D, SEG
+from .config import DIFFICULTY_FILE, FLOOR_HW, PLAYER_D, SEG, WIDE_HW
 from .editor import ACCENT, BG, DIM, LINE, PANEL, TEXT, WARN, Button
 from .game import Controls, Game
 from .level import Level, new_section
@@ -102,6 +103,18 @@ class Choice:
         return True
 
 
+class _Road:
+    """A stand-in track that is a ground-level road of half-width hw everywhere: for how
+    many drones a spacing makes there."""
+
+    def __init__(self, hw):
+        self.open = [True]
+        self.hw = hw
+
+    def hw_at(self, z):
+        return self.hw
+
+
 class DroneEditor:
     def __init__(self, path=DIFFICULTY_FILE):
         pygame.init()
@@ -113,8 +126,8 @@ class DroneEditor:
         self.big = pygame.font.Font(None, 32)
         self.path = path
         self.levels = difficulty.load(path)
-        self.edits = []                 # (kind, "remove" / "swap", level number) since the last
-                                        # save: the plan on disk is renumbered to match
+        self.edits = []                 # (kind, "insert" / "remove" / "swap", level number) since
+                                        # the last save: the plan on disk is renumbered to match
         self.mtime = os.path.getmtime(path) if os.path.exists(path) else 0
         self.reload_t = 0.0
         self.kinds = list(drones.TYPES)
@@ -220,12 +233,15 @@ class DroneEditor:
         return "%+d %%" % round(d), HARDER if d > 0 else EASIER
 
     def add_level(self):
-        """A new level at the end of the list, a copy of the chosen one (not used in Voyage
-        until the plan says so: edit_voyage.py)."""
+        """A new level right below the chosen one, a copy of it, and chosen in its turn (not
+        used in Voyage until the plan says so: edit_voyage.py). The levels after it go down
+        one number; the plan's gates follow them."""
         self.change()
-        self.cur_levels.append(copy.deepcopy(self.cur))
-        self.select_level(len(self.cur_levels) - 1)
-        self.say("Level %d added: plan it with edit_voyage.py" % len(self.cur_levels))
+        n = self.sel + 2
+        difficulty.insert_level(self.entry, n, copy.deepcopy(self.cur))
+        self.edits.append((self.kind_name, "insert", n))
+        self.select_level(n - 1)
+        self.say("Level %d added: plan it with edit_voyage.py" % n)
 
     def delete_level(self):
         lv = self.cur_levels
@@ -251,9 +267,16 @@ class DroneEditor:
         self.select_level(j)
         self.say("Level %d is now Level %d (its gates in the plan follow it)" % (i + 1, j + 1))
 
+    def sizes(self, m, lv):
+        """How many drones a pack at level lv has, in words: in a tube, and on roads from the
+        narrowest to the widest."""
+        tube = m.size_for(lv["spacing"])
+        road = sorted({m.size_for(lv["spacing"], _Road(hw)) for hw in (FLOOR_HW, WIDE_HW[1])})
+        return "tube %d, road %s" % (tube, "-".join("%d" % n for n in road))
+
     def steppers(self):
-        """The settings of the chosen level: its pattern (a Choice), least and most drones
-        and the kind's extras (Steppers), down the column."""
+        """The settings of the chosen level: its pattern (a Choice), spacing and the kind's
+        extras (Steppers), down the column."""
         lv = self.cur
         if lv is None:
             return []
@@ -267,26 +290,20 @@ class DroneEditor:
 
         m = drones.TYPES[self.kind_name]
 
-        def size_setter(p, key):
-            def put(v):
-                self.change()
-                p[key] = v
-                if p["min"] > p["max"]:             # the other end follows
-                    p["max" if key == "min" else "min"] = v
-                for extra in getattr(m, "COUNTS", ()):   # counts within what Least allows
-                    p[extra] = min(p[extra], difficulty.extra_max(m, extra, p))
-            return put
+        def space(v):
+            self.change()
+            lv["spacing"] = v
+            for extra in getattr(m, "COUNTS", ()):  # counts within what the ring allows
+                lv[extra] = min(lv[extra], difficulty.extra_max(m, extra, lv))
 
         def pick(v):
             setter(lv, "pattern")(v)
             self.new_pack()                         # show the new pattern straight away
         out.append(Choice("Pattern", m.PACK_ODDS, lambda: lv["pattern"], pick))
-        out.append(Stepper("Least", lambda: lv["min"], size_setter(lv, "min"), 1, difficulty.SIZE_MAX,
-                           note="drones"))
-        out.append(Stepper("Most", lambda: lv["max"], size_setter(lv, "max"), 1, difficulty.SIZE_MAX,
-                           note="drones"))
+        out.append(Stepper("Spacing", lambda: lv["spacing"], space, *difficulty.SPACING, fmt="%d m",
+                           note=self.sizes(m, lv)))
         for name, blurb in getattr(m, "EXTRAS", {}).items():
-            if difficulty.counted(m, name):         # a number, up to what Least allows
+            if difficulty.counted(m, name):         # a number, up to what the ring allows
                 out.append(Stepper(name.capitalize(), lambda name=name: lv[name], setter(lv, name),
                                    0, difficulty.extra_max(m, name, lv), note=blurb))
             else:                                   # a chance, in %
@@ -353,7 +370,7 @@ class DroneEditor:
             return
         self.packs_made += 1
         rng = random.Random(self.packs_made)
-        self.pack = drones.spawn(self.kind_name, g.sled_z + PACK_AHEAD, rng, level=self.cur)
+        self.pack = drones.spawn(self.kind_name, g.sled_z + PACK_AHEAD, rng, level=self.cur, track=g.track)
         g.track.objects = list(self.pack)
         self.caption = self.describe(self.pack)
 
@@ -365,7 +382,7 @@ class DroneEditor:
         if o.get("slot") is None:
             return "one %s alone" % self.kind_name
         words = ["ring in turn" if any(m.get("delay", 0) > 0 for m in pack) else "ring",
-                 "%d %ss" % (len(pack), self.kind_name)]
+                 "%d %s%s" % (len(pack), self.kind_name, "s" if len(pack) > 1 else "")]
         if o["ring"] > len(pack):
             empty = (set(range(o["ring"])) - {m["slot"] for m in pack}).pop()
             words.append("a gap %d away" % min(empty, o["ring"] - empty))

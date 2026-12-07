@@ -5,11 +5,14 @@ front of the guns. Once well past, it cuts across onto the sled's line, turning 
 as it goes to face the sled, and slows down, to be caught up with: from then on it crashes
 the sled; shoot it (one shot) or steer round it.
 
-Stingers usually come in packs (PACKS). A ring is a number of stingers (pack_size) evenly round the tube (one
+Stingers usually come in packs (PACKS). A ring is a number of stingers evenly round the tube (one
 on the sled's line, as it was when the pack set off), overtaking all at once or one after
 the other; each keeps its place in the ring instead of cutting across, turns round there
 and slows down: the sled meets a ring of stingers facing it, to shoot or slip between. On
-an outdoor run, with no tube to go round, the ring is spread across the floor instead.
+a ground-level run, with no tube to go round, the ring is spread across the floor instead
+(still one on the sled's line). A difficulty level sets the room between neighbours (its
+spacing, in metres): how many stingers make the ring depends on where it forms, many round
+a tube, few across a narrow road (size_for).
 
 Difficulty levels (difficulty.py, edit_drones.py) can leave a gap in a ring, an escape
 route (EXTRAS "gap": 0 for none, else how many places from the sled's line one place of
@@ -21,8 +24,8 @@ import random
 
 import pygame
 
-from ..config import SEG
-from ..geometry import floor_limit
+from ..config import FLOOR_Y, SEG
+from ..geometry import PERIMETER, floor_limit
 from ..palette import mix
 
 ARMOURED = False                # shots down it
@@ -54,7 +57,7 @@ PACKS = {"single": "one stinger alone",
          "ring": "a ring round the tube, overtaking all at once",
          "ring in turn": "the same ring, overtaking one after the other"}
 PACK_ODDS = {"ring": 0.5, "ring in turn": 0.5}   # the random track: always a pack, never alone
-RING = 6                        # stingers in a ring, for now (see pack_size)
+RING = 6                        # stingers in a ring without a difficulty level (see pack_size)
 RING_GAP = 0.4                  # in turn: seconds between one setting off and the next
 HOME_RATE = 1.2                 # a suicidal stinger steers for the sled this fast round the tube
                                 # (radians a second; the sled swerves up to about 4.6)
@@ -75,7 +78,24 @@ RATE_SUICIDAL = 0.8             # a suicidal stinger is this much harder than a 
 def setup(o, rng):
     # Out of play until the sled reaches its z, then after `delay` seconds; `slot`: its
     # place in a ring (None: a lone stinger)
-    o.update(v=0.0, phase="wait", delay=0.0, slot=None, suicidal=False)
+    # `home`: where it was placed, which decides how its ring is laid out (see ring_angle)
+    o.update(v=0.0, phase="wait", delay=0.0, slot=None, suicidal=False, home=o["z"])
+
+
+def size_for(spacing, track=None, z=0.0):
+    """How many places a ring has with `spacing` metres between neighbours, where it forms:
+    at depth z of track (None: in a tube). Round a tube, its whole wall; on a ground-level
+    run, across its floor (see ring_angle)."""
+    if track is not None and track.open[int(z // SEG)]:
+        length = 2 * _half_floor(track.hw_at(z))
+    else:
+        length = PERIMETER
+    return max(1, int(round(length / max(1e-6, spacing))))
+
+
+def _half_floor(hw):
+    """Half the width of a floor of half-width hw that a ring is spread across (metres)."""
+    return FLOOR_Y * math.tan(floor_limit(1.0, hw))
 
 
 def pack_size(pattern, gate):
@@ -84,10 +104,11 @@ def pack_size(pattern, gate):
     return RING
 
 
-def count_max(extra, least):
-    """The most a count extra can be at a level of `least` stingers at least: a gap at most
-    half the ring away from the sled's line (beyond, it comes back round the other side)."""
-    return least // 2
+def count_max(extra, size):
+    """The most a count extra can be for a ring of `size` places (round a tube): a gap at
+    most half the ring away from the sled's line (beyond, it comes back round the other
+    side). A smaller ring (on a road) has its gap brought that much nearer."""
+    return size // 2
 
 
 def pack(pattern, size, rng=random, gap=0, suicidal=0.0):
@@ -97,11 +118,14 @@ def pack(pattern, size, rng=random, gap=0, suicidal=0.0):
     one stinger less); suicidal: each stinger's chance to be suicidal (0 .. 1)."""
     places = size
     empty = ()
-    if 1 <= gap <= places // 2:
+    gap = min(gap, places // 2) if places >= 3 else 0   # too small a ring for it: as far as it
+                                                        # goes; under 3 places, none
+    if gap >= 1:
         empty = (gap * rng.choice((-1, 1))) % places,
     wait = RING_GAP if pattern == "ring in turn" else 0.0
     slots = [i for i in range(places) if i not in empty]
-    return [{"slot": s, "ring": places, "delay": k * wait, "suicidal": rng.random() < suicidal}
+    hole = empty[0] if empty else None
+    return [{"slot": s, "ring": places, "hole": hole, "delay": k * wait, "suicidal": rng.random() < suicidal}
             for k, s in enumerate(slots)]
 
 
@@ -109,7 +133,7 @@ def rate(pattern, size, gap=0, suicidal=0.0):
     """How hard a pack is (no unit: only compared with others): a ring of size places, with
     a gap that many places from the sled's line (0: none), each stinger suicidal with that
     chance (0 .. 1)."""
-    gap = gap if 1 <= gap <= size // 2 else 0
+    gap = min(gap, size // 2) if size >= 3 else 0   # as pack() has it
     r = (size - 1 if gap else size) ** RATE_CROWD * (1 + RATE_SUICIDAL * suicidal)
     if pattern == "ring in turn":
         r *= RATE_IN_TURN
@@ -120,11 +144,24 @@ def rate(pattern, size, gap=0, suicidal=0.0):
 
 def ring_angle(o, base, game):
     """Where round the tube ring member o flies: its place in the ring, the first one at
-    angle base. Outdoors, its place spread evenly across the floor."""
+    angle base. On a ground-level run (where the pack was placed), its place among n spread
+    evenly across the floor, the first one the nearest to angle base, the others counted
+    out from it either side (as round a tube: places past an edge come in at the other),
+    the ring turned over if that keeps its gap on the road, as far from the sled as asked."""
     i, n = o["slot"], o["ring"]
-    if game.track.open[int(o["z"] // SEG)]:
-        lim = floor_limit(1.0, game.track.hw_at(o["z"]))
-        return lim * (2 * (i + 0.5) / n - 1)
+    home = o.get("home", o["z"])
+    if game.track.open[int(home // SEG)]:
+        w = _half_floor(game.track.hw_at(home))
+        xs = [w * (2 * (k + 0.5) / n - 1) for k in range(n)]
+        sled = FLOOR_Y * math.tan(max(-1.4, min(1.4, base)))
+        first = min(range(n), key=lambda k: abs(xs[k] - sled))
+        def off(slot):
+            return slot if slot <= n // 2 else slot - n
+        side = 1
+        hole = o.get("hole")
+        if hole is not None and not 0 <= first + off(hole) < n:
+            side = -1
+        return math.atan(xs[(first + side * off(i)) % n] / FLOOR_Y)
     return math.remainder(base + 2 * math.pi * i / n, 2 * math.pi)
 
 

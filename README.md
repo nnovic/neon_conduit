@@ -180,11 +180,13 @@ python3 edit_drones.py
 Sets how the drones come on the random track (only stingers so far). Each drone has as
 many difficulty levels as you like, Level 1, Level 2...; when each comes in a Voyage is
 planned in the Voyage planner (below). A level sets its pack pattern (a ring
-of stingers overtaking all at once, or one after the other: click one), its least and
-most stingers, a ring's gap (an escape route: one stinger left out, that many places
-from the sled's line, up to half the Least; 0 for none) and the chance that each stinger is suicidal (drawn red, it steers for the sled once it has turned round).
+of stingers overtaking all at once, or one after the other: click one), its spacing
+(metres between neighbouring stingers: how many that makes depends on where the ring forms,
+many round a tube, few across a narrow road; the note beside it gives both), a ring's gap
+(an escape route: one stinger left out, that many places from the sled's line, up to half
+the ring; 0 for none) and the chance that each stinger is suicidal (drawn red, it steers for the sled once it has turned round).
 Click - / + to change a setting (Shift for ten steps), A adds a level (a copy of the chosen
-one), Delete removes it, Shift+Up / Shift+Down moves the chosen level up or down the list
+one, right below it, and chosen in its turn), Delete removes it, Shift+Up / Shift+Down moves the chosen level up or down the list
 (the Voyage plan's gates follow their levels). Each level shows the gates it is planned on, and a difficulty
 rating: 100 is the packs as they came before levels, 200 twice as hard, with how much harder
 (red) or easier (green) it is than the level above it; the chosen level is compared with

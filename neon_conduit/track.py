@@ -261,7 +261,7 @@ class Track:
                 k = start + j
                 if self.past_last_gate(k):
                     continue                        # the victory lap: no drones
-                pack = drones.spawn(drones.pick(rng, level), z, rng, gate=level)
+                pack = drones.spawn(drones.pick(rng, level), z, rng, gate=level, track=self)
                 if k < self.quiet_until or (len(pack) > 1 and k - self.last_drone < PACK_CLEAR_BEFORE):
                     continue
                 self.objects.extend(pack)
