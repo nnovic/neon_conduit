@@ -76,22 +76,24 @@ takes to overtake, hold ahead and be passed (both in track.py).
 | | ring in turn | the same ring, the stingers setting off one after the other, 0.4 s apart, going round the ring | 50 % |
 
 On the random track, packs follow the kind's **difficulty levels** (`edit_drones.py`,
-saved in `difficulty.json`, read by `difficulty.py`): each level sets each pattern's chance
-(replacing the odds above) and its least and most drones, plus the kind's `EXTRAS`, chances
+saved in `difficulty.json`, read by `difficulty.py`): each level sets one pattern
+(the odds above no longer count) and its least and most drones, plus the kind's `EXTRAS`, chances
 given to its `pack()`. Which level comes on which gates is the **Voyage plan**
 (`edit_voyage.py`, a calendar); on gates it leaves empty, that kind doesn't come at all (for
 kinds with levels it replaces `UNLOCK`'s gate; its weight still counts). For stingers:
-- **gap**: the chance that a ring has an escape route, `GAP_PLACES` (2) places side by side
-  left empty, never the one on the sled's line (the ring is laid out with that many more
-  places, so it keeps its number of stingers);
+- **gap** (a number, in the module's `COUNTS`, from 0 to half the level's Least,
+  `count_max`): 0, no gap; else the ring has an escape route, one of its places left empty,
+  that many places from the one on the sled's line, either side at random (1: a short
+  swerve away; half the ring: straight overhead). The ring keeps its size, so it has one
+  stinger less;
 - **suicidal**: each stinger's chance to be suicidal: drawn red from the start (fair
   warning), once turned round to face the sled it steers for it, at `HOME_RATE` (1.2
   radians a second, where the sled swerves at up to about 4.6), instead of holding its place.
 
-The drone editor rates each level (100: the kind's default level) from the kind's
-optional `rate(pattern, size, **extras)`, averaged over the level's patterns and sizes.
+The drone editor rates each level (100: its packs as they came before levels) from the kind's
+optional `rate(pattern, size, **extras)`, averaged over the level's sizes.
 For stingers it is rough weights (`RATE_*`): a ring's size to the power 1.3, x0.8 one after
-the other, x(1 - 0.4 gap), x(1 + 0.8 suicidal). A judgement, not measured: retune them if a
+the other, with a gap n places away one stinger less and x(1 - 0.4 / n), x(1 + 0.8 suicidal). A judgement, not measured: retune them if a
 level plays harder or easier than its rating says.
 
 Without levels (a hand-made level's packs, or a kind with none), `drones.spawn()` takes a
@@ -107,7 +109,7 @@ The random track never places a mine on its own.
 1. A module in `neon_conduit/drones/` with the interface described in `drones/__init__.py`:
    `UNLOCK`, `ARMOURED`, `setup`, `move`, `harmless`, `hit`, `draw`, and the optional
    `shootable`, `height`, `HALF_W`, `FLYING`, `SHADOW` / `shadow`, and `PACKS`,
-   `PACK_ODDS`, `pack_size`, `pack` (and `EXTRAS` and `rate`, for its difficulty levels) if it comes in packs. Its tunable numbers are
+   `PACK_ODDS`, `pack_size`, `pack` (and `EXTRAS`, `COUNTS` / `count_max` and `rate`, for its difficulty levels) if it comes in packs. Its tunable numbers are
    named constants at the top, each with a comment giving its meaning and unit.
 2. Register it in `TYPES` and add its line to the list in that module's docstring (the
    drone viewer shows that line).

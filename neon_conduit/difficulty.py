@@ -5,10 +5,10 @@ edit_voyage.py (a calendar) when it comes; both are saved in difficulty.json:
     {
       "stinger": {
         "levels": [                         Level 1, Level 2... what a pack is at each
-          {"patterns": {                    the pack patterns it comes in (the kind's PACK_ODDS)
-             "ring":         {"odds": 50, "min": 6, "max": 6},
-             "ring in turn": {"odds": 50, "min": 6, "max": 6}},
-           "gap": 0,                        the kind's extras (its EXTRAS): chances, in %
+          {"pattern": "ring",               its pack pattern (one of the kind's PACK_ODDS)
+           "min": 6, "max": 8,              its least and most drones
+           "gap": 1,                        the kind's extras (its EXTRAS): numbers (its
+                                            COUNTS, up to its count_max), or else chances in %
            "suicidal": 0},
           ...
         ],
@@ -21,10 +21,10 @@ edit_voyage.py (a calendar) when it comes; both are saved in difficulty.json:
 
 The plan's rows are Voyage's gates, 1 to VOYAGE_GATES: row N is the run up to gate N (with
 N - 1 gates passed). A level can be used on as many spans of gates as wanted; on a gate no
-span covers, that kind of drone doesn't come at all. A pack at a level comes in one of the
-patterns, picked by their odds (weights: shares of their total), with between min and max
-drones (both included). Each extra is a chance in percent the kind's pack() is given (a
-stinger ring's gap, each stinger's chance to be suicidal...).
+span covers, that kind of drone doesn't come at all. A pack at a level comes in the level's
+pattern, with between min and max drones (both included). Each extra is given to the kind's pack(): a number for its
+COUNTS (how many places from the sled's line a stinger ring's gap is, 0: none), else a
+chance in percent (each stinger's to be suicidal).
 
 Only kinds that come in packs (PACK_ODDS) have levels; the others come from their UNLOCK
 gate on. Hand-made levels place their packs as they are and use none of this.
@@ -36,6 +36,7 @@ from .config import DIFFICULTY_FILE, VOYAGE_GATES
 
 SIZE_MAX = 24                   # the most drones a pack can have
 ROWS = VOYAGE_GATES             # the plan's rows: Voyage's gates
+SHAPE = ("pattern", "min", "max")   # a level's own settings; the rest are the kind's extras
 
 
 def kinds():
@@ -45,15 +46,24 @@ def kinds():
 
 
 def default_level(name):
-    """A level for drone kind name: as its module brings packs without levels."""
+    """A level for drone kind name: its first pattern, as its module sizes packs without levels."""
     from . import drones
     m = drones.TYPES[name]
-    total = max(1e-9, sum(m.PACK_ODDS.values()))
-    pats = {}
-    for pattern, odds in m.PACK_ODDS.items():
-        n = m.pack_size(pattern, 0)
-        pats[pattern] = {"odds": int(round(odds * 100 / total)), "min": n, "max": n}
-    return {"patterns": pats, **{e: 0 for e in getattr(m, "EXTRAS", {})}}
+    pattern = next(iter(m.PACK_ODDS))
+    n = m.pack_size(pattern, 0)
+    return {"pattern": pattern, "min": n, "max": n,
+            **{e: 0 for e in getattr(m, "EXTRAS", {})}}
+
+
+def counted(m, extra):
+    """True if that extra of drone module m is a number (in its COUNTS), not a chance."""
+    return extra in getattr(m, "COUNTS", ())
+
+
+def extra_max(m, extra, lv):
+    """The most that extra of drone module m can be at level lv: its count_max for a
+    number, 100 for a chance in %."""
+    return m.count_max(extra, lv["min"]) if counted(m, extra) else 100
 
 
 def default_plan(name):
@@ -65,17 +75,24 @@ def default_plan(name):
 
 
 def clean_level(name, lv):
-    """Level lv of drone kind name with every setting there and in range."""
+    """Level lv of drone kind name with every setting there and in range. A level from
+    before one pattern per level (several, each with its odds) keeps the likeliest."""
     from . import drones
     m = drones.TYPES[name]
-    out = {"patterns": {}}
-    for pattern in m.PACK_ODDS:
-        p = lv.get("patterns", {}).get(pattern, {})
-        lo = max(1, min(SIZE_MAX, int(p.get("min", 1))))
-        hi = max(lo, min(SIZE_MAX, int(p.get("max", lo))))
-        out["patterns"][pattern] = {"odds": max(0, min(100, int(p.get("odds", 0)))), "min": lo, "max": hi}
+    p = lv
+    if "patterns" in lv:                            # the old format
+        pats = [(pt, q) for pt, q in lv["patterns"].items() if pt in m.PACK_ODDS]
+        pt, p = max(pats, key=lambda e: e[1].get("odds", 0)) if pats else (None, {})
+        p = dict(p, pattern=pt)
+    pattern = p.get("pattern") if p.get("pattern") in m.PACK_ODDS else next(iter(m.PACK_ODDS))
+    lo = max(1, min(SIZE_MAX, int(p.get("min", m.pack_size(pattern, 0)))))
+    hi = max(lo, min(SIZE_MAX, int(p.get("max", lo))))
+    out = {"pattern": pattern, "min": lo, "max": hi}
     for extra in getattr(m, "EXTRAS", {}):
-        out[extra] = max(0, min(100, int(lv.get(extra, 0))))
+        v = int(lv.get(extra, 0))
+        if counted(m, extra) and "pattern" not in lv:   # a chance in %, before counts: 1 if likely
+            v = int(v >= 50)
+        out[extra] = max(0, min(extra_max(m, extra, out), v))
     return out
 
 
@@ -204,55 +221,47 @@ def level(name, gate):
     return e["levels"][e["plan"][gate] - 1]
 
 
-def summary(lv):
-    """A level in a few words: its patterns' sizes and extras."""
-    parts = []
-    for pattern, p in lv["patterns"].items():
-        if p["odds"]:
-            size = "%d" % p["min"] if p["min"] == p["max"] else "%d-%d" % (p["min"], p["max"])
-            parts.append("%s %s" % (pattern, size))
-    for k, v in lv.items():
-        if k != "patterns" and v:
-            parts.append("%s %d%%" % (k, v))
-    return ", ".join(parts) or "nothing"
+def summary(name, lv):
+    """Level lv of drone kind name in a few words: its pattern, size and extras."""
+    from . import drones
+    m = drones.TYPES[name]
+    size = "%d" % lv["min"] if lv["min"] == lv["max"] else "%d-%d" % (lv["min"], lv["max"])
+    parts = ["%s %s" % (lv["pattern"], size)]
+    parts += [("%s %d" if counted(m, k) else "%s %d%%") % (k, v) for k, v in extras(lv).items() if v]
+    return ", ".join(parts)
+
+
+def extras(lv):
+    """Level lv's extras: {name: number, or chance in percent}."""
+    return {k: v for k, v in lv.items() if k not in SHAPE}
 
 
 def rating(name, lv):
-    """How hard level lv of drone kind name is, on average over its packs: 100 is the
-    kind's default level (its packs as they came before levels), 200 twice as hard. From
-    the kind's rate(pattern, size, **extras); None if it has none."""
+    """How hard level lv of drone kind name is, on average over its packs: 100 is the kind's
+    packs as they came before levels (its PACK_ODDS, sized by pack_size, no extras), 200
+    twice as hard. From the kind's rate(pattern, size, **extras); None if it has none."""
     from . import drones
     m = drones.TYPES[name]
     if not hasattr(m, "rate"):
         return None
-
-    def mean(level):
-        pats = level["patterns"]
-        total = sum(p["odds"] for p in pats.values())
-        extras = {k: v / 100.0 for k, v in level.items() if k != "patterns"}
-        out = 0.0
-        for pattern, p in pats.items():
-            share = p["odds"] / total if total else (1.0 if pattern == next(iter(pats)) else 0.0)
-            sizes = range(p["min"], p["max"] + 1)
-            out += share * sum(m.rate(pattern, n, **extras) for n in sizes) / len(sizes)
-        return out
-
-    return 100.0 * mean(lv) / max(1e-9, mean(default_level(name)))
+    chances = given(name, lv)
+    sizes = range(lv["min"], lv["max"] + 1)
+    mean = sum(m.rate(lv["pattern"], n, **chances) for n in sizes) / len(sizes)
+    total = max(1e-9, sum(m.PACK_ODDS.values()))
+    base = sum(w / total * m.rate(pt, m.pack_size(pt, 0)) for pt, w in m.PACK_ODDS.items())
+    return 100.0 * mean / max(1e-9, base)
 
 
-def draw(lv, rng):
-    """A pack at level lv: (pattern, size, extras), the pattern picked by its odds (the first
-    one if they are all 0), the size between its min and max, extras {name: chance 0..1}."""
-    pats = lv["patterns"]
-    total = sum(p["odds"] for p in pats.values())
-    pattern = next(iter(pats))
-    if total > 0:
-        r = rng.uniform(0, total)
-        for pattern, p in pats.items():
-            r -= p["odds"]
-            if r <= 0:
-                break
-    p = pats[pattern]
-    size = rng.randint(p["min"], p["max"])
-    extras = {k: v / 100.0 for k, v in lv.items() if k != "patterns"}
-    return pattern, size, extras
+def draw(name, lv, rng):
+    """A pack at level lv of drone kind name: (pattern, size, extras), the size between its
+    min and max, extras as pack() takes them (see given)."""
+    size = rng.randint(lv["min"], lv["max"])
+    return lv["pattern"], size, given(name, lv)
+
+
+def given(name, lv):
+    """Level lv's extras as drone kind name's pack() takes them: numbers as they are,
+    chances from percent to 0 .. 1."""
+    from . import drones
+    m = drones.TYPES[name]
+    return {k: v if counted(m, k) else v / 100.0 for k, v in extras(lv).items()}

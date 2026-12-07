@@ -431,7 +431,7 @@ class VoyageEditor:
                 self.text("gates %d-%d" % (a + 1, b + 1), (r.x + 12, top + 20), TEXT, font=self.small)
             levels = self.data[kind]["levels"]
             if r.bottom - top >= 54 and n <= len(levels):
-                words = difficulty.summary(levels[n - 1])
+                words = difficulty.summary(kind, levels[n - 1])
                 while self.small.size(words)[0] > r.w - 18 and len(words) > 4:
                     words = words[:-4] + "..."
                 self.text(words, (r.x + 12, top + 37), DIM, font=self.small)
@@ -452,7 +452,7 @@ class VoyageEditor:
             return where + "doesn't come"
         n = blk[2]
         levels = self.data[kind]["levels"]
-        return where + "Level %d: %s" % (n, difficulty.summary(levels[n - 1]) if n <= len(levels) else "?")
+        return where + "Level %d: %s" % (n, difficulty.summary(kind, levels[n - 1]) if n <= len(levels) else "?")
 
     def run(self, frames=None, screenshot=None, script=None):
         """script: {frame: function(editor)} to drive it in tests."""

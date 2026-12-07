@@ -39,8 +39,12 @@
     rate(pattern, size, **extras)
                    (optional) how hard such a pack is (no unit, only compared): the drone
                    editor's difficulty rating
-    EXTRAS         (optional) {name: what it does}: chances (in %) a difficulty level sets
-                   for it besides its patterns and sizes, given to pack() (0 .. 1)
+    EXTRAS         (optional) {name: what it does}: settings a difficulty level has for it
+                   besides its pattern and sizes, given to pack(): chances (in %, given
+                   as 0 .. 1), or numbers for those in COUNTS
+    COUNTS, count_max(extra, least)
+                   (optional) the EXTRAS that are numbers, from 0 to count_max for a level
+                   of `least` drones at least
     pack(pattern, size, rng, **extras)
                    (optional) the members of a pack of that pattern and size: a list of
                    settings for new(), one per drone (where it goes in the pack, when it
@@ -115,7 +119,7 @@ def spawn(name, z, rng, pattern=None, size=None, gate=0, level=None):
     if pattern is None and odds:
         level = level or difficulty.level(name, gate)
     if pattern is None and level:
-        pattern, drawn, extras = difficulty.draw(level, rng)
+        pattern, drawn, extras = difficulty.draw(name, level, rng)
         size = drawn if size is None else size
     if pattern is None and odds:
         r = rng.uniform(0, sum(odds.values()))

@@ -6,12 +6,14 @@ preview of the packs a level brings.
 On the left, the kinds of drone: those that come in packs have difficulty levels (only
 stingers for now). In the middle, the chosen kind's levels (Level 1, Level 2...: when
 each comes in Voyage is planned with edit_voyage.py, a calendar) and the settings of the
-chosen level: each pack pattern's chance and its least and most drones, and the kind's
-extras (a ring's gap, suicidal stingers), as chances in percent. Each level is rated
-(difficulty.rating: 100 for the kind's default level) and compared with its neighbours. On the right, packs drawn
-from that level come at the sled, one after the other.
+chosen level: its pack pattern (one per level), its least and most drones, and the kind's
+extras (a ring's gap: how many places from the sled's line, up to half the Least, 0 for
+none; suicidal stingers: a chance in percent). Each level is rated
+(difficulty.rating: 100 for the packs as they came before levels) and compared with its
+neighbours. On the right, packs drawn from that level come at the sled, one after the other.
 
     click - / +    change a setting (Shift: ten times as much); the wheel over it too
+    click a choice the level's pack pattern
     Up / Down      the level before / after;  Shift+Up / Down  move the chosen level up / down
     A              add a level (a copy of the chosen one); Delete removes it
     R              a new pack in the preview;  T  the preview's surroundings: tube or ground
@@ -71,6 +73,32 @@ class Stepper:
         if v == self.get():
             return False
         self.put(v)
+        return True
+
+
+class Choice:
+    """A setting picked among a few options, each a box to click (the wheel goes through
+    them): get() the chosen one, put(v) to choose."""
+
+    def __init__(self, label, options, get, put, note=None):
+        self.label, self.options, self.get, self.put = label, list(options), get, put
+        self.note = note
+        self.row = None
+        self.boxes = []                 # [(rect, option)]
+
+    def place(self, x, y, value_x, font):
+        self.row = pygame.Rect(x, y, LEVELS_W - (x - LEVELS_X) - 8, ROW_H)
+        self.boxes, bx = [], value_x
+        for o in self.options:
+            w = font.size(o)[0] + 16
+            self.boxes.append((pygame.Rect(bx, y + 2, w, STEP_BOX), o))
+            bx += w + 6
+
+    def nudge(self, d, big=False):
+        i = self.options.index(self.get()) + d
+        if not 0 <= i < len(self.options):
+            return False
+        self.put(self.options[i])
         return True
 
 
@@ -224,7 +252,8 @@ class DroneEditor:
         self.say("Level %d is now Level %d (its gates in the plan follow it)" % (i + 1, j + 1))
 
     def steppers(self):
-        """The settings of the chosen level, as steppers, laid out down the column."""
+        """The settings of the chosen level: its pattern (a Choice), least and most drones
+        and the kind's extras (Steppers), down the column."""
         lv = self.cur
         if lv is None:
             return []
@@ -236,45 +265,45 @@ class DroneEditor:
                 d[key] = v
             return put
 
+        m = drones.TYPES[self.kind_name]
+
         def size_setter(p, key):
             def put(v):
                 self.change()
                 p[key] = v
                 if p["min"] > p["max"]:             # the other end follows
                     p["max" if key == "min" else "min"] = v
+                for extra in getattr(m, "COUNTS", ()):   # counts within what Least allows
+                    p[extra] = min(p[extra], difficulty.extra_max(m, extra, p))
             return put
 
-        total = sum(p["odds"] for p in lv["patterns"].values())
-        for pattern, p in lv["patterns"].items():
-            share = "%d %% of packs" % round(100 * p["odds"] / total) if total else "-"
-            out.append((pattern, None))             # a heading: the pattern's name
-            out.append(("Chance", Stepper("Chance", lambda p=p: p["odds"], setter(p, "odds"), 0, 100, 5,
-                                          note=share)))
-            out.append(("Least", Stepper("Least", lambda p=p: p["min"], size_setter(p, "min"), 1,
-                                         difficulty.SIZE_MAX, note="drones")))
-            out.append(("Most", Stepper("Most", lambda p=p: p["max"], size_setter(p, "max"), 1,
-                                        difficulty.SIZE_MAX, note="drones")))
-        extras = getattr(drones.TYPES[self.kind_name], "EXTRAS", {})
-        if extras:
-            out.append(("extras", None))
-        for name, blurb in extras.items():
-            out.append((name, Stepper(name.capitalize(), lambda name=name: lv[name], setter(lv, name),
-                                      0, 100, 5, fmt="%d %%", note=blurb)))
+        def pick(v):
+            setter(lv, "pattern")(v)
+            self.new_pack()                         # show the new pattern straight away
+        out.append(Choice("Pattern", m.PACK_ODDS, lambda: lv["pattern"], pick))
+        out.append(Stepper("Least", lambda: lv["min"], size_setter(lv, "min"), 1, difficulty.SIZE_MAX,
+                           note="drones"))
+        out.append(Stepper("Most", lambda: lv["max"], size_setter(lv, "max"), 1, difficulty.SIZE_MAX,
+                           note="drones"))
+        for name, blurb in getattr(m, "EXTRAS", {}).items():
+            if difficulty.counted(m, name):         # a number, up to what Least allows
+                out.append(Stepper(name.capitalize(), lambda name=name: lv[name], setter(lv, name),
+                                   0, difficulty.extra_max(m, name, lv), note=blurb))
+            else:                                   # a chance, in %
+                out.append(Stepper(name.capitalize(), lambda name=name: lv[name], setter(lv, name),
+                                   0, 100, 5, fmt="%d %%", note=blurb))
         return out
 
     def layout(self):
-        """Steppers and headings with their places on screen: [(label, stepper or None, y)]."""
-        y = 52 + LEVEL_ROWS * ROW_H + 50 + ROW_H    # below the chosen level's rating
-        rows = []
-        for label, st in self.steppers():
-            if st is None:
-                y += 8
-                rows.append((label, None, y))
-                y += ROW_H
-                continue
-            st.place(LEVELS_X + 16, y, LEVELS_X + 130)
-            rows.append((label, st, y))
-            y += ROW_H
+        """The settings placed on screen, one a row below the chosen level's rating."""
+        y = 52 + LEVEL_ROWS * ROW_H + 50 + ROW_H + 8
+        rows = self.steppers()
+        for k, st in enumerate(rows):
+            if isinstance(st, Choice):
+                st.place(LEVELS_X + 16, y, LEVELS_X + 110, self.small)
+            else:
+                st.place(LEVELS_X + 16, y, LEVELS_X + 110)
+            y += ROW_H + (8 if k == 0 else 0)       # the pattern apart from the numbers
         return rows
 
     # ----------------------------------------------------------- the file
@@ -338,7 +367,8 @@ class DroneEditor:
         words = ["ring in turn" if any(m.get("delay", 0) > 0 for m in pack) else "ring",
                  "%d %ss" % (len(pack), self.kind_name)]
         if o["ring"] > len(pack):
-            words.append("with a gap")
+            empty = (set(range(o["ring"])) - {m["slot"] for m in pack}).pop()
+            words.append("a gap %d away" % min(empty, o["ring"] - empty))
         mad = sum(1 for m in pack if m.get("suicidal"))
         if mad:
             words.append("%d suicidal" % mad)
@@ -402,8 +432,8 @@ class DroneEditor:
         big = pygame.key.get_mods() & pygame.KMOD_SHIFT
         if ev.button in (4, 5):                     # the wheel: a setting, or the level list
             d = 1 if ev.button == 4 else -1
-            for _, st, _ in self.layout():
-                if st and st.row.collidepoint(pos):
+            for st in self.layout():
+                if st.row.collidepoint(pos):
                     st.nudge(d, big)
                     return
             if self.levels_rect().collidepoint(pos):
@@ -424,11 +454,16 @@ class DroneEditor:
         if self.levels_rect().collidepoint(pos):
             self.select_level(self.level_top + (pos[1] - 52) // ROW_H)
             return
-        for _, st, _ in self.layout():
-            if st and st.minus.collidepoint(pos):
+        for st in self.layout():
+            if isinstance(st, Choice):
+                for box, option in st.boxes:
+                    if box.collidepoint(pos) and option != st.get():
+                        st.put(option)
+                        return
+            elif st.minus.collidepoint(pos):
                 st.nudge(-1, big)
                 return
-            if st and st.plus.collidepoint(pos):
+            elif st.plus.collidepoint(pos):
                 st.nudge(1, big)
                 return
 
@@ -487,7 +522,8 @@ class DroneEditor:
             b.rect.y = by
         # The chosen level's settings.
         if self.cur is not None:
-            pygame.draw.rect(scr, PANEL, (x, by + 34, LEVELS_W - 8, H - by - 70), border_radius=6)
+            bottom = max([st.row.bottom for st in self.layout()] + [by + 70]) + 12
+            pygame.draw.rect(scr, PANEL, (x, by + 34, LEVELS_W - 8, bottom - by - 34), border_radius=6)
             rate = self.rating(self.sel)
             if rate is not None:
                 # How hard it is, against the levels just before and after it.
@@ -499,10 +535,17 @@ class DroneEditor:
                         cx = self.text("%s vs Level %d" % (words, j + 1) if "%" in words else
                                        "%s as Level %d" % (words, j + 1), (cx, by + 49), col,
                                        font=self.small).right + 14
-        for label, st, y in self.layout():
-            if st is None:
-                head = "Extras (chances)" if label == "extras" else "Pattern: %s" % label
-                self.text(head, (x + 8, y + 4), ACCENT)
+        for st in self.layout():
+            y = st.row.y
+            if isinstance(st, Choice):
+                self.text(st.label, (st.row.x, y + 4))
+                for box, option in st.boxes:
+                    on = option == st.get()
+                    pygame.draw.rect(scr, (48, 54, 88) if on else (36, 40, 66), box, border_radius=4)
+                    pygame.draw.rect(scr, ACCENT if on else LINE, box, 1, border_radius=4)
+                    self.text(option, box.center, TEXT if on else DIM, center=True, font=self.small)
+                if st.note:
+                    self.text(st.note, (st.boxes[-1][0].right + 10, y + 6), DIM, font=self.small)
                 continue
             self.text(st.label, (st.row.x, y + 4), TEXT if st.enabled else DIM)
             for box, sign in ((st.minus, "-"), (st.plus, "+")):

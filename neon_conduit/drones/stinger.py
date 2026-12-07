@@ -12,7 +12,8 @@ and slows down: the sled meets a ring of stingers facing it, to shoot or slip be
 an outdoor run, with no tube to go round, the ring is spread across the floor instead.
 
 Difficulty levels (difficulty.py, edit_drones.py) can leave a gap in a ring, an escape
-route (EXTRAS "gap"), and make stingers suicidal ("suicidal"): drawn red, once turned
+route (EXTRAS "gap": 0 for none, else how many places from the sled's line one place of
+the ring is left empty), and make stingers suicidal ("suicidal"): drawn red, once turned
 round to face the sled such a stinger steers for it instead of holding its line, though
 slower than the sled can swerve."""
 import math
@@ -55,18 +56,18 @@ PACKS = {"single": "one stinger alone",
 PACK_ODDS = {"ring": 0.5, "ring in turn": 0.5}   # the random track: always a pack, never alone
 RING = 6                        # stingers in a ring, for now (see pack_size)
 RING_GAP = 0.4                  # in turn: seconds between one setting off and the next
-GAP_PLACES = 2                  # a ring with a gap leaves this many places of it empty, side by
-                                # side (never the one on the sled's line): the ring is laid out
-                                # with that many more places, so it keeps its number of stingers
 HOME_RATE = 1.2                 # a suicidal stinger steers for the sled this fast round the tube
                                 # (radians a second; the sled swerves up to about 4.6)
-EXTRAS = {"gap": "rings with a gap", "suicidal": "stingers homing in"}  # the editor's notes
+EXTRAS = {"gap": "places away (0: none)", "suicidal": "stingers homing in"}
+COUNTS = ("gap",)               # extras that are a number (see count_max); the others, chances in %
 # How hard a pack is, for the drone editor's rating (see rate): rough weights, a judgement
 # of what the racer has to do, not measured.
 RATE_CROWD = 1.3                # a ring's difficulty grows as its size to this power: the more
                                 # stingers, the narrower the room between them to slip through
 RATE_IN_TURN = 0.8              # one after the other: time to shoot each as it comes
-RATE_GAP = 0.4                  # an escape route takes this share of a ring's difficulty away
+RATE_GAP = 0.4                  # an escape route next to the sled's line takes this share of a
+                                # ring's difficulty away (besides the stinger it leaves out); one
+                                # n places away, a share n times smaller
 RATE_SUICIDAL = 0.8             # a suicidal stinger is this much harder than a plain one (it
                                 # closes the room left round it, so it has to be shot)
 
@@ -83,30 +84,37 @@ def pack_size(pattern, gate):
     return RING
 
 
-def pack(pattern, size, rng=random, gap=0.0, suicidal=0.0):
-    """The members of a pack of `size` stingers: their places in the ring and, in turn,
-    when each sets off (going round the ring). gap: the chance (0 .. 1) that the ring has a
-    gap of GAP_PLACES empty places; suicidal: each stinger's chance to be suicidal."""
+def count_max(extra, least):
+    """The most a count extra can be at a level of `least` stingers at least: a gap at most
+    half the ring away from the sled's line (beyond, it comes back round the other side)."""
+    return least // 2
+
+
+def pack(pattern, size, rng=random, gap=0, suicidal=0.0):
+    """The members of a pack: a ring of `size` places, their places in it and, in turn, when
+    each sets off (going round the ring). gap: 0, or one place left empty, that many places
+    from the one on the sled's line, either side at random (an escape route; the ring has
+    one stinger less); suicidal: each stinger's chance to be suicidal (0 .. 1)."""
     places = size
     empty = ()
-    if size >= 2 and rng.random() < gap:
-        places = size + GAP_PLACES
-        start = rng.randint(1, places - GAP_PLACES)     # never the place on the sled's line
-        empty = range(start, start + GAP_PLACES)
+    if 1 <= gap <= places // 2:
+        empty = (gap * rng.choice((-1, 1))) % places,
     wait = RING_GAP if pattern == "ring in turn" else 0.0
     slots = [i for i in range(places) if i not in empty]
     return [{"slot": s, "ring": places, "delay": k * wait, "suicidal": rng.random() < suicidal}
             for k, s in enumerate(slots)]
 
 
-def rate(pattern, size, gap=0.0, suicidal=0.0):
-    """How hard a pack is (no unit: only compared with others), gap and suicidal being the
-    chances (0 .. 1) of a gap and of each stinger being suicidal."""
-    r = size ** RATE_CROWD * (1 + RATE_SUICIDAL * suicidal)
+def rate(pattern, size, gap=0, suicidal=0.0):
+    """How hard a pack is (no unit: only compared with others): a ring of size places, with
+    a gap that many places from the sled's line (0: none), each stinger suicidal with that
+    chance (0 .. 1)."""
+    gap = gap if 1 <= gap <= size // 2 else 0
+    r = (size - 1 if gap else size) ** RATE_CROWD * (1 + RATE_SUICIDAL * suicidal)
     if pattern == "ring in turn":
         r *= RATE_IN_TURN
-    if size >= 2:                               # a lone stinger has no ring to leave a gap in
-        r *= 1 - RATE_GAP * gap
+    if gap:
+        r *= 1 - RATE_GAP / gap                 # the farther the gap, the bigger the swerve to it
     return r
 
 

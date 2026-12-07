@@ -115,8 +115,8 @@ These were settled with the user; don't change them without asking.
   behind, unable to crash into the sled until it has gone past, though shots can down it
   any time; then cuts across ahead, 1 shot; in packs (never alone on the random track; a level may place one alone): a ring round the tube,
   all at once or one after the other 0.4 s apart, each holding its place in the ring and
-  turning round to face the sled; a ring may have a gap (2 places empty, never on the
-  sled's line) and stingers may be suicidal (red, homing in on the sled once turned round,
+  turning round to face the sled; a ring may have a gap (one place left empty,
+  a level's `gap` places from the sled's line, either side, 1 to half the Least, 0: none) and stingers may be suicidal (red, homing in on the sled once turned round,
   at most `HOME_RATE`, slower than the sled swerves)) and **chain** (3 linked pods in a
   line, flying straight forward on one line of the wall, no sway; 1 shot each, nearest
   first), **warden** (can't be shot: shots spark off it; dodge it, or boost through it
@@ -128,8 +128,8 @@ These were settled with the user; don't change them without asking.
 ### Drone difficulty
 - On the random track (Voyage), packs follow each drone kind's difficulty levels, saved in
   `neon_conduit/difficulty.json` (difficulty.py). Only stingers have them so far.
-  `edit_drones.py` defines what each level is (each pattern's chance and least / most
-  drones, the kind's `EXTRAS` as chances in percent: stinger `gap`, `suicidal`), with no
+  `edit_drones.py` defines what each level is (one pack pattern per level, its least / most
+  drones, the kind's `EXTRAS`: stinger `gap` a number of places, `suicidal` a chance in percent), with no
   gate. `edit_voyage.py`, a calendar (a column per drone, gates 1-100 down the page, blocks
   of levels to drag), plans which level comes on which gates: a level can be used on several
   spans; where no block is, that drone doesn't come at all (it replaces UNLOCK for kinds with
