@@ -28,8 +28,11 @@ a stinger ring round a tube, or across a road). Each extra is given to the kind'
 COUNTS (how many places from the sled's line a stinger ring's gap is, 0: none), else a
 chance in percent (each stinger's to be suicidal).
 
-Only kinds that come in packs (PACK_ODDS) have levels; the others come from their UNLOCK
-gate on. Hand-made levels place their packs as they are and use none of this.
+Every kind the random track brings (its UNLOCK not None: all but the mine) has levels. One
+that doesn't come in packs (no PACK_ODDS) has the lone pattern "single" for each, and no
+spacing: {"pattern": "single"}. Its Level 1 and the plan from its UNLOCK gate on, the
+defaults, are the kind as it came before levels. Hand-made levels place their packs as they
+are and use none of this.
 """
 import json
 import os
@@ -42,17 +45,30 @@ SHAPE = ("pattern", "spacing")  # a level's own settings; the rest are the kind'
 
 
 def kinds():
-    """The kinds of drone that have difficulty levels: those that come in packs."""
+    """The kinds of drone that have difficulty levels: all those the random track brings."""
     from . import drones
-    return [name for name, m in drones.TYPES.items() if getattr(m, "PACK_ODDS", None)]
+    return [name for name, m in drones.TYPES.items() if m.UNLOCK]
+
+
+def patterns(m):
+    """The patterns a level of drone module m can have: its PACK_ODDS, or "single" for a
+    kind that doesn't come in packs."""
+    return list(getattr(m, "PACK_ODDS", None) or ("single",))
+
+
+def spaced(m):
+    """True if levels of drone module m have a spacing (it comes in packs sized by it)."""
+    return hasattr(m, "size_for")
 
 
 def default_level(name):
     """A level for drone kind name: its first pattern, spaced as its module sizes packs
-    without levels (in a tube)."""
+    without levels (in a tube); a lone drone for a kind without packs."""
     from . import drones
     m = drones.TYPES[name]
-    pattern = next(iter(m.PACK_ODDS))
+    pattern = patterns(m)[0]
+    if not spaced(m):
+        return {"pattern": pattern}
     return {"pattern": pattern, "spacing": spacing_of(m.pack_size(pattern, 0)),
             **{e: 0 for e in getattr(m, "EXTRAS", {})}}
 
@@ -65,7 +81,7 @@ def spacing_of(size):
 
 def tube_size(m, lv):
     """How many drones a pack at level lv of drone module m has in a tube."""
-    return m.size_for(lv["spacing"])
+    return m.size_for(lv["spacing"]) if spaced(m) else 1
 
 
 def counted(m, extra):
@@ -94,10 +110,12 @@ def clean_level(name, lv):
     m = drones.TYPES[name]
     p = lv
     if "patterns" in lv:                            # the old format
-        pats = [(pt, q) for pt, q in lv["patterns"].items() if pt in m.PACK_ODDS]
+        pats = [(pt, q) for pt, q in lv["patterns"].items() if pt in patterns(m)]
         pt, p = max(pats, key=lambda e: e[1].get("odds", 0)) if pats else (None, {})
         p = dict(p, pattern=pt)
-    pattern = p.get("pattern") if p.get("pattern") in m.PACK_ODDS else next(iter(m.PACK_ODDS))
+    pattern = p.get("pattern") if p.get("pattern") in patterns(m) else patterns(m)[0]
+    if not spaced(m):                               # a lone drone: nothing else to set
+        return {"pattern": pattern}
     if "spacing" in p:
         spacing = int(p["spacing"])
     else:                                           # from before spacings: least and most drones
@@ -251,7 +269,7 @@ def summary(name, lv):
     """Level lv of drone kind name in a few words: its pattern, size and extras."""
     from . import drones
     m = drones.TYPES[name]
-    parts = ["%s %d m" % (lv["pattern"], lv["spacing"])]
+    parts = ["%s %d m" % (lv["pattern"], lv["spacing"]) if spaced(m) else "alone"]
     parts += [("%s %d" if counted(m, k) else "%s %d%%") % (k, v) for k, v in extras(lv).items() if v]
     return ", ".join(parts)
 
@@ -280,7 +298,8 @@ def draw(name, lv, rng, track=None, z=0.0):
     (pattern, size, extras), as many drones as the spacing fits there, extras as pack()
     takes them (see given)."""
     from . import drones
-    size = drones.TYPES[name].size_for(lv["spacing"], track, z)
+    m = drones.TYPES[name]
+    size = m.size_for(lv["spacing"], track, z) if spaced(m) else 1
     return lv["pattern"], size, given(name, lv)
 
 

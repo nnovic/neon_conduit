@@ -177,9 +177,11 @@ explains the format.
 python3 edit_drones.py
 ```
 
-Sets how the drones come on the random track (only stingers so far). Each drone has as
+Sets how the drones come on the random track: every drone it brings (all but the mine,
+which only haulers drop). Each drone has as
 many difficulty levels as you like, Level 1, Level 2...; when each comes in a Voyage is
-planned in the Voyage planner (below). A level sets its pack pattern (a ring
+planned in the Voyage planner (below). Wisps, chains, wardens and haulers come alone for
+now: their Level 1 is the pattern "single", with nothing more to set. A stinger level sets its pack pattern (a ring
 of stingers overtaking all at once, or one after the other: click one), its spacing
 (metres between neighbouring stingers: how many that makes depends on where the ring forms,
 many round a tube, few across a narrow road; the note beside it gives both), a ring's gap
@@ -211,8 +213,7 @@ where there is no block, that drone doesn't come. Drag in an empty part of a col
 a block (at the level picked at the top), drag a block to move it or its top or bottom edge
 to stretch it (it overwrites what it covers); click a block and press 1 to 9 (or click a
 level at the top) to change its level; right-click or Delete removes it. The wheel scrolls,
-Ctrl+wheel or + / - zooms, 0 shows the whole Voyage. Drones without levels yet are shown
-greyed, from the gate they come at. Beside each gate is the time it is reached at the pace
+Ctrl+wheel or + / - zooms, 0 shows the whole Voyage. Beside each gate is the time it is reached at the pace
 the clock asks for (from the start line, without the tutorial), and the header gives the
 whole Voyage's: about 20 minutes at that pace, 27 at plain cruising speed. Ctrl+S saves the plan; the planner and the difficulty
 editor can be open together, each picking up the other's saves.

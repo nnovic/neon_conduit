@@ -1,9 +1,9 @@
 """The kinds of drone. Each has a module of its own here, holding everything about it:
 
     UNLOCK         (gate, weight): the gate from which the random track brings it, and how
-                   often after that, against the other kinds unlocked; None: never. A kind
-                   with difficulty levels comes where its Voyage plan says instead (its
-                   UNLOCK gate is where its default plan starts)
+                   often after that, against the other kinds unlocked; None: never. Every
+                   kind it brings has difficulty levels (difficulty.py) and comes where its
+                   Voyage plan says instead: its UNLOCK gate is where its default plan starts
     setup(o, rng)  fills in a new drone of the kind (its sway, its starting state...)
     move(o, game, dt, pz)
                    moves it and returns True; or returns False to leave it to the moves all
@@ -113,14 +113,15 @@ def pack_blurb(name, pattern):
 def spawn(name, z, rng, pattern=None, size=None, gate=0, level=None, track=None):
     """The drones of a pack of type name at depth z, in that pattern; None: as the type's
     difficulty level at gate (the gates passed so far) draws it (difficulty.py), or else
-    picked at random with its PACK_ODDS, or alone if it has none. size: how many drones in
+    picked at random with its PACK_ODDS, or alone if it has none (a level of a kind without
+    packs is a lone drone too). size: how many drones in
     the pack; None: as the level draws it, or else as the type's pack_size says for gate.
     level: a difficulty level to draw the pack from instead of the one at gate. track: the
     track the pack is placed on (None: as in a tube), which a level's spacing sizes it for."""
     m = TYPES[name]
     odds = getattr(m, "PACK_ODDS", None)
     extras = {}
-    if pattern is None and odds:
+    if pattern is None:
         level = level or difficulty.level(name, gate)
     if pattern is None and level:
         pattern, drawn, extras = difficulty.draw(name, level, rng, track, z)

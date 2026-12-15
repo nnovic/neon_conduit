@@ -1,29 +1,81 @@
 {
+ "wisp": {
+  "levels": [
+   {
+    "pattern": "single"
+   }
+  ],
+  "voyage": []
+ },
  "stinger": {
   "levels": [
    {
-    "patterns": {
-     "ring": {
-      "odds": 50,
-      "min": 6,
-      "max": 6
-     },
-     "ring in turn": {
-      "odds": 50,
-      "min": 6,
-      "max": 6
-     }
-    },
+    "pattern": "ring in turn",
+    "spacing": 20,
     "gap": 0,
     "suicidal": 0
+   },
+   {
+    "pattern": "ring in turn",
+    "spacing": 10,
+    "gap": 1,
+    "suicidal": 0
+   },
+   {
+    "pattern": "ring",
+    "spacing": 10,
+    "gap": 1,
+    "suicidal": 0
+   },
+   {
+    "pattern": "ring",
+    "spacing": 8,
+    "gap": 1,
+    "suicidal": 0
+   },
+   {
+    "pattern": "ring",
+    "spacing": 8,
+    "gap": 0,
+    "suicidal": 0
+   },
+   {
+    "pattern": "ring in turn",
+    "spacing": 8,
+    "gap": 0,
+    "suicidal": 100
    }
   ],
   "voyage": [
    {
-    "from": 2,
+    "from": 1,
     "to": 100,
     "level": 1
    }
   ]
+ },
+ "chain": {
+  "levels": [
+   {
+    "pattern": "single"
+   }
+  ],
+  "voyage": []
+ },
+ "warden": {
+  "levels": [
+   {
+    "pattern": "single"
+   }
+  ],
+  "voyage": []
+ },
+ "hauler": {
+  "levels": [
+   {
+    "pattern": "single"
+   }
+  ],
+  "voyage": []
  }
 }

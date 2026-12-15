@@ -5,11 +5,10 @@
 Laid out like a week in a calendar: a column for each kind of drone, and down the page,
 instead of the hours, Voyage's gates from 1 to 100 (the row of gate N is the run up to it).
 A block in a column is a span of gates at one of that drone's difficulty levels, as defined
-in edit_drones.py; where no block is, that drone doesn't come. Drones without levels (no
-packs yet) come from a fixed gate on, shown greyed. Like a calendar's hours, the gates have
-their times: when each is reached at the pace Voyage's clock asks for (the time each gate
-gives is the next run at that pace), from the start line (the tutorial left out); the
-header gives the whole Voyage's, and at plain cruising speed for comparison.
+in edit_drones.py; where no block is, that drone doesn't come. Like a calendar's hours,
+the gates have their times: when each is reached at the pace Voyage's clock asks for (the
+time each gate gives is the next run at that pace), from the start line (the tutorial left
+out); the header gives the whole Voyage's, and at plain cruising speed for comparison.
 
     drag in an empty part of a column      a new block, at the level chosen at the top
     drag a block / its top or bottom edge  move it / stretch it (it overwrites what it covers)
@@ -27,7 +26,7 @@ import sys
 
 import pygame
 
-from . import difficulty, drones
+from . import difficulty
 from .config import DIFFICULTY_FILE
 from .config import GATE_SEGS, SEG
 from .editor import BG, DIM, LINE, PANEL, TEXT, WARN
@@ -69,9 +68,9 @@ class VoyageEditor:
         self.data = difficulty.load(path)
         self.mtime = os.path.getmtime(path) if os.path.exists(path) else 0
         self.reload_t = 0.0
-        # A column per drone the random track brings: those with levels, and the others it
-        # brings from a gate on (not the mine: only haulers drop them).
-        self.kinds = [k for k, m in drones.TYPES.items() if k in self.data or m.UNLOCK]
+        # A column per drone the random track brings, each with its levels (not the mine:
+        # only haulers drop them).
+        self.kinds = list(self.data)
         self.col = next((i for i, k in enumerate(self.kinds) if k in self.data), 0)
         self.brush = {k: 1 for k in self.data}  # the level a new block gets, per drone
         self.sel = None                 # the chosen block: (kind, first row, last row), rows from 0
@@ -390,13 +389,6 @@ class VoyageEditor:
         for i, name in enumerate(self.kinds):
             c = self.col_rect(i)
             pygame.draw.line(scr, LINE, (c.x, TOP), (c.x, H - BOTTOM))
-            if name not in self.data:
-                a = min(difficulty.ROWS - 1, drones.TYPES[name].UNLOCK[0])
-                r = self.block_rect(i, a, difficulty.ROWS - 1)
-                pygame.draw.rect(scr, (44, 48, 70), r, border_radius=5)
-                self.text("from gate %d" % (a + 1), (r.x + 8, max(r.y, TOP) + 6), DIM, font=self.small)
-                self.text("(no levels yet)", (r.x + 8, max(r.y, TOP) + 24), DIM, font=self.small)
-                continue
             plan = self.drag_plan() if self.drag and self.drag["kind"] == name else None
             for a, b, n in self.blocks(name, plan):
                 self.draw_block(i, name, a, b, n)
@@ -445,8 +437,6 @@ class VoyageEditor:
         kind, row = self.kinds[i], self.row_at(y)
         where = "%s, the run to gate %d (%.1f s, reached at %s): " % (
             kind.capitalize(), row + 1, run_time(row), clock(self.reached[row]))
-        if kind not in self.data:
-            return where + "comes from gate %d on (no levels yet)" % (drones.TYPES[kind].UNLOCK[0] + 1)
         blk = self.block_at(i, row)
         if not blk:
             return where + "doesn't come"

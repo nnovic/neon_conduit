@@ -82,8 +82,8 @@ the kind's `EXTRAS`, given to its `pack()`. The spacing, not a number of drones,
 suits where it forms: the kind's `size_for(spacing, track, z)` works out how many drones
 fit there (a stinger ring: the tube's whole wall, about 61 m round, or across a road's
 floor: 6 stingers in a tube at 10 m, 1 to 3 on a road). A ring under 3 places has no gap. Which level comes on which gates is the **Voyage plan**
-(`edit_voyage.py`, a calendar); on gates it leaves empty, that kind doesn't come at all (for
-kinds with levels it replaces `UNLOCK`'s gate; its weight still counts). For stingers:
+(`edit_voyage.py`, a calendar); on gates it leaves empty, that kind doesn't come at all (it
+replaces `UNLOCK`'s gate; its weight still counts). For stingers:
 - **gap** (a number, in the module's `COUNTS`, from 0 to half the ring in a tube,
   `count_max`): 0, no gap; else the ring has an escape route, one of its places left empty,
   that many places from the one on the sled's line, either side at random (1: a short
@@ -104,7 +104,12 @@ level plays harder or easier than its rating says.
 Without levels (a hand-made level's packs, or a kind with none), `drones.spawn()` takes a
 `size`, or the kind's `pack_size(pattern, gate)` decides: 6 stingers.
 
-The other kinds come alone for now; their patterns are still to be described.
+The other kinds come alone for now; their patterns are still to be described. They have
+difficulty levels all the same (every kind with an `UNLOCK`): without `PACK_ODDS` a level is
+just the pattern "single" (`{"pattern": "single"}`, no spacing nor extras), and their
+Level 1 on a plan from the `UNLOCK` gate on is how they came before levels: wisps from
+gate 1, chains from 3, wardens from 4, haulers from 5. Giving such a kind packs (`PACKS`,
+`PACK_ODDS`, `size_for`...) brings the spacing and its extras into its levels.
 
 Levels can place any kind as an object (`OBJECT_KINDS` in `level.py`), including mines.
 The random track never places a mine on its own.

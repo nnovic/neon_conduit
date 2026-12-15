@@ -3,10 +3,11 @@ preview of the packs a level brings.
 
     python3 edit_drones.py [difficulty-file]        (default: neon_conduit/difficulty.json)
 
-On the left, the kinds of drone: those that come in packs have difficulty levels (only
-stingers for now). In the middle, the chosen kind's levels (Level 1, Level 2...: when
-each comes in Voyage is planned with edit_voyage.py, a calendar) and the settings of the
-chosen level: its pack pattern (one per level), its spacing (metres between neighbours:
+On the left, the kinds of drone: each the random track brings has difficulty levels (the
+mine, only dropped by haulers, has none). In the middle, the chosen kind's levels (Level 1,
+Level 2...: when each comes in Voyage is planned with edit_voyage.py, a calendar) and the
+settings of the chosen level: its pack pattern (one per level; "single" for a drone that
+comes alone, with nothing more to set), its spacing (metres between neighbours:
 how many drones that makes, many round a tube, few across a road), and the kind's
 extras (a ring's gap: how many places from the sled's line, up to half the ring, 0 for
 none; suicidal stingers: a chance in percent). Each level is rated
@@ -299,7 +300,9 @@ class DroneEditor:
         def pick(v):
             setter(lv, "pattern")(v)
             self.new_pack()                         # show the new pattern straight away
-        out.append(Choice("Pattern", m.PACK_ODDS, lambda: lv["pattern"], pick))
+        out.append(Choice("Pattern", difficulty.patterns(m), lambda: lv["pattern"], pick))
+        if not difficulty.spaced(m):                # a lone drone: nothing more to set
+            return out
         out.append(Stepper("Spacing", lambda: lv["spacing"], space, *difficulty.SPACING, fmt="%d m",
                            note=self.sizes(m, lv)))
         for name, blurb in getattr(m, "EXTRAS", {}).items():
@@ -507,14 +510,14 @@ class DroneEditor:
             on = name in self.levels
             self.text(name, (r.x + 8, r.y + 4), TEXT if on else DIM)
             if not on:
-                self.text("no packs yet", (r.right - 86, r.y + 6), DIM, font=self.small)
+                self.text("not on its own", (r.right - 96, r.y + 6), DIM, font=self.small)
         # The levels of the chosen kind.
         x = LEVELS_X
         self.text("%s difficulty" % self.kind_name.capitalize(), (x, 16), font=self.big)
         lv = self.cur_levels
         if not lv:
-            self.text("This drone comes alone for now:", (x, 60), DIM)
-            self.text("it has no difficulty levels.", (x, 84), DIM)
+            self.text("The random track doesn't bring this drone", (x, 60), DIM)
+            self.text("on its own: it has no difficulty levels.", (x, 84), DIM)
         for i in range(self.level_top, min(len(lv), self.level_top + LEVEL_ROWS)):
             r = pygame.Rect(x, 52 + (i - self.level_top) * ROW_H, LEVELS_W - 8, ROW_H - 2)
             if i == self.sel:
