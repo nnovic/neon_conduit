@@ -22,6 +22,18 @@ from .palette import DOOR_COL, DOOR_EDGE, FLOOR_COLS, FOG, GATE_GLOW, fogged, mi
 from .patterns import BY_NAME
 
 # Developer mode: a crosshair on each drone a volley fired now would down.
+# A gate's blast as the sled crosses it: shockwaves, the gate's ring rushing on down the track
+# ahead, light streaking out from the vanishing point, and a short golden flash
+BLAST_TIME = 0.6                    # seconds it lasts
+BLAST_RINGS = (0.0, 0.09)           # the shockwaves set off this many seconds after the crossing...
+BLAST_AHEAD = 3.0                   # ...from this far ahead of the sled (world units)...
+BLAST_SPEED = 170.0                 # ...rushing on this much faster than the sled (units a second)
+BLAST_HOT = (255, 255, 225)         # white-hot as they set off...
+BLAST_COOL = (255, 140, 30)         # ...cooling to orange as they fade
+BLAST_STREAKS = 22                  # streaks of light flying out from the vanishing point...
+BLAST_REACH = 760.0                 # ...this many pixels out by the end
+BLAST_FLASH = 80                    # the flash: brightness added to the screen at its height (0-255)...
+BLAST_FLASH_TIME = 0.22             # ...fading out over this many seconds
 HIT_MARK = (90, 255, 140)           # its green ring
 HIT_MARK_SIZE = 1.6                 # ring radius, times the drone's projected scale
 HIT_MARK_MIN = 7.0                  # smallest ring radius, in pixels (far drones)
@@ -219,10 +231,12 @@ class Renderer:
                 self._door(frames[i], si, max(0.0, i - frac) / DRAW)
 
         self._beams(game)
+        self._blast(game)
         sled.draw(self, game)
         if config.DEVELOPER_MODE:
             self._hit_marks(game)
         self._sparks(game)
+        self._blast_flash(game)
         if game.flash > 0:
             veil = pygame.Surface((self.w, self.h))
             veil.fill((255, 60, 40))
@@ -526,6 +540,52 @@ class Renderer:
                 k = p[2] * o.get("size", 1.0)
                 pygame.draw.circle(scr, mix(c0, c1, t), p[:2],
                                    max(2, k * (0.6 + 3.5 * t)), max(1, int(k * 0.5 * (1 - t)) + 1))
+
+    def _blast(self, game):
+        """A gate's blast, just crossed: shockwaves (the gate's ring, round the tube or an
+        arch over the road) rushing on down the track and fading, and streaks of light flying
+        out from the vanishing point. Lines only: cheap."""
+        if game.blast_t is None or not 0 <= game.t - game.blast_t < BLAST_TIME:
+            return
+        age = game.t - game.blast_t
+        scr, tr = self.screen, game.track
+        for delay in BLAST_RINGS:
+            t = (age - delay) / (BLAST_TIME - delay)
+            if not 0 <= t < 1:
+                continue
+            z = game.sled_z + BLAST_AHEAD + BLAST_SPEED * (age - delay)
+            if int(z // SEG) + 1 >= len(tr.curv):
+                continue
+            if tr.open[int(z // SEG)]:
+                hw = tr.hw_at(z)
+                pts = [self.proj(z, 0.0, x, h) for x, h in ((-hw, 0.0), (-hw, 9.0), (hw, 9.0), (hw, 0.0))]
+            else:
+                pts = [self.proj(z, a, 0.0, 0.3) for a in SIDE_A]
+            if all(pts):
+                pygame.draw.lines(scr, mix(BLAST_HOT, BLAST_COOL, t), False, [p[:2] for p in pts],
+                                  max(1, int(pts[0][2] * 0.9 * (1 - t))))
+        # The streaks: the same pattern all through one blast (seeded by its time), each
+        # flying out at its own pace, shortening and thinning as it goes
+        t = age / BLAST_TIME
+        rng = random.Random(int(game.blast_t * 1000))
+        col = mix(BLAST_HOT, BLAST_COOL, t)
+        for _ in range(BLAST_STREAKS):
+            ang = rng.uniform(0, 2 * math.pi)
+            pace = rng.uniform(0.5, 1.0)
+            r0 = 30 + BLAST_REACH * pace * t ** 0.6
+            r1 = r0 + (90 * pace + 20) * (1 - t)
+            c, s = math.cos(ang), math.sin(ang)
+            pygame.draw.line(scr, col, (self.pcx + c * r0, self.pcy + s * r0),
+                             (self.pcx + c * r1, self.pcy + s * r1), max(1, round(3 * (1 - t))))
+
+    def _blast_flash(self, game):
+        """The golden flash of a gate's blast, added over the whole screen as it is crossed."""
+        if game.blast_t is None:
+            return
+        age = game.t - game.blast_t
+        if 0 <= age < BLAST_FLASH_TIME:
+            v = BLAST_FLASH * (1 - age / BLAST_FLASH_TIME) ** 2
+            self.screen.fill((int(v), int(v * 0.8), int(v * 0.35)), special_flags=pygame.BLEND_ADD)
 
     def _beams(self, game):
         """The laser beams glowing from the guns, drawn over the world: each from its gun's

@@ -106,6 +106,7 @@ class Game:
                                 # pace, and how long that stays on screen
         self.skipping = None    # seconds into skipping the tutorial, or None
         self.lap_t = None       # game time Voyage's last gate was passed (the victory lap began)
+        self.blast_t = None     # game time the last gate was passed: its blast (Renderer._blast)
         self.door_sounds = []   # (channel, sound, depth) of each door sliding open within earshot
         if self.course and self.start_seg:
             self.cam_z = max(0.0, self.start_seg * SEG - PLAYER_D)
@@ -547,6 +548,8 @@ class Game:
                     alive = False
                     self.level += 1
                     self.gate_from = z
+                    if not self.engine_off:         # a blast as it is crossed (not once time is
+                        self.blast_t = self.t       # up: then the gate is no use)
                     if self.engine_off:             # time is up: no more time to give
                         pass
                     elif self.festive:                # Voyage's last gate: the victory lap

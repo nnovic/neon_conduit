@@ -96,6 +96,8 @@ python3 play.py
   boosts and not crashing. The clock holds 40 seconds at most, so you can't build up spare
   time. Under the gate's message, a green "AHEAD" or red "BEHIND" says how many seconds you
   gained or lost on the run you just finished.
+  Crossing a gate sets off a blast: a golden flash, light streaking out, and the gate's
+  ring rushing on down the track ahead of you.
 - **Bends:** the fast line runs up the outside wall. The gold stars mark it; ride through them.
   Cut the inside and you slow down.
 - **Boost pads:** green pads give a few seconds of extra speed.
