@@ -8,7 +8,7 @@ import math
 import random
 from collections import namedtuple
 
-from . import drones, sled
+from . import difficulty, drones, sled
 from .audio import Silent
 from .config import (BASE_SPEED, CLOCK_MAX, GATE_SEGS, PAR_START, PAR_STEP, PAR_TOP, SPLIT_SHOW, BOOST_HW, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
                      DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, BEAM_TIME, GUN_SPREAD, MUZZLE, LINE_TOL, PLAYER_D,
@@ -149,11 +149,9 @@ class Game:
         tutorial is over, and the race music starts if it isn't playing."""
         self.tutorial = Tutorial(())
         self.skipping = None
-        tr = self.track = Track(self.rng)
-        for g in range(n):                          # the run up to gate g + 1, g gates passed
-            tr.ensure((g + 1) * GATE_SEGS, g)
+        tr = self.track = Track(self.rng)           # (each run at its own difficulty)
         self.level = n
-        self.cam_z = (n * GATE_SEGS + JUMP_PAST) * SEG - PLAYER_D if n else 0.0
+        self.cam_z = (tr.gate_seg(n) + JUMP_PAST) * SEG - PLAYER_D if n else 0.0
         pz = self.prev_z = self.gate_from = self.sled_z
         tr.ensure(int(pz // SEG) + DRAW + 80, n)
         tr.objects = [o for o in tr.objects if o["z"] > pz]   # gate n and all before it: passed
@@ -166,6 +164,18 @@ class Game:
         self.msg = ("GATE %d" % n, 2.0)
         if self.now_playing is None:
             self.music_at = self.t + RACE_MUSIC_DELAY
+
+    def dev_packs(self):
+        """Developer mode, Voyage: for each kind of drone in the run to the next gate (the plan
+        has it there, or it came), (kind, packs the sled has reached, packs in the run)."""
+        n, pz = self.level, self.sled_z
+        met, total = {}, {}
+        for kind, level, z in self.track.pack_log:
+            if level == n:
+                total[kind] = total.get(kind, 0) + 1
+                met[kind] = met.get(kind, 0) + (z <= pz)
+        return [(kind, met.get(kind, 0), total.get(kind, 0))
+                for kind in difficulty.kinds() if kind in total or difficulty.level(kind, n) is not None]
 
     @property
     def gate_progress(self):
@@ -279,7 +289,12 @@ class Game:
         tr = self.track
         sled.move(self, dt)
         pz = self.sled_z
-        tr.ensure(int(pz // SEG) + DRAW + 80, self.level)
+        ahead = int(pz // SEG) + DRAW + 80
+        if not self.course and self.level < VOYAGE_GATES:
+            # Voyage: the whole run to the next gate is there, so its drones are known (the
+            # developer HUD counts them)
+            ahead = max(ahead, tr.gate_seg(self.level + 1) + 1)
+        tr.ensure(ahead, self.level)
         for i in range(int((self.prev_z + DOOR_OPEN_AT) // SEG) + 1, int((pz + DOOR_OPEN_AT) // SEG) + 1):
             if tr.is_door(i):
                 channel = self.audio.play("door")

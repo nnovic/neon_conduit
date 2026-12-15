@@ -4,6 +4,7 @@ import os
 
 import pygame
 
+from .config import DEVELOPER_MODE
 from .nowplaying import NowPlaying
 from .speedo import H as SPEEDO_H, W as SPEEDO_W, Speedo
 from .odometer import METRES, Odometer
@@ -44,6 +45,13 @@ ODO_GAP = 30                    # the distance counter ends this far left of the
 ODO_BOTTOM = 18                 # ...and its digits' bottom, this far up from the screen's bottom
 SWAP_DROP = SPEEDO_H + 12       # pixels the tally panel drops, off the bottom of the screen, as the
                                 # now-playing panel drops into its place from as far above
+# Developer mode, Voyage: a frame top left, under the gate number, with each drone's packs in
+# the run to the next gate: those the sled has reached / all in the run
+DEV_POS = (12, 46)              # its top-left corner (pixels)
+DEV_ROW = 20                    # pixels a line
+DEV_BG = (0, 0, 0, 150)         # its see-through backing
+DEV_COL = (190, 230, 255)       # a kind still to come...
+DEV_DONE = (110, 130, 150)      # ...and one whose packs have all been reached
 BRIEF = ["Left / Right  steer      Up / Down  aim      Space  fire",
          "P  pause      F11  full screen      Esc  quit",
          "",
@@ -109,6 +117,7 @@ class Hud:
         self.credits_text = None
         self.menu_fonts = None      # the title menu's fonts: mode names, descriptions
         self.made_it = None         # the victory lap's caption, made once
+        self.dev_font = pygame.font.Font(None, 22)
 
     def text(self, font, s, pos, col=TEXT, center=False):
         """Text with a drop shadow, at its top-left corner or centred on pos."""
@@ -156,7 +165,27 @@ class Hud:
             gain = game.split[0]
             self.text(self.font, "%+.1f s %s" % (gain, "AHEAD" if gain >= 0 else "BEHIND"),
                       (w // 2, 156), SPLIT_AHEAD if gain >= 0 else SPLIT_BEHIND, center=True)
+        if DEVELOPER_MODE and not game.course and not game.festive:
+            self.dev_packs(game)
         self.tip(game)
+
+    def dev_packs(self, game):
+        """Developer mode: each drone's packs in the run to the next gate, as "stinger 2/3"
+        (reached by the sled / all the Voyage plan brings in the run)."""
+        rows = game.dev_packs()
+        lines = [("Run to gate %d" % (game.level + 1), DEV_DONE)]
+        lines += [("%s %d/%d" % (kind, met, total), DEV_DONE if met >= total else DEV_COL)
+                  for kind, met, total in rows]
+        if not rows:
+            lines.append(("no drones", DEV_DONE))
+        f = self.dev_font
+        w = max(f.size(s)[0] for s, _ in lines) + 16
+        x, y = DEV_POS
+        back = pygame.Surface((w, DEV_ROW * len(lines) + 8), pygame.SRCALPHA)
+        back.fill(DEV_BG)
+        self.screen.blit(back, (x, y))
+        for k, (s, col) in enumerate(lines):
+            self.screen.blit(f.render(s, True, col), (x + 8, y + 5 + k * DEV_ROW))
 
     def made_it_caption(self, game):
         """The victory lap's big "You made it !", fading in as the last gate is passed."""

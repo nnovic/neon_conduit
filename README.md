@@ -212,7 +212,13 @@ the run up to it). A block is a span of gates at one of that drone's difficulty 
 where there is no block, that drone doesn't come. Drag in an empty part of a column to make
 a block (at the level picked at the top), drag a block to move it or its top or bottom edge
 to stretch it (it overwrites what it covers); click a block and press 1 to 9 (or click a
-level at the top) to change its level; right-click or Delete removes it. The wheel scrolls,
+level at the top) to change its level; right-click or Delete removes it. Each block also
+says how many packs of that drone (a ring of stingers, a lone wisp: one pack each) the run
+to each of its gates brings, exactly, from 1 to 20 (a new block: 2), shown on the strip down
+its right side. The strip is as wide as there are packs, 5 pixels for 1 up to 65 for 20
+(about 3 a pack): drag its left border out (left) for more, in (right) for fewer; or click
+the block and press Up / Down (Shift: 5). In the game, all the packs of a run are shuffled
+together and spread evenly along it, between its two gates. The wheel scrolls,
 Ctrl+wheel or + / - zooms, 0 shows the whole Voyage. Beside each gate is the time it is reached at the pace
 the clock asks for (from the start line, without the tutorial), and the header gives the
 whole Voyage's: about 20 minutes at that pace, 27 at plain cruising speed. Ctrl+S saves the plan; the planner and the difficulty
@@ -226,6 +232,9 @@ During a Voyage race, the digit keys then jump to a gate, to try the drones and 
 later gates: 0 back to the start, 1 to gate 10, 2 to gate 20... 9 to gate 90. A new track is
 built up to there, each gate's stretch at its own difficulty, the tutorial ends, and the
 sled is set down just past the gate at cruising speed, with a fresh clock (35 s).
+A frame top left, under the gate number, lists each drone in the run to the next gate:
+"stinger 1/2" means the run brings 2 stinger packs (a ring, or a lone drone: one pack each)
+and the sled has reached 1 of them; greyed once all have.
 The other settings in that file control the tube, the track, the physics and the timing.
 
 ## Tools

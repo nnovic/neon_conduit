@@ -5,19 +5,17 @@ import random
 from .config import (AIR_CHANCE, BOOST_CHANCE, BOOST_HW, FLOOR_HW, FLOOR_Y, GATE_SEGS, LINE_BEND, LINE_GAIN,
                      LINE_MAX, OPEN_CHANCE, OPEN_RUN, SEG, SLED_HW, STAR_BEND, STAR_EVERY, STAR_REACH,
                      START_PATTERN, START_STRAIGHT, TUNNEL_MIN, VOYAGE_GATES, LAP_OPEN_CHANCE, LAP_SECTION, LAP_TUNNEL_MIN, WIDE_CHANCE, WIDE_HW, WIDE_TAPER)
-from . import drones
+from . import difficulty, drones
 from .geometry import floor_limit, lat_pos, snap
 from .palette import PALETTES, kerb_cols
 from .patterns import BY_NAME, PATTERNS
 from .themes import THEMES, of_kind
 
 LOOK_BITS = 32          # size of the random number that sets a track's decoration
-# A pack of drones (a ring of stingers...) keeps the racer busy for a few seconds: the
-# random track keeps other drones away from it, so it is never one more thing among many.
-PACK_CLEAR_BEFORE = 30  # no pack within this many segments after another drone (more would
-                        # leave hardly any room for packs: drones are 1 to 3 a section)
-PACK_CLEAR_AFTER = 110  # no other drone within this many segments after a pack (it overtakes,
-                        # holds ahead and is passed in about 3 s, 5 s in turn, at cruising)
+# The drones of each run between two gates are as the Voyage plan says: so many packs of each
+# kind (difficulty.packs), shuffled and spread evenly along the run (see _plan_run).
+RUN_MARGIN = 6          # no pack closer than this many segments to either gate of its run
+PACK_JITTER = 0.3       # each pack is shifted at random by up to this share of its room either way
 
 
 class Track:
@@ -45,7 +43,7 @@ class Track:
         # No gate on the intro (the tutorial has no clock yet): the first one is the first
         # on the usual grid past its end.
         end = START_STRAIGHT + sum(n for n, _, _ in intro)
-        self.next_gate = max(GATE_SEGS, -(-end // GATE_SEGS) * GATE_SEGS)
+        self.next_gate = self.first_gate = max(GATE_SEGS, -(-end // GATE_SEGS) * GATE_SEGS)
         self._section(START_STRAIGHT, 0.0, 0.0, False, 0, empty=True)
         for n, c, p in intro:
             self._section(n, c, p, False, 0, empty=True)
@@ -54,6 +52,7 @@ class Track:
             # colours): the real game.
             self.doors.add(len(self.curv))
             self.runs += 1
+        self.drone_start = len(self.curv)   # the first drones come after the start and intro
 
     def _clear(self):
         """No track yet: every per-segment list empty, nothing on it."""
@@ -74,15 +73,33 @@ class Track:
         self.look = 0              # decoration seed (see __init__): 0 keeps a level's look fixed
         self.tube_start = 0        # where the current stretch of tube began
         self.next_gate = GATE_SEGS
-        self.last_drone = -PACK_CLEAR_BEFORE   # segment of the last drone the random track put
-        self.quiet_until = 0       # no drone before this segment (one follows a pack)
+        self.first_gate = GATE_SEGS    # the segment of Voyage's first gate (the others follow it
+                                       # every GATE_SEGS)
+        self.drone_start = 0       # the segment from which the random track brings drones
+        self.next_run = 0          # the run between two gates (gates passed) to plan next...
+        self.due = []              # ...the packs planned and not placed yet: (segment, kind),
+                                   # in order along the track...
+        self.pack_log = []         # ...and those placed: (kind, gates passed, depth placed)
         self.gates_placed = 0      # gates put on the track so far...
         self.last_gate = None      # ...and the segment of the last one, once all VOYAGE_GATES are
                                    # placed: past it, no more gates and no drones
 
-    def ensure(self, seg_index, level):
-        """Generate track up to segment seg_index, with the difficulty of gate level."""
+    def gate_level(self, i):
+        """How many of Voyage's gates are behind segment i: the difficulty (the Voyage plan's
+        row) of the run it is in."""
+        if i < self.first_gate:
+            return 0
+        return min(VOYAGE_GATES, (i - self.first_gate) // GATE_SEGS + 1)
+
+    def gate_seg(self, n):
+        """The segment of Voyage's gate n (from 1)."""
+        return self.first_gate + (n - 1) * GATE_SEGS
+
+    def ensure(self, seg_index, level=None):
+        """Generate track up to segment seg_index, each stretch with the difficulty of the run
+        it is in (gate_level: level is not needed, it is for a level's track)."""
         while len(self.curv) < seg_index:
+            level = self.gate_level(len(self.curv))
             # Never two outdoor runs close together: at least TUNNEL_MIN segments of tube between
             # (fewer on the victory lap, where outdoor runs come more often).
             lap = self.past_last_gate(len(self.curv))
@@ -176,6 +193,38 @@ class Track:
         return self.kerb_cols[run][band & 1]
 
     # --------------------------------------------------------- generation
+    def run_start(self, run):
+        """Where the run with `run` gates passed begins: its last gate, or for the first,
+        where drones start (past the opening straight and the tutorial)."""
+        return max(self.drone_start, self.gate_seg(run) if run else 0)
+
+    def _plan_run(self, run):
+        """The packs of the run with `run` gates passed (from its last gate, or the start of
+        the drones, to the next gate): of each kind the Voyage plan has there, as many as it
+        says, shuffled and spread evenly along the run, each shifted a little at random
+        within its share. They are placed as the track reaches them (_place_due)."""
+        a = self.run_start(run) + RUN_MARGIN
+        b = self.gate_seg(run + 1) - RUN_MARGIN
+        kinds = [name for name in drones.TYPES if difficulty.level(name, run) is not None
+                 for _ in range(difficulty.packs(name, run) or 0)]
+        if not kinds or b <= a:
+            return
+        self.rng.shuffle(kinds)
+        room = (b - a) / len(kinds)
+        for k, name in enumerate(kinds):
+            seg = a + room * (k + 0.5 + self.rng.uniform(-PACK_JITTER, PACK_JITTER))
+            self.due.append((int(seg), name))
+
+    def _place_due(self):
+        """The planned packs on track now built (with a segment beyond, to size them)."""
+        rng = self.rng
+        while self.due and self.due[0][0] < len(self.curv) - 2:
+            seg, name = self.due.pop(0)
+            level = self.gate_level(seg)
+            z = seg * SEG
+            self.objects.extend(drones.spawn(name, z, rng, gate=level, track=self))
+            self.pack_log.append((name, level, z))
+
     def _shape(self, level):
         """Length, peak curvature and peak pitch of a new section."""
         rng = self.rng
@@ -236,35 +285,25 @@ class Track:
         n_boost = 1 if rng.random() < BOOST_CHANCE else 0
         if self.past_last_gate(start):
             n_boost = 0                                 # no boost pads on the victory lap
-        n_drone = rng.randint(0, min(3, 1 + level // 3))
-        slots = rng.sample(range(3, n - 2), n_boost + n_drone)
-        slots = slots[:n_boost] + sorted(slots[n_boost:])     # drones in order along the track
-        for i, j in enumerate(slots):
+        # The drones: those the Voyage plan has for the runs this section reaches into (none
+        # past the last gate: the victory lap)
+        while self.next_run < VOYAGE_GATES and self.run_start(self.next_run) < start + n:
+            self._plan_run(self.next_run)
+            self.next_run += 1
+        self._place_due()
+        for j in rng.sample(range(3, n - 2), n_boost):
             z = (start + j) * SEG
             hw = min(self.width[start + j], self.width[start + j + 2])
-            if i < n_boost:
-                lim = floor_limit(BOOST_HW, hw)
-                if abs(c) > 0.05:
-                    a = self.line(start + j)        # on the fast line
-                    if is_open:
-                        a = max(-lim, min(lim, a))
-                elif is_open:
-                    a = rng.uniform(-lim, lim)
-                else:
-                    a = rng.uniform(-1.0, 1.0)
-                self.objects.append({"kind": "boost", "z": z, "a": a if is_open else snap(a, BOOST_HW)})
-                # Keep stars off the pad (it runs from z to z + 10).
-                for k in range(int((z - STAR_REACH) // SEG), int((z + 10 + STAR_REACH) // SEG) + 1):
-                    self.no_star.add(k)
+            lim = floor_limit(BOOST_HW, hw)
+            if abs(c) > 0.05:
+                a = self.line(start + j)            # on the fast line
+                if is_open:
+                    a = max(-lim, min(lim, a))
+            elif is_open:
+                a = rng.uniform(-lim, lim)
             else:
-                # Drones, in order along the track, kept away from packs (PACK_CLEAR_...).
-                k = start + j
-                if self.past_last_gate(k):
-                    continue                        # the victory lap: no drones
-                pack = drones.spawn(drones.pick(rng, level), z, rng, gate=level, track=self)
-                if k < self.quiet_until or (len(pack) > 1 and k - self.last_drone < PACK_CLEAR_BEFORE):
-                    continue
-                self.objects.extend(pack)
-                self.last_drone = k
-                if len(pack) > 1:
-                    self.quiet_until = k + PACK_CLEAR_AFTER
+                a = rng.uniform(-1.0, 1.0)
+            self.objects.append({"kind": "boost", "z": z, "a": a if is_open else snap(a, BOOST_HW)})
+            # Keep stars off the pad (it runs from z to z + 10).
+            for k in range(int((z - STAR_REACH) // SEG), int((z + 10 + STAR_REACH) // SEG) + 1):
+                self.no_star.add(k)

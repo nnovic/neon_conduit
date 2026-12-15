@@ -5,7 +5,9 @@
 Laid out like a week in a calendar: a column for each kind of drone, and down the page,
 instead of the hours, Voyage's gates from 1 to 100 (the row of gate N is the run up to it).
 A block in a column is a span of gates at one of that drone's difficulty levels, as defined
-in edit_drones.py; where no block is, that drone doesn't come. Like a calendar's hours,
+in edit_drones.py, with how many packs of it the run to each of those gates brings (a
+ring of stingers, a lone wisp: each one pack: 1 to 20); where no block is, that drone
+doesn't come. Like a calendar's hours,
 the gates have their times: when each is reached at the pace Voyage's clock asks for (the
 time each gate gives is the next run at that pace), from the start line (the tutorial left
 out); the header gives the whole Voyage's, and at plain cruising speed for comparison.
@@ -13,6 +15,9 @@ out); the header gives the whole Voyage's, and at plain cruising speed for compa
     drag in an empty part of a column      a new block, at the level chosen at the top
     drag a block / its top or bottom edge  move it / stretch it (it overwrites what it covers)
     click a block, then 1 to 9 or a level at the top   change its level
+    drag a block's packs strip's left border its packs a gate: the strip down its right
+                                           side, as wide as it is many (wider, left: more);
+                                           or click the block, then Up / Down (Shift: 5)
     right-click a block, or Delete         remove it
     wheel                                  scroll;  Ctrl+wheel, + / -  zoom;  0  the whole Voyage
     Ctrl+Z  undo;  Ctrl+S  save;  Esc  quit (twice if there are unsaved changes)
@@ -42,6 +47,11 @@ ZOOMS = (0.0, 10, 16, 24, 34)   # row heights to zoom through (pixels; 0: the wh
 LEVEL_COLS = ((70, 130, 255), (60, 190, 110), (255, 160, 40), (225, 70, 150), (150, 100, 255),
               (40, 190, 210), (235, 85, 65), (190, 190, 70), (120, 140, 160))
 RELOAD_EVERY = 1.0              # seconds between looks at the file, for edit_drones.py's saves
+# The packs strip down each block's right side: as wide as its packs a gate are many...
+STRIP_MIN = 5                   # ...this many pixels for 1...
+STRIP_MAX = 65                  # ...up to this for PACKS_TOP (20)
+STRIP_GRAB = 6                  # its left border can be grabbed this many pixels outside it
+STRIP_TEXT = 48                 # a strip narrower than this has its number beside it, not in it
 
 
 def clock(secs):
@@ -49,6 +59,22 @@ def clock(secs):
     m, s = divmod(int(round(secs)), 60)
     h, m = divmod(m, 60)
     return "%d:%02d:%02d" % (h, m, s) if h else "%d:%02d" % (m, s)
+
+
+def packs_words(m):
+    """A block's packs a gate, in words."""
+    return "%d pack%s a gate" % (m, "s" * (m > 1))
+
+
+def strip_w(m):
+    """How wide the packs strip of m packs a gate is (pixels)."""
+    return round(STRIP_MIN + (STRIP_MAX - STRIP_MIN) * (m - 1) / (difficulty.PACKS_TOP - 1))
+
+
+def strip_packs(w):
+    """The packs a gate a packs strip w pixels wide stands for (1 to PACKS_TOP)."""
+    m = 1 + (w - STRIP_MIN) * (difficulty.PACKS_TOP - 1) / (STRIP_MAX - STRIP_MIN)
+    return max(1, min(difficulty.PACKS_TOP, round(m)))
 
 
 def level_col(n):
@@ -72,9 +98,13 @@ class VoyageEditor:
         # only haulers drop them).
         self.kinds = list(self.data)
         self.col = next((i for i, k in enumerate(self.kinds) if k in self.data), 0)
-        self.brush = {k: 1 for k in self.data}  # the level a new block gets, per drone
+        self.brush = {k: 1 for k in self.data}  # the level a new block gets, per drone...
+        self.brush_packs = {k: difficulty.PACKS_NEW for k in self.data}  # ...and its packs a gate
         self.sel = None                 # the chosen block: (kind, first row, last row), rows from 0
         self.drag = None                # a block being made, moved or stretched
+        self.packs_drag = None           # a block's packs strip being dragged: its kind, rows,
+                                        # where the drag began and its value then and now
+        self.cursor = None              # the system cursor shown (a left-right arrow over a strip)
         self.zoom = 0
         self.top_row = 0.0              # the first row shown, zoomed in
         self.undo_stack = []
@@ -128,29 +158,53 @@ class VoyageEditor:
         y0, y1 = self.row_y(a), self.row_y(b + 1)
         return pygame.Rect(c.x + 4, int(y0) + 1, c.w - 8, max(2, int(y1) - int(y0) - 2))
 
-    def blocks(self, kind, plan=None):
-        """The blocks of drone kind: [(first row, last row, level)], rows from 0."""
-        plan = plan if plan is not None else self.data[kind]["plan"]
-        return [(a - 1, b - 1, n) for a, b, n in difficulty.spans(plan)]
+    def blocks(self, kind, cells=None):
+        """The blocks of drone kind: [(first row, last row, level, packs a gate)], rows
+        from 0. cells: (plan, most) to read them from instead of the kind's own."""
+        plan, most = cells if cells is not None else (self.data[kind]["plan"], self.data[kind]["packs"])
+        return [(a - 1, b - 1, n, m) for a, b, n, m in difficulty.spans(plan, most)]
+
+    @staticmethod
+    def packs_rect(r, m):
+        """The packs strip of m packs a gate of the block whose screen box is r: down its
+        right side, as wide as m is many (no wider than leaves room for the block's own)."""
+        w = min(strip_w(m), r.w - 30)
+        return pygame.Rect(r.right - w, r.y, w, r.h)
+
+    def grabs_strip(self, r, m, pos):
+        """True if pos is on the packs strip of a block (box r, m packs), or just left of it:
+        its border, to drag."""
+        return self.packs_rect(r, m).inflate(STRIP_GRAB, 0).move(-STRIP_GRAB // 2, 0).collidepoint(pos)
+
+    def strip_at(self, pos):
+        """The block whose packs strip is under pos: (kind, first row, last row, packs), or None."""
+        i = self.col_at(pos[0])
+        if i is None or not TOP <= pos[1] < H - BOTTOM:
+            return None
+        blk = self.block_at(i, self.row_at(pos[1]))
+        if blk and self.grabs_strip(self.block_rect(i, blk[0], blk[1]), blk[3], pos):
+            return (self.kinds[i],) + tuple(blk[:2]) + (blk[3],)
+        return None
 
     def block_at(self, i, row):
         kind = self.kinds[i]
         if kind not in self.data:
             return None
-        return next(((a, b, n) for a, b, n in self.blocks(kind) if a <= row <= b), None)
+        return next((blk for blk in self.blocks(kind) if blk[0] <= row <= blk[1]), None)
 
     # ------------------------------------------------------------ editing
     def change(self):
-        self.undo_stack.append((copy.deepcopy({k: e["plan"] for k, e in self.data.items()}), self.sel))
+        self.undo_stack.append((copy.deepcopy({k: (e["plan"], e["packs"]) for k, e in self.data.items()}),
+                                self.sel))
         del self.undo_stack[:-200]
         self.dirty = True
 
     def undo(self):
         if self.undo_stack:
             plans, self.sel = self.undo_stack.pop()
-            for k, plan in plans.items():
+            for k, (plan, most) in plans.items():
                 if k in self.data:
-                    self.data[k]["plan"] = plan
+                    self.data[k]["plan"], self.data[k]["packs"] = plan, most
             self.dirty = True
             self.say("Undone")
 
@@ -158,12 +212,21 @@ class VoyageEditor:
         self.note, self.note_t = msg, secs
 
     @staticmethod
-    def painted(plan, a, b, n):
-        """plan with rows a to b (either way round) set to level n (0: emptied)."""
-        plan = list(plan)
+    def painted(cells, a, b, n, m):
+        """cells, (plan, most), with rows a to b (either way round) set to level n (0:
+        emptied) and m packs a gate."""
+        plan, most = list(cells[0]), list(cells[1])
         for row in range(min(a, b), max(a, b) + 1):
-            plan[row] = n
-        return plan
+            plan[row], most[row] = n, (m if n else None)
+        return plan, most
+
+    def cells(self, kind):
+        e = self.data[kind]
+        return e["plan"], e["packs"]
+
+    def put_cells(self, kind, cells):
+        e = self.data[kind]
+        e["plan"], e["packs"] = cells
 
     def set_level(self, n):
         """Level n for the chosen block (and for new blocks in its column)."""
@@ -178,34 +241,47 @@ class VoyageEditor:
         if self.sel and self.sel[0] == kind:
             _, a, b = self.sel
             self.change()
-            e = self.data[kind]
-            e["plan"] = self.painted(e["plan"], a, b, n)
+            self.put_cells(kind, self.painted(self.cells(kind), a, b, n, self.data[kind]["packs"][a]))
+
+    def step_packs(self, d):
+        """One more (d = 1) or fewer (d = -1) packs a gate for the chosen block (and
+        for new blocks in its column): from 1 to PACKS_TOP."""
+        if not self.sel:
+            self.say("Click a block first, to set its packs a gate")
+            return
+        kind, a, b = self.sel
+        m = max(1, min(difficulty.PACKS_TOP, self.data[kind]["packs"][a] + d))
+        if m == self.data[kind]["packs"][a]:
+            return
+        self.change()
+        self.brush_packs[kind] = m
+        self.put_cells(kind, self.painted(self.cells(kind), a, b, self.data[kind]["plan"][a], m))
+        self.say("%s, gates %d-%d: %s" % (kind.capitalize(), a + 1, b + 1, packs_words(m)))
 
     def delete_block(self, kind, a, b):
         self.change()
-        e = self.data[kind]
-        e["plan"] = self.painted(e["plan"], a, b, 0)
+        self.put_cells(kind, self.painted(self.cells(kind), a, b, 0, None))
         self.sel = None
         self.say("Gates %d-%d: no %s" % (a + 1, b + 1, kind))
 
     def drag_plan(self):
-        """The plan of the column being dragged in, as the drag would leave it."""
+        """The (plan, most) of the column being dragged in, as the drag would leave it."""
         d = self.drag
-        plan, row = d["plan"], d["row"]
+        cells, row = d["cells"], d["row"]
         if d["mode"] == "new":
-            return self.painted(plan, d["anchor"], row, d["level"])
-        a, b, n = d["block"]
-        plan = self.painted(plan, a, b, 0)
+            return self.painted(cells, d["anchor"], row, d["level"], d["packs"])
+        a, b, n, m = d["block"]
+        cells = self.painted(cells, a, b, 0, None)
         if d["mode"] == "move":
             shift = max(-a, min(difficulty.ROWS - 1 - b, row - d["grab"]))
-            return self.painted(plan, a + shift, b + shift, n)
-        return self.painted(plan, d["anchor"], row, n)     # stretched
+            return self.painted(cells, a + shift, b + shift, n, m)
+        return self.painted(cells, d["anchor"], row, n, m)     # stretched
 
     def drag_span(self):
         """The rows the block being dragged covers now."""
         d = self.drag
         if d["mode"] == "move":
-            a, b, _ = d["block"]
+            a, b = d["block"][:2]
             shift = max(-a, min(difficulty.ROWS - 1 - b, d["row"] - d["grab"]))
             return a + shift, b + shift
         return min(d["anchor"], d["row"]), max(d["anchor"], d["row"])
@@ -228,7 +304,9 @@ class VoyageEditor:
             if self.dirty and kind in self.data:
                 n = len(e["levels"])
                 e["plan"] = [k if k <= n else 0 for k in self.data[kind]["plan"]]
+                e["packs"] = self.data[kind]["packs"]
             self.brush[kind] = min(self.brush.get(kind, 1), len(e["levels"]))
+            self.brush_packs.setdefault(kind, difficulty.PACKS_NEW)
         self.data = fresh
         self.say("Levels reloaded from %s" % os.path.basename(self.path))
 
@@ -263,6 +341,8 @@ class VoyageEditor:
             self.undo()
         elif pygame.K_1 <= ev.key <= pygame.K_9:
             self.set_level(ev.key - pygame.K_0)
+        elif ev.key in (pygame.K_UP, pygame.K_DOWN):
+            self.step_packs((1 if ev.key == pygame.K_UP else -1) * (5 if ev.mod & pygame.KMOD_SHIFT else 1))
         elif ev.key in (pygame.K_DELETE, pygame.K_BACKSPACE) and self.sel:
             self.delete_block(*self.sel)
         elif ev.key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
@@ -302,41 +382,68 @@ class VoyageEditor:
             return
         if ev.button != 1:
             return
-        plan = list(self.data[kind]["plan"])
+        cells = self.cells(kind)
         if blk:
-            a, b, n = blk
+            a, b, n, m = blk
             self.sel = (kind, a, b)
-            self.brush[kind] = n
+            self.brush[kind], self.brush_packs[kind] = n, m
             r = self.block_rect(i, a, b)
+            on_edge = (y - r.top < EDGE or r.bottom - y < EDGE) and r.h > 2 * EDGE
+            if self.grabs_strip(r, m, (x, y)) and not on_edge:
+                self.packs_drag = {"kind": kind, "rows": (a, b), "x": x, "from": m, "packs": m}
+                return
             if y - r.top < EDGE and r.h > 2 * EDGE:
                 mode, anchor = "stretch", b             # the top edge: the bottom stays
             elif r.bottom - y < EDGE and r.h > 2 * EDGE:
                 mode, anchor = "stretch", a
             else:
                 mode, anchor = "move", None
-            self.drag = {"mode": mode, "kind": kind, "plan": plan, "block": blk, "anchor": anchor,
+            self.drag = {"mode": mode, "kind": kind, "cells": cells, "block": blk, "anchor": anchor,
                          "grab": row, "row": row, "moved": False}
         else:
             self.sel = None
-            self.drag = {"mode": "new", "kind": kind, "plan": plan, "anchor": row, "row": row,
-                         "level": self.brush[kind], "moved": False}
+            self.drag = {"mode": "new", "kind": kind, "cells": cells, "anchor": row, "row": row,
+                         "level": self.brush[kind], "packs": self.brush_packs[kind], "moved": False}
 
     def on_mouse_move(self, ev):
+        md = self.packs_drag
+        if md:
+            # The strip's left border follows the pointer: wider (left) for more, narrower for fewer
+            md["packs"] = strip_packs(strip_w(md["from"]) + md["x"] - ev.pos[0])
+        cursor = pygame.SYSTEM_CURSOR_SIZEWE if md or (not self.drag and self.strip_at(ev.pos)) \
+            else pygame.SYSTEM_CURSOR_ARROW
+        if cursor != self.cursor:
+            self.cursor = cursor
+            try:
+                pygame.mouse.set_cursor(cursor)
+            except pygame.error:                        # (no system cursors, e.g. headless)
+                pass
         if self.drag:
             row = self.row_at(ev.pos[1])
             if row != self.drag["row"]:
                 self.drag["row"], self.drag["moved"] = row, True
 
     def on_mouse_up(self, ev):
+        md = self.packs_drag
+        if ev.button == 1 and md:
+            self.packs_drag = None
+            if md["packs"] != md["from"]:
+                kind, (a, b), m = md["kind"], md["rows"], md["packs"]
+                self.change()
+                self.brush_packs[kind] = m
+                self.put_cells(kind, self.painted(self.cells(kind), a, b, self.data[kind]["plan"][a], m))
+                self.say("%s, gates %d-%d: %s" % (kind.capitalize(), a + 1, b + 1, packs_words(m)))
+            return
         d = self.drag
         if ev.button != 1 or not d:
             return
         if d["moved"]:                                  # (a click only chose a block, or nothing)
-            plan, (a, b) = self.drag_plan(), self.drag_span()
+            cells, (a, b) = self.drag_plan(), self.drag_span()
             self.change()
-            self.data[d["kind"]]["plan"] = plan
+            self.put_cells(d["kind"], cells)
             self.sel = (d["kind"], a, b)
-            self.say("%s: Level %d on gates %d-%d" % (d["kind"].capitalize(), plan[a], a + 1, b + 1))
+            self.say("%s: Level %d on gates %d-%d, %s" % (d["kind"].capitalize(), cells[0][a], a + 1, b + 1,
+                                                          packs_words(cells[1][a])))
         self.drag = None
 
     # -------------------------------------------------------------- draw
@@ -389,9 +496,9 @@ class VoyageEditor:
         for i, name in enumerate(self.kinds):
             c = self.col_rect(i)
             pygame.draw.line(scr, LINE, (c.x, TOP), (c.x, H - BOTTOM))
-            plan = self.drag_plan() if self.drag and self.drag["kind"] == name else None
-            for a, b, n in self.blocks(name, plan):
-                self.draw_block(i, name, a, b, n)
+            cells = self.drag_plan() if self.drag and self.drag["kind"] == name else None
+            for a, b, n, m in self.blocks(name, cells):
+                self.draw_block(i, name, a, b, n, m)
         scr.set_clip(None)
         # The columns' heads.
         for i, name in enumerate(self.kinds):
@@ -405,18 +512,32 @@ class VoyageEditor:
         if self.note_t > 0:
             self.text(self.note, (W - 16 - self.small.size(self.note)[0], H - BOTTOM + 10), WARN, font=self.small)
 
-    def draw_block(self, i, kind, a, b, n):
+    def draw_block(self, i, kind, a, b, n, m):
         scr = self.screen
         r = self.block_rect(i, a, b)
         c = level_col(n)
         chosen = self.sel == (kind, a, b) or (self.drag and self.drag["kind"] == kind and self.drag["moved"]
                                                and (a, b) == self.drag_span())
+        md = self.packs_drag
+        if md and md["kind"] == kind and md["rows"] == (a, b):
+            m = md["packs"]                          # as the drag leaves it
         fill = tuple(int(v * 0.45 + 20) for v in c)
         pygame.draw.rect(scr, fill, r, border_radius=5)
         pygame.draw.rect(scr, c, (r.x, r.y, 5, r.h), border_top_left_radius=5, border_bottom_left_radius=5)
+        # The packs strip down its right side, in the level's colour, as wide as its packs a
+        # gate are many: that number over "packs", in it, or just left of it if it is too narrow
+        strip = self.packs_rect(r, m)
+        pygame.draw.rect(scr, c, strip, border_top_right_radius=5, border_bottom_right_radius=5)
         if chosen:
             pygame.draw.rect(scr, TEXT, r, 2, border_radius=5)
         top = max(r.y, TOP) + 3                     # labels stay in view when the block starts above
+        num = "%d" % m
+        label_w = max(self.font.size(num)[0], self.small.size("packs")[0])
+        lx = strip.x + 7 if strip.w >= STRIP_TEXT else strip.x - 6 - label_w
+        if r.bottom - top >= 16:
+            self.text(num, (lx, top), TEXT, font=self.font)
+            if r.bottom - top >= 34:
+                self.text("packs", (lx, top + 19), TEXT, font=self.small)
         if r.bottom - top >= 16:
             self.text("Level %d" % n, (r.x + 12, top), TEXT, font=self.font)
             if r.bottom - top >= 36:
@@ -424,7 +545,7 @@ class VoyageEditor:
             levels = self.data[kind]["levels"]
             if r.bottom - top >= 54 and n <= len(levels):
                 words = difficulty.summary(kind, levels[n - 1])
-                while self.small.size(words)[0] > r.w - 18 and len(words) > 4:
+                while self.small.size(words)[0] > lx - r.x - 20 and len(words) > 4:
                     words = words[:-4] + "..."
                 self.text(words, (r.x + 12, top + 37), DIM, font=self.small)
 
@@ -432,17 +553,18 @@ class VoyageEditor:
         x, y = pygame.mouse.get_pos()
         i = self.col_at(x)
         if i is None or not TOP <= y < H - BOTTOM:
-            return "Drag in a column: a new block.  Drag a block or its edge: move or stretch it.  " \
-                   "1-9: its level.  Right-click: remove.  Wheel: scroll, Ctrl+wheel: zoom"
+            return "Drag: a new block, a block, its edge.  1-9: its level.  " \
+                   "Packs: drag its strip's border.  Right-click: remove"
         kind, row = self.kinds[i], self.row_at(y)
         where = "%s, the run to gate %d (%.1f s, reached at %s): " % (
             kind.capitalize(), row + 1, run_time(row), clock(self.reached[row]))
         blk = self.block_at(i, row)
         if not blk:
             return where + "doesn't come"
-        n = blk[2]
+        n, m = blk[2], blk[3]
         levels = self.data[kind]["levels"]
-        return where + "Level %d: %s" % (n, difficulty.summary(kind, levels[n - 1]) if n <= len(levels) else "?")
+        return where + "Level %d: %s; %s" % (n, difficulty.summary(kind, levels[n - 1]) if n <= len(levels) else "?",
+                                            packs_words(m))
 
     def run(self, frames=None, screenshot=None, script=None):
         """script: {frame: function(editor)} to drive it in tests."""

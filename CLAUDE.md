@@ -100,8 +100,9 @@ These were settled with the user; don't change them without asking.
   A beam passes the drones it can't hit as if they were not there.
 
 ### Drones
-- It is a race first, not a shooter: drones must never swamp it. The random track keeps
-  other drones away from a pack (`PACK_CLEAR_BEFORE` / `_AFTER` in track.py).
+- It is a race first, not a shooter: drones must never swamp it. On the random track the
+  Voyage plan sets exactly how many packs of each kind come between two gates, spread evenly
+  along the run (this replaced the rule keeping other drones 110 segments clear of a pack).
 - Drones can come in packs, each kind with patterns of its own (`PACKS` in its module), shown
   in the drone viewer, picked at random by the random track and chosen in levels.
 - DRONES.md holds the drone guidelines (fairness, beams, crashes, each kind, adding one):
@@ -134,7 +135,10 @@ These were settled with the user; don't change them without asking.
   roads as well as tubes; the kind's `EXTRAS`: stinger `gap` a number of places, `suicidal` a chance in percent), with no
   gate. `edit_voyage.py`, a calendar (a column per drone, gates 1-100 down the page, blocks
   of levels to drag), plans which level comes on which gates: a level can be used on several
-  spans; where no block is, that drone doesn't come at all (it replaces UNLOCK's gate). Row N is the run up to gate N. Each editor saves only its own part of the file.
+  spans; where no block is, that drone doesn't come at all (it replaces UNLOCK's gate).
+  Each block has a number of packs, 1 to 20 (shown as a strip that wide, 2 for a new
+  block): exactly how many packs of that drone the run to each of its gates brings, all the
+  run's packs shuffled and spread evenly along it (`Track._plan_run`). Row N is the run up to gate N. Each editor saves only its own part of the file.
   Hand-made levels place their packs as they are.
 
 ### Boost view effect

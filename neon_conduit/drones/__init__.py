@@ -1,9 +1,9 @@
 """The kinds of drone. Each has a module of its own here, holding everything about it:
 
-    UNLOCK         (gate, weight): the gate from which the random track brings it, and how
-                   often after that, against the other kinds unlocked; None: never. Every
-                   kind it brings has difficulty levels (difficulty.py) and comes where its
-                   Voyage plan says instead: its UNLOCK gate is where its default plan starts
+    UNLOCK         (gate, weight): None if the random track never brings it; else the
+                   gate where its default Voyage plan starts (difficulty.py: the plan says
+                   where it comes, at which level, how many packs a gate). The weight, how
+                   often it came against other kinds before plans, is no longer used
     setup(o, rng)  fills in a new drone of the kind (its sway, its starting state...)
     move(o, game, dt, pz)
                    moves it and returns True; or returns False to leave it to the moves all
@@ -76,20 +76,6 @@ CRASH_HIGH = 3.5                # a drone higher than this above the surface pas
 def kind(o):
     """The module of drone o's type."""
     return TYPES[o.get("type", "wisp")]
-
-
-def pick(rng, level):
-    """A drone type for the random track at this gate (level, the gates passed): a kind with
-    difficulty levels where its Voyage plan has one (difficulty.py), any other from its
-    UNLOCK gate on; by their UNLOCK weights."""
-    open_ = [(name, m.UNLOCK[1]) for name, m in TYPES.items() if m.UNLOCK and (
-        difficulty.level(name, level) is not None if difficulty.planned(name) else level >= m.UNLOCK[0])]
-    r = rng.uniform(0, sum(w for _, w in open_))
-    for name, w in open_:
-        r -= w
-        if r <= 0:
-            return name
-    return open_[-1][0]
 
 
 def new(name, z, rng, **over):

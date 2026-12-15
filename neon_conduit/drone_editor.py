@@ -338,7 +338,7 @@ class DroneEditor:
         self.edits = []
         plans = difficulty.load(self.path)
         for name, e in self.levels.items():
-            e["plan"] = plans[name]["plan"]
+            e["plan"], e["packs"] = plans[name]["plan"], plans[name]["packs"]
         self.mtime = os.path.getmtime(self.path)
         difficulty.use(self.levels)
         self.dirty = False

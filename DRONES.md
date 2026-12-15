@@ -64,10 +64,11 @@ random track picks a pattern each time it brings the kind (`PACK_ODDS`); a level
 one (the object's `pack` setting); the drone viewer lists them under the kind (P to pick).
 Each member of a pack is a drone of its own: shot, rammed or crashed into alone.
 
-Neon Conduit is a race first: a pack must never be one more thing among many. The random
-track puts no pack within `PACK_CLEAR_BEFORE` (30) segments after another drone, and no
-other drone within `PACK_CLEAR_AFTER` (110) segments after a pack, about the 3 to 5 s it
-takes to overtake, hold ahead and be passed (both in track.py).
+Neon Conduit is a race first: a pack must never be one more thing among many. On the random
+track, the Voyage plan sets exactly how many packs of each kind come in the run between two
+gates, and they are spread evenly along it (below), so keep the counts low enough to leave
+room: a pack takes about 3 to 5 s to overtake, hold ahead and be passed, some 110 segments
+at cruising speed, and a run is 425.
 
 | Kind | Pattern | What the player sees | Random track |
 |---|---|---|---|
@@ -83,7 +84,13 @@ suits where it forms: the kind's `size_for(spacing, track, z)` works out how man
 fit there (a stinger ring: the tube's whole wall, about 61 m round, or across a road's
 floor: 6 stingers in a tube at 10 m, 1 to 3 on a road). A ring under 3 places has no gap. Which level comes on which gates is the **Voyage plan**
 (`edit_voyage.py`, a calendar); on gates it leaves empty, that kind doesn't come at all (it
-replaces `UNLOCK`'s gate; its weight still counts). For stingers:
+replaces `UNLOCK`'s gate; its weight no longer counts). Each span of the plan also says how
+many **packs** of that kind come in the run to each of its gates, exactly, 1 to 20
+(`"packs"` in the file, `difficulty.packs`; an old `"max"` is read as it, 2 where a file has
+neither; a pack: a ring, or a lone drone). As the track is built, each run's packs, of all
+kinds, are shuffled and spread evenly along it, from just past its last gate (or the end
+of the tutorial) to just before the next, each shifted a little at random within its share
+(`Track._plan_run`, `RUN_MARGIN`, `PACK_JITTER`). For stingers:
 - **gap** (a number, in the module's `COUNTS`, from 0 to half the ring in a tube,
   `count_max`): 0, no gap; else the ring has an escape route, one of its places left empty,
   that many places from the one on the sled's line, either side at random (1: a short

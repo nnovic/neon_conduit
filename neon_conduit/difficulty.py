@@ -13,16 +13,20 @@ edit_voyage.py (a calendar) when it comes; both are saved in difficulty.json:
            "suicidal": 0},
           ...
         ],
-        "voyage": [                         the plan: which level on which gates
-          {"from": 2, "to": 40, "level": 1},
-          {"from": 41, "to": 100, "level": 2}
-        ]
+        "voyage": [                         the plan: which level on which gates...
+          {"from": 2, "to": 40, "level": 1, "packs": 3},
+          {"from": 41, "to": 100, "level": 2, "packs": 1}
+        ]                                   ...and how many packs in the run to each gate
+                                            ("packs", 1 to PACKS_TOP)
       }
     }
 
 The plan's rows are Voyage's gates, 1 to VOYAGE_GATES: row N is the run up to gate N (with
 N - 1 gates passed). A level can be used on as many spans of gates as wanted; on a gate no
-span covers, that kind of drone doesn't come at all. A pack at a level comes in the level's
+span covers, that kind of drone doesn't come at all. A span's "packs" is exactly how many
+packs of that kind (a ring of stingers, a lone wisp: each one pack) the random track brings
+in the run to each of its gates: all the kinds' packs of a run are shuffled and spread
+evenly along it (Track._plan_run). A pack at a level comes in the level's
 pattern, as many drones as fit where it forms with that spacing (the kind's size_for:
 a stinger ring round a tube, or across a road). Each extra is given to the kind's pack(): a number for its
 COUNTS (how many places from the sled's line a stinger ring's gap is, 0: none), else a
@@ -41,6 +45,9 @@ from .config import DIFFICULTY_FILE, VOYAGE_GATES
 
 SPACING = (3, 40)               # the closest and widest spacing a level can set (metres)
 ROWS = VOYAGE_GATES             # the plan's rows: Voyage's gates
+PACKS_TOP = 20                  # the most packs a gate a block can have...
+PACKS_NEW = 2                   # ...and what a new one has (and a span from before counts, without
+                                # "packs"; an old "max" is taken as its count)
 SHAPE = ("pattern", "spacing")  # a level's own settings; the rest are the kind's extras
 
 
@@ -131,11 +138,12 @@ def clean_level(name, lv):
 
 
 def _entry(name, raw):
-    """{"levels": [...], "plan": [level number or 0 per row]} from the file's raw entry for
+    """{"levels": [...], "plan": [level number or 0 per row], "packs": [packs a gate per
+    row, 1 to PACKS_TOP]} from the file's raw entry for
     drone kind name (or None: its defaults). A file from before plans (a list of levels,
     each "from_gate" on) is read as the plan it meant."""
     if raw is None:
-        return {"levels": [default_level(name)], "plan": default_plan(name)}
+        return {"levels": [default_level(name)], "plan": default_plan(name), "packs": [PACKS_NEW] * ROWS}
     if isinstance(raw, list):                       # the old format
         raw = sorted(raw, key=lambda lv: lv.get("from_gate", 0))
         unlock = default_plan(name).index(1) if 1 in default_plan(name) else ROWS
@@ -145,26 +153,40 @@ def _entry(name, raw):
                 plan[row] = n
         raw = {"levels": raw, "plan": plan}
     levels = [clean_level(name, lv) for lv in raw.get("levels", [])] or [default_level(name)]
-    plan = raw.get("plan")
+    plan, most = raw.get("plan"), raw.get("packs")
     if plan is None:
-        plan = [0] * ROWS
+        plan, most = [0] * ROWS, [None] * ROWS
         for span in raw.get("voyage", []):
-            n = int(span.get("level", 0))
+            n, m = int(span.get("level", 0)), span.get("packs", span.get("max"))
             for row in range(max(1, int(span.get("from", 1))), min(ROWS, int(span.get("to", ROWS))) + 1):
-                plan[row - 1] = n
+                plan[row - 1], most[row - 1] = n, m
     plan = [n if 1 <= n <= len(levels) else 0 for n in (list(plan) + [0] * ROWS)[:ROWS]]
-    return {"levels": levels, "plan": plan}
+    most = [clean_packs(m) for m in (list(most or []) + [None] * ROWS)[:ROWS]]
+    return {"levels": levels, "plan": plan, "packs": most}
 
 
-def spans(plan):
-    """The plan's runs of one level: [(from row, to row, level)], rows 1 to ROWS, none for 0."""
+def clean_packs(m):
+    """A number of packs a gate in range: 1 to PACKS_TOP (PACKS_NEW if none is given)."""
+    return PACKS_NEW if m is None else max(1, min(PACKS_TOP, int(m)))
+
+
+def spans(plan, most=None):
+    """The plan's runs of one level (and, given most, of one number of packs a gate too):
+    [(from row, to row, level)], rows 1 to ROWS, none for 0; with most, [(from, to, level,
+    packs)]."""
+    key = (lambda r: plan[r]) if most is None else (lambda r: (plan[r], most[r]))
     out, start = [], 0
     for row in range(1, ROWS + 1):
-        if row == ROWS or plan[row] != plan[start]:
+        if row == ROWS or key(row) != key(start):
             if plan[start]:
-                out.append((start + 1, row, plan[start]))
+                out.append((start + 1, row, plan[start]) + (() if most is None else (most[start],)))
             start = row
     return out
+
+
+def span_json(a, b, n, m):
+    """A span of the plan as the file has it."""
+    return {"from": a, "to": b, "level": n, "packs": m}
 
 
 def read(path=DIFFICULTY_FILE):
@@ -193,9 +215,11 @@ def save(data, path=DIFFICULTY_FILE, parts=("levels", "plan"), edits=()):
     for name, entry in data.items():
         for part in parts:
             on_disk[name][part] = entry[part]
+            if part == "plan" and "packs" in entry:      # the plan's limits go with it
+                on_disk[name]["packs"] = entry["packs"]
         n = len(on_disk[name]["levels"])
         on_disk[name]["plan"] = [k if k <= n else 0 for k in on_disk[name]["plan"]]
-    out = {name: {"levels": e["levels"], "voyage": [{"from": a, "to": b, "level": n} for a, b, n in spans(e["plan"])]}
+    out = {name: {"levels": e["levels"], "voyage": [span_json(*sp) for sp in spans(e["plan"], e["packs"])]}
            for name, e in on_disk.items()}
     with open(path, "w") as f:
         json.dump(out, f, indent=1)
@@ -249,6 +273,16 @@ def _data():
     if LEVELS is None:
         LEVELS = load()
     return LEVELS
+
+
+def packs(name, gate):
+    """How many packs of drone kind name the random track brings in the run to a gate, with
+    gate gates passed, as the plan says (None for a kind with no plan: the mine; the plan
+    may have it not come there at all: see level)."""
+    e = _data().get(name)
+    if e is None or not 0 <= gate < ROWS:
+        return None
+    return (e.get("packs") or [PACKS_NEW] * ROWS)[gate]
 
 
 def planned(name):
