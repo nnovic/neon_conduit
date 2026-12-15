@@ -253,7 +253,7 @@ The other settings in that file control the tube, the track, the physics and the
 | [`tools/drone_viewer.py`](tools/drone_viewer.py) | Shows one kind of drone (picked in the list on the left, as in the pattern editor, or with Tab or 1 to 6) as the game draws it, in the tube, on a ground-level run or an air run (T), any wall pattern or theme (N), straight or bending (B): still in front of the sled, at the distance and angle you set (Up / Down, Left / Right), or live (Space), doing its moves while the sled cruises; the patterns a drone comes in packs in (a ring of stingers...) are listed under it, P to pick; S saves a screenshot | — |
 | [`tools/play_festive.py`](tools/play_festive.py) | Plays the game with Voyage cut down to its first gate, to try the victory lap that follows a Voyage's last gate | — |
 | [`tools/make_panoramas.py`](tools/make_panoramas.py) | Paints the 360° outdoor backdrops, `neon_conduit/assets/sky_*.jpg` | numpy |
-| [`promo/make_ad.py`](promo/make_ad.py) | Renders a short vertical promo video, using the game's own engine | GStreamer (`gst-launch-1.0`, x264enc, mp4mux) |
+| [`promo/make_ad.py`](promo/make_ad.py) | Renders a short vertical promo video, using the game's own engine, to "Beatdown" (from `neon_conduit/music/`, credited on screen) | GStreamer (`gst-launch-1.0`, x264enc, avenc_aac, mp4mux) |
 | [`promo/make_tools_video.py`](promo/make_tools_video.py) | Renders a 32-second landscape video of the tuning tools and the level editor at work, each driven by a script with a visible pointer, with captions | GStreamer (`gst-launch-1.0`, x264enc, mp4mux) |
 
 ## Project layout

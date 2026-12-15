@@ -2,27 +2,42 @@
 """Render a short vertical promo video (1080x1920, 30 fps) for social networks.
 
 Footage comes straight from the game: its title screen, then the engine driven by
-its auto-pilot; captions and cuts are added on top.
-The video is silent. Encoding uses GStreamer (gst-launch-1.0 with x264enc and mp4mux).
+its auto-pilot; captions and cuts are added on top, and the game's now-playing panel as
+the race starts, naming the music.
+The soundtrack is "Beatdown" by Deceased Superior Technician (CC BY 3.0, see CREDITS.md;
+the file is in the git-ignored neon_conduit/music/): a stretch as long as the video, faded
+out at the end; no sound effects. Encoding uses GStreamer (gst-launch-1.0 with x264enc,
+avenc_aac and mp4mux): the music is cut first (every scene is a whole number of beats, so the
+video's length is known), then encoded alongside the frames.
 
     python3 promo/make_ad.py [-o promo/neon_conduit_ad.mp4] [--preview DIR] [--only SCENE ...]
+                             [--music FILE] [--music-from SECS]
 """
 import argparse
 import math                       # noqa: F401  (the commented-out call to action uses it)
 import os
 import random
+import array
 import subprocess
 import sys
+import tempfile
+import wave
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
+from neon_conduit import config                                    # noqa: E402
+config.DEVELOPER_MODE = False      # the ad shows the game as players get it, whatever config.py says
+
 import pygame                                                      # noqa: E402
 from neon_conduit import Track                                     # noqa: E402
 from neon_conduit.app import App                                   # noqa: E402
-from neon_conduit.config import BOOST_MULT, GATE_SEGS, PLAYER_D, SEG   # noqa: E402
+from neon_conduit.config import BOOST_MULT, PLAYER_D, SEG             # noqa: E402
+from neon_conduit.game import Controls, run_time                   # noqa: E402
+from neon_conduit.geometry import wrap                             # noqa: E402
+from neon_conduit.nowplaying import read_tags                      # noqa: E402
 from neon_conduit.speedo import H as SPEEDO_H, W as SPEEDO_W       # noqa: E402
 from neon_conduit.title import TitleFlag                           # noqa: E402
 
@@ -42,6 +57,20 @@ CYAN = (70, 230, 255)
 GREEN = (110, 255, 150)
 WHITE = (255, 255, 255)
 PORTRAIT = {"size": (VW, VH), "focal": 760.0, "horizon": 0.5}   # same engine, taller screen
+# The drones scene: where the race it is taken from starts (segment), and how long a race
+# the busiest shooting is looked for in (seconds)
+DRONE_START = 150
+DRONE_SEARCH = 40.0
+GUNNER_NEAR = 15                 # the gunner aims at drones from this far in front of the sled...
+GUNNER_REACH = 450               # ...to this far (units)
+MUSIC = os.path.join(os.path.dirname(HERE), "neon_conduit", "music", "DST-Beatdown.mp3")
+MUSIC_FROM = 0.0                  # seconds into the song the video's music starts
+MUSIC_FADE_IN = 0.05              # seconds the music takes to come in (no click)...
+MUSIC_FADE_OUT = 1.5              # ...and to fade out at the video's end
+MUSIC_CREDIT = ('Music: "Beatdown" by Deceased Superior Technician',   # on the end card, as the
+                'nosoapradio.us  \u2022  CC BY 3.0')                      # music's licence asks
+PANEL_SCALE = 1.9                 # the now-playing panel, blown up like the speedometer...
+PANEL_Y = VH - 330                # ...its middle this far down, over the speedometer
 
 
 # ------------------------------------------------------------------ world
@@ -92,12 +121,25 @@ def place(g, tr, seg, speed_mult=1.0):
     g.time_left = 99.0
 
 
+def gunner(g):
+    """The autopilot, but while shooting it steers for the nearest drone in front (within
+    GUNNER_REACH) instead of the racing line: the game's own autopilot never aims, so it
+    downs only what happens to be in its way, and a few seconds of film would show little."""
+    pz = g.sled_z
+    ahead = [o for o in g.track.objects if o["kind"] == "drone" and o.get("phase") != "wait"   # (not out yet)
+             and pz + GUNNER_NEAR < o["z"] < pz + GUNNER_REACH]
+    if not ahead:
+        return g.autopilot()
+    o = min(ahead, key=lambda o: o["z"])
+    return Controls(max(-1, min(1, wrap(o["a"] - g.theta) * 2 - g.omega)), True)
+
+
 def step(g, shoot=False):
     for _ in range(STEPS):
         if not shoot:
             g.cooldown = 1e9
             g.beams = []
-        g.update(1.0 / (FPS * STEPS), g.autopilot())
+        g.update(1.0 / (FPS * STEPS), gunner(g) if shoot else g.autopilot())
 
 
 # ------------------------------------------------------------------ text
@@ -165,6 +207,9 @@ class Ad:
         self.preview = preview
         self.frame = 0
         self.flash = 0
+        self.tags = None                # the music's tags, for the now-playing panel...
+        self.panel_from = None          # ...shown from this video time on (the race's start)
+        self.panel_surf = pygame.Surface((SPEEDO_W, SPEEDO_H), pygame.SRCALPHA)
 
     def emit(self):
         if self.flash > 0:
@@ -200,6 +245,23 @@ class Ad:
         big = pygame.transform.smoothscale(s, (int(s.get_width() * scale), int(s.get_height() * scale)))
         self.scr.blit(big, big.get_rect(center=centre))
 
+    def now_playing(self):
+        """The game's now-playing panel naming the music, blown up for the tall screen: it
+        comes in as the race starts, stays a while and goes, as in the game."""
+        if self.tags is None or self.panel_from is None:
+            return
+        age = self.frame / FPS - self.panel_from
+        hud = self.app.hud.now_playing
+        k = hud.shown(self.tags, age)
+        if k <= 0:
+            return
+        s = self.panel_surf
+        s.fill((0, 0, 0, 0))
+        hud.draw(s, (0, 0), self.tags, age, 1.0)
+        big = pygame.transform.smoothscale(s, (int(s.get_width() * PANEL_SCALE), int(s.get_height() * PANEL_SCALE)))
+        big.set_alpha(int(255 * k))
+        self.scr.blit(big, big.get_rect(center=(VW // 2, PANEL_Y + int(60 * (1 - ease_out(k))))))
+
     def ride(self, secs, captions=(), shoot=False, overlay=None, clock=False, speedo=True):
         """Play the game for secs; captions are (surface, start, life, y) in clip time."""
         n = int(round(secs * FPS))
@@ -215,6 +277,7 @@ class Ad:
                 blit_pop(self.scr, surf, (VW // 2, y), t - start, life)
             if overlay:
                 overlay(t)
+            self.now_playing()
             self.emit()
 
     # -------------------------------------------------------------- scenes
@@ -246,6 +309,7 @@ class Ad:
         g.track.tube_styles[g.track.stretch[0]] = "checker"    # the title flag's own weave
         g.time_left = 99.0
         g.boost = 99.0
+        self.panel_from = self.frame / FPS          # the race starts: the music's panel comes
         t = self.txt
         caps = [(t.neon("GAIN", 150, PINK), 0.0, 3.0, 400),
                 (t.neon("SPEED", 230, PINK), 0.5, 2.5, 580)]
@@ -304,35 +368,44 @@ class Ad:
                                  (t.neon("BACK IN", 140, PINK), 0.0, 2.5, 530)])
 
     def drones(self, beats):
-        best, best_kills = None, -1
-        for start in range(60, 3000, 12):
-            tr = world(drones=True)
-            if any(tr.outdoor(i) for i in range(start, start + 90)):
-                continue
-            ahead = [o for o in tr.objects if o["kind"] == "drone" and start * SEG < o["z"] < start * SEG + 450]
-            if len(ahead) < 3:
-                continue
-            place(self.g, tr, start)
-            kills = 0
-            for _ in range(int(beats * BEAT * FPS)):
-                d0 = self.g.drones_down
-                step(self.g, shoot=True)
-                kills += self.g.drones_down > d0
-            if kills > best_kills:
-                best, best_kills = start, kills
-        print("drones clip: %d kills" % best_kills)
+        """The busiest few seconds of shooting: the race is run once with the gunner for
+        DRONE_SEARCH seconds from DRONE_START, the window with most kills is kept, and the race
+        is run again up to there off camera (the same race: it is all seeded) before the cut."""
+        frames = int(beats * BEAT * FPS)
+        place(self.g, world(drones=True), DRONE_START)
+        for _ in range(3):                      # the very first frames drawn set the renderer up,
+            step(self.g)                        # and a race run then would not run the same again
+            self.renderer.draw(self.g)
+        state = random.getstate()               # stingers pick their side with it: same both runs
+        place(self.g, world(drones=True), DRONE_START)
+        downs = []
+        for f in range(int(DRONE_SEARCH * FPS)):
+            d0 = self.g.drones_down
+            step(self.g, shoot=True)
+            self.renderer.draw(self.g)          # beams hit what is drawn (Renderer.beam_target)
+            downs += [f] * (self.g.drones_down - d0)
+        pre = max(range(len(downs) and int(DRONE_SEARCH * FPS) - frames),
+                  key=lambda s: sum(s <= f < s + frames for f in downs), default=0)
         tr = world(drones=True)
-        tr.tube_styles[tr.stretch[best]] = "chevron"
-        place(self.g, tr, best)
+        tr.tube_styles[tr.stretch[DRONE_START]] = "chevron"
+        place(self.g, tr, DRONE_START)
+        random.setstate(state)
+        for _ in range(pre):
+            step(self.g, shoot=True)
+            self.renderer.draw(self.g)
         self.cut()
+        d0 = self.g.drones_down
         t = self.txt
         orange = (255, 150, 40)
         self.ride(beats * BEAT, [(t.neon("BLAST", 160, orange), 0.0, 3.0, 380),
                                  (t.neon("THE DRONES", 130, orange), 0.0, 3.0, 540)], shoot=True)
+        print("drones clip: %d kills (%d expected, %.1f s into the race)"
+              % (self.g.drones_down - d0, sum(pre <= f < pre + frames for f in downs), pre / FPS))
 
     def gate(self, beats):
         tr = world()
-        gates = [k * GATE_SEGS for k in range(1, 20) if not tr.outdoor(k * GATE_SEGS)]
+        gates = [tr.gate_seg(k) for k in range(1, 20)                   # on the track built
+                 if tr.gate_seg(k) < len(tr.curv) - 100 and not tr.outdoor(tr.gate_seg(k))]
         gz = gates[1]
         tr.tube_styles[tr.stretch[gz]] = "pulse"
         place(self.g, tr, gz - 44)
@@ -351,8 +424,8 @@ class Ad:
             s = t.neon("%04.1f" % g.time_left, 170, col, glow=(255, 70, 60) if low else GREEN)
             self.scr.blit(s, s.get_rect(center=(VW // 2, 760)))
             if not low:
-                bonus = max(11.0, 16.0 - 0.6 * g.level)          # as in Game.update
-                blit_pop(self.scr, t.neon("+%d s" % bonus, 130, GREEN), (VW // 2, 930), tc - passed["t"], 9.0)
+                bonus = run_time(g.level)                        # what the gate gave (Game._gate_clock)
+                blit_pop(self.scr, t.neon("+%.1f s" % bonus, 130, GREEN), (VW // 2, 930), tc - passed["t"], 9.0)
 
         self.ride(beats * BEAT, [(t.neon("BEAT THE", 140, WHITE, glow=PINK), 0.0, 3.5, 380),
                                  (t.neon("CLOCK", 170, WHITE, glow=PINK), 0.0, 3.5, 540)],
@@ -363,6 +436,7 @@ class Ad:
         logo1 = t.neon("NEON", 230, PINK)
         logo2 = t.neon("CONDUIT", 170, CYAN)
         tag = t.neon("How fast can you go?", 70, WHITE, glow=CYAN)
+        credit = [t.font(34).render(line, True, (200, 205, 230)) for line in MUSIC_CREDIT]
         # cta = t.neon("PLAY NOW", 96, WHITE, glow=PINK)       # call to action: back once there's somewhere to play
         n = int(beats * BEAT * FPS)
         dim = pygame.Surface((VW, VH))
@@ -378,6 +452,8 @@ class Ad:
             blit_pop(self.scr, logo1, (VW // 2, 720), tc - 0.15, 99)
             blit_pop(self.scr, logo2, (VW // 2, 900), tc - 0.35, 99)
             blit_pop(self.scr, tag, (VW // 2, 1060), tc - 0.8, 99)
+            for k, line in enumerate(credit):
+                blit_pop(self.scr, line, (VW // 2, VH - 150 + 48 * k), tc - 1.2, 99)
             # if tc > 1.4:
             #     pulse = 1.0 + 0.05 * math.sin((tc - 1.4) * math.pi * 2 / BEAT)
             #     w, h = int(560 * pulse), int(150 * pulse)
@@ -406,26 +482,67 @@ def main():
     ap.add_argument("--preview", help="also save every 15th frame as PNG into this folder")
     ap.add_argument("--only", nargs="+", choices=[n for n, _ in SCENES],
                     help="render only these scenes (a draft)")
+    ap.add_argument("--music", default=MUSIC, help="the soundtrack (default: Beatdown)")
+    ap.add_argument("--music-from", type=float, default=MUSIC_FROM,
+                    help="seconds into the song the video's music starts")
     args = ap.parse_args()
     out = os.path.abspath(args.out)
     if args.preview:
         os.makedirs(args.preview, exist_ok=True)
+    if not os.path.exists(args.music):
+        sys.exit("no music: %s (it lives in the git-ignored neon_conduit/music/)" % args.music)
+    tmp = tempfile.mkdtemp(prefix="neon_ad_")
+    song, cut = os.path.join(tmp, "song.wav"), os.path.join(tmp, "music.wav")
+    # The music first: decoded, cut to the video's length, faded
+    secs = sum(beats for name, beats in SCENES if not args.only or name in args.only) * BEAT
+    if subprocess.call(["gst-launch-1.0", "-q", "filesrc", "location=" + args.music, "!", "decodebin", "!",
+                        "audioconvert", "!", "audioresample", "!",
+                        "audio/x-raw,format=S16LE,rate=44100,channels=2", "!", "wavenc", "!",
+                        "filesink", "location=" + song]):
+        sys.exit("decoding the music failed")
+    music_cut(song, cut, args.music_from, secs)
 
     enc = subprocess.Popen(
         ["gst-launch-1.0", "-q", "-e",
+         "mp4mux", "name=mux", "faststart=true", "!", "filesink", "location=" + out,
          "fdsrc", "fd=0", "!",
          "rawvideoparse", "width=%d" % VW, "height=%d" % VH, "format=rgb", "framerate=%d/1" % FPS, "!",
          "videoconvert", "!", "video/x-raw,format=I420", "!",
          "x264enc", "speed-preset=slow", "bitrate=9000", "key-int-max=60", "!",
-         "video/x-h264,profile=high", "!",
-         "mp4mux", "faststart=true", "!", "filesink", "location=" + out],
+         "video/x-h264,profile=high", "!", "queue", "!", "mux.",
+         "filesrc", "location=" + cut, "!", "wavparse", "!", "audioconvert", "!",
+         "avenc_aac", "bitrate=192000", "!", "aacparse", "!", "queue", "!", "mux."],
         stdin=subprocess.PIPE)
     random.seed(0)                 # the sled's flame flicker uses the global generator
-    secs = Ad(enc.stdin, args.preview).run(args.only)
+    ad = Ad(enc.stdin, args.preview)
+    ad.tags = read_tags(args.music)
+    shown = ad.run(args.only)
     enc.stdin.close()
     if enc.wait():
         sys.exit("encoding failed")
-    print("wrote %s (%.1f s)" % (out, secs))
+    for f in (song, cut):
+        os.remove(f)
+    os.rmdir(tmp)
+    print("wrote %s (%.1f s of video, %.1f s of music from %.1f s)" % (out, shown, secs, args.music_from))
+
+
+def music_cut(src, dst, start, secs):
+    """WAV src cut to secs seconds from start, faded in and out, written to dst."""
+    with wave.open(src) as w:
+        rate, ch = w.getframerate(), w.getnchannels()
+        w.setpos(min(w.getnframes(), int(start * rate)))
+        data = array.array("h", w.readframes(int(secs * rate)))
+    frames = len(data) // ch
+    fin, fout = int(MUSIC_FADE_IN * rate), int(MUSIC_FADE_OUT * rate)
+    for f in list(range(min(fin, frames))) + list(range(max(0, frames - fout), frames)):
+        k = min(1.0, f / max(1, fin), (frames - f) / max(1, fout))
+        for c in range(ch):
+            data[f * ch + c] = int(data[f * ch + c] * k)
+    with wave.open(dst, "wb") as w:
+        w.setnchannels(ch)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(data.tobytes())
 
 
 if __name__ == "__main__":

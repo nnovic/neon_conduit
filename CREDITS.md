@@ -13,6 +13,17 @@ project's own code.
 - License: [Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0)](https://creativecommons.org/licenses/by-sa/3.0/).
   The file is used unmodified.
 
+**"Beatdown"** by **Deceased Superior Technician** (Mark Heichelbech, 2016)
+- Used as the soundtrack of the promo video ([`promo/make_ad.py`](promo/make_ad.py)), and
+  named on screen there with the game's now-playing panel and on its end card
+- File: `neon_conduit/music/DST-Beatdown.mp3` (not in the repository: the music folder is
+  git-ignored)
+- Source: [nosoapradio.us](http://www.nosoapradio.us) ("Free License for Games and Movies",
+  www.dstgames.com)
+- License: [Creative Commons Attribution 3.0 (CC BY 3.0)](https://creativecommons.org/licenses/by/3.0/),
+  as the file's tags say. The video uses a stretch as long as itself, from the song's start,
+  faded out at the end, re-encoded to AAC.
+
 ## Sound effects
 
 **"Completion sound"** by **Brandon Morris** (2011, submitted by HaelDB)
