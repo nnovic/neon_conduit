@@ -218,8 +218,11 @@ to each of its gates brings, exactly, from 1 to 20 (a new block: 2), shown on th
 its right side. The strip is as wide as there are packs, 8 pixels for 1 up to 65 for 20
 (about 3 a pack): drag its left border out (left) for more, in (right) for fewer; or click
 the block and press Up / Down (Shift: 5). In the game, all the packs of a run are shuffled
-together and spread evenly along it, between its two gates. The wheel scrolls,
-Ctrl+wheel or + / - zooms, 0 shows the whole Voyage. Beside each gate is the time it is reached at the pace
+together and spread evenly along it, between its two gates. The wheel scrolls;
+Ctrl+wheel, + / - or the - / + in the header zoom in, up to 64 pixels a gate, enough to
+edit a block one gate long (the keys and buttons keep the chosen block in view), and 0 shows
+the whole Voyage. Dragging near the grid's top or bottom scrolls it, to stretch or move a
+block beyond what is shown. Beside each gate is the time it is reached at the pace
 the clock asks for (from the start line, without the tutorial), and the header gives the
 whole Voyage's: about 20 minutes at that pace, 27 at plain cruising speed. Ctrl+S saves the plan; the planner and the difficulty
 editor can be open together, each picking up the other's saves.

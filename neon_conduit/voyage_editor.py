@@ -19,7 +19,9 @@ out); the header gives the whole Voyage's, and at plain cruising speed for compa
                                            side, as wide as it is many (wider, left: more);
                                            or click the block, then Up / Down (Shift: 5)
     right-click a block, or Delete         remove it
-    wheel                                  scroll;  Ctrl+wheel, + / -  zoom;  0  the whole Voyage
+    wheel                                  scroll;  Ctrl+wheel, + / -, the header's - / +  zoom
+                                           (about the chosen block);  0  the whole Voyage;
+                                           dragging near the grid's top or bottom scrolls it
     Ctrl+Z  undo;  Ctrl+S  save;  Esc  quit (twice if there are unsaved changes)
 
 It saves only the plan: the levels themselves stay as edit_drones.py saved them, and the
@@ -42,7 +44,11 @@ GUTTER = 118                    # the gates' labels and times, left of the grid 
 TOP = 112                       # top of the grid: the header is above it...
 BOTTOM = 36                     # ...and the status line below it
 EDGE = 5                        # pixels from a block's top or bottom edge that stretch it
-ZOOMS = (0.0, 10, 16, 24, 34)   # row heights to zoom through (pixels; 0: the whole Voyage)
+ZOOMS = (0.0, 10, 16, 24, 34, 48, 64)   # row heights to zoom through (pixels; 0: the whole
+                                        # Voyage); the closest leave a 1-gate block room to edit
+ZOOM_BOX = pygame.Rect(470, 12, 300, 24)  # the header's zoom control: - , the zoom, +
+SCROLL_ZONE = 24                # dragging this close to the grid's top or bottom (pixels)...
+SCROLL_RATE = 12.0              # ...scrolls it this many rows a second
 # One colour per level, as a calendar colours its kinds of event (then round again).
 LEVEL_COLS = ((70, 130, 255), (60, 190, 110), (255, 160, 40), (225, 70, 150), (150, 100, 255),
               (40, 190, 210), (235, 85, 65), (190, 190, 70), (120, 140, 160))
@@ -129,10 +135,19 @@ class VoyageEditor:
         self.top_row = max(0.0, min(difficulty.ROWS - self.rows_shown(), top))
 
     def set_zoom(self, z, about=None):
-        """Zoom to ZOOMS[z], keeping the row under screen height about (or the middle) still."""
-        about = (TOP + H - BOTTOM) / 2 if about is None else about
-        row = self.row_at(about, clamp=False)
-        self.zoom = max(0, min(len(ZOOMS) - 1, z))
+        """Zoom to ZOOMS[z], keeping the row under screen height about still. By default:
+        the chosen block's middle, brought to the grid's middle if it was out of view; with
+        no block chosen, the grid's middle."""
+        z = max(0, min(len(ZOOMS) - 1, z))
+        middle = (TOP + H - BOTTOM) / 2
+        if about is None and self.sel:
+            row = (self.sel[1] + self.sel[2] + 1) / 2
+            y = self.row_y(row)
+            about = y if TOP <= y < H - BOTTOM else middle
+        else:
+            about = middle if about is None else about
+            row = self.row_at(about, clamp=False)
+        self.zoom = z
         self.scroll(row - (about - TOP) / self.row_h)
 
     def col_rect(self, i):
@@ -330,6 +345,23 @@ class VoyageEditor:
             x += 92
         return out
 
+    @staticmethod
+    def zoom_buttons():
+        """The header's zoom - and + boxes."""
+        return (pygame.Rect(ZOOM_BOX.x, ZOOM_BOX.y, 28, ZOOM_BOX.h),
+                pygame.Rect(ZOOM_BOX.right - 28, ZOOM_BOX.y, 28, ZOOM_BOX.h))
+
+    def autoscroll(self, dt):
+        """While a block, its edge or a new one is dragged near the grid's top or bottom, the
+        grid scrolls that way, the drag following the pointer onto the rows coming in."""
+        if not self.drag:
+            return
+        x, y = pygame.mouse.get_pos()
+        d = -1 if y < TOP + SCROLL_ZONE else 1 if y > H - BOTTOM - SCROLL_ZONE else 0
+        if d:
+            self.scroll(self.top_row + d * SCROLL_RATE * dt)
+            self.on_mouse_move(pygame.event.Event(pygame.MOUSEMOTION, pos=(x, y)))
+
     def on_key(self, ev):
         """Handle a key; True to quit."""
         ctrl = ev.mod & pygame.KMOD_CTRL
@@ -366,6 +398,10 @@ class VoyageEditor:
             if r.collidepoint(ev.pos) and ev.button == 1:
                 self.set_level(n)
                 return
+        minus, plus = self.zoom_buttons()
+        if ev.button == 1 and (minus.collidepoint(ev.pos) or plus.collidepoint(ev.pos)):
+            self.set_zoom(self.zoom + (1 if plus.collidepoint(ev.pos) else -1))
+            return
         i = self.col_at(x)
         if i is None or not TOP <= y < H - BOTTOM:
             return
@@ -461,6 +497,14 @@ class VoyageEditor:
         self.text("Voyage planner", (16, 12), font=self.big)
         title = "%s%s" % (os.path.basename(self.path), "  (unsaved)" if self.dirty else "")
         self.text(title, (W - 16 - self.small.size(title)[0], 18), WARN if self.dirty else DIM, font=self.small)
+        # The zoom control: - , how close, +
+        minus, plus = self.zoom_buttons()
+        pygame.draw.rect(scr, PANEL, ZOOM_BOX, border_radius=6)
+        for box, sign, on in ((minus, "-", self.zoom > 0), (plus, "+", self.zoom < len(ZOOMS) - 1)):
+            pygame.draw.rect(scr, (48, 54, 88) if on else PANEL, box, border_radius=6)
+            self.text(sign, box.center, TEXT if on else DIM, center=True)
+        zoom = "Zoom: whole Voyage" if not self.zoom else "Zoom: %d px a gate" % ZOOMS[self.zoom]
+        self.text(zoom, ZOOM_BOX.center, TEXT, center=True, font=self.small)
         total = "Whole Voyage: %s at the clock's pace  (%s at cruising speed)" % (
             clock(self.reached[-1]), clock(self.reached_cruising))
         self.text(total, (W - 16 - self.font.size(total)[0], 48), TEXT)
@@ -541,7 +585,7 @@ class VoyageEditor:
         if r.bottom - top >= 16:
             self.text("Level %d" % n, (r.x + 12, top), TEXT, font=self.font)
             if r.bottom - top >= 36:
-                self.text("gates %d-%d" % (a + 1, b + 1), (r.x + 12, top + 20), TEXT, font=self.small)
+                self.text("gate %d" % (a + 1) if a == b else "gates %d-%d" % (a + 1, b + 1), (r.x + 12, top + 20), TEXT, font=self.small)
             levels = self.data[kind]["levels"]
             if r.bottom - top >= 54 and n <= len(levels):
                 words = difficulty.summary(kind, levels[n - 1])
@@ -553,8 +597,8 @@ class VoyageEditor:
         x, y = pygame.mouse.get_pos()
         i = self.col_at(x)
         if i is None or not TOP <= y < H - BOTTOM:
-            return "Drag: a new block, a block, its edge.  1-9: its level.  " \
-                   "Packs: drag its strip's border.  Right-click: remove"
+            return "Drag: new block, move, stretch.  1-9: level.  Packs: drag strip's border.  " \
+                   "Right-click: remove.  Ctrl+wheel: zoom"
         kind, row = self.kinds[i], self.row_at(y)
         where = "%s, the run to gate %d (%.1f s, reached at %s): " % (
             kind.capitalize(), row + 1, run_time(row), clock(self.reached[row]))
@@ -586,6 +630,7 @@ class VoyageEditor:
                 script[count](self)
             self.note_t -= dt
             self.quit_armed = max(0.0, self.quit_armed - dt)
+            self.autoscroll(dt)
             self.reload_t += dt
             if self.reload_t >= RELOAD_EVERY:
                 self.reload_t = 0.0
