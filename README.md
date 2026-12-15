@@ -222,6 +222,10 @@ editor can be open together, each picking up the other's saves.
 
 Set `DEVELOPER_MODE = True` in [`neon_conduit/config.py`](neon_conduit/config.py) to draw
 the fast line on the track and a green ring on every drone a volley fired now would down.
+During a Voyage race, the digit keys then jump to a gate, to try the drones and track of
+later gates: 0 back to the start, 1 to gate 10, 2 to gate 20... 9 to gate 90. A new track is
+built up to there, each gate's stretch at its own difficulty, the tutorial ends, and the
+sled is set down just past the gate at cruising speed, with a fresh clock (35 s).
 The other settings in that file control the tube, the track, the physics and the timing.
 
 ## Tools

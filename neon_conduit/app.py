@@ -5,7 +5,7 @@ import time
 import pygame
 
 from .audio import Audio
-from .config import FOCAL, HORIZON, SCREEN, TITLE_MUSIC, TITLE_MUSIC_FADE, TITLE_MUSIC_VOLUME
+from .config import DEVELOPER_MODE, FOCAL, HORIZON, SCREEN, TITLE_MUSIC, TITLE_MUSIC_FADE, TITLE_MUSIC_VOLUME
 from .game import Controls, Game
 from .hud import Hud
 from .render import Renderer
@@ -17,6 +17,10 @@ LAUNCH_FADE = 0.8               # ...and the title then takes to fade into the g
 # (a mode not ready is shown greyed out and Enter does nothing on it).
 MODES = (("CHALLENGE", "Coming soon", False),
          ("VOYAGE", "A new track every race: reach each of its 100 gates before the clock runs out", True))
+# Developer mode: during a Voyage race, the digit keys jump to a gate, key k to gate k x JUMP_GATES
+JUMP_GATES = 10
+DIGITS = {**{getattr(pygame, "K_%d" % k): k for k in range(10)},
+          **{getattr(pygame, "K_KP%d" % k): k for k in range(10)}}   # the keypad's too
 
 
 def read_controls(keys, fire):
@@ -184,6 +188,10 @@ class App:
                         continue
                     if ev.key == pygame.K_SPACE:
                         fire = True
+                    jump = DIGITS.get(ev.key)
+                    if DEVELOPER_MODE and jump is not None and game.state == "play" and not game.course:
+                        game.jump_to_gate(jump * JUMP_GATES)   # 0 the start, 1 gate 10, 2 gate 20...
+                        continue
                     if ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and game.state != "play":
                         if game.state == "title" and not MODES[self.mode][2]:
                             continue                       # a mode not ready yet: nothing to start

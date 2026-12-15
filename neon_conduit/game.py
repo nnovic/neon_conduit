@@ -26,6 +26,7 @@ IDLE = Controls(0, False)
 BEAM_REACH = (DRAW - 2) * SEG   # how far ahead of the guns a beam can down a drone: the
                                 # whole tube in view (world units)
 # A beam glancing off a warden (or the sled crashing into one): a small white-blue flash.
+JUMP_PAST = 3                   # developer mode's jump to a gate lands this many segments past it
 SPARK = {"cols": ((255, 255, 255), (120, 190, 255)), "size": 0.5, "life": 0.2}
 
 
@@ -139,6 +140,32 @@ class Game:
         self.theta = self.omega = self.roll = self.dive = self.flat = self.off_line = 0.0
         self.speed = max(self.speed, self.max_speed)
         self.beams, self.effects, self.sparks = [], [], []
+
+    def jump_to_gate(self, n):
+        """Developer mode: on to Voyage's gate n (0: the start), as if the n gates before had
+        been passed, to try the drones and track of later gates. A new random track is built
+        up to there, each gate's stretch at its own difficulty, and the sled set down just
+        past gate n (at the start for 0), at cruising speed, the clock started afresh. The
+        tutorial is over, and the race music starts if it isn't playing."""
+        self.tutorial = Tutorial(())
+        self.skipping = None
+        tr = self.track = Track(self.rng)
+        for g in range(n):                          # the run up to gate g + 1, g gates passed
+            tr.ensure((g + 1) * GATE_SEGS, g)
+        self.level = n
+        self.cam_z = (n * GATE_SEGS + JUMP_PAST) * SEG - PLAYER_D if n else 0.0
+        pz = self.prev_z = self.gate_from = self.sled_z
+        tr.ensure(int(pz // SEG) + DRAW + 80, n)
+        tr.objects = [o for o in tr.objects if o["z"] > pz]   # gate n and all before it: passed
+        sled.reset(self)                            # engine back on, if time was up
+        self.speed = self.max_speed
+        self.beams, self.effects, self.sparks, self.spawned = [], [], [], []
+        self.stars_taken = set()
+        self.time_left = self.gate_clock = START_TIME
+        self.pace, self.split, self.lap_t = None, (0.0, 0.0), None
+        self.msg = ("GATE %d" % n, 2.0)
+        if self.now_playing is None:
+            self.music_at = self.t + RACE_MUSIC_DELAY
 
     @property
     def gate_progress(self):
