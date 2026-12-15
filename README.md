@@ -215,7 +215,7 @@ to stretch it (it overwrites what it covers); click a block and press 1 to 9 (or
 level at the top) to change its level; right-click or Delete removes it. Each block also
 says how many packs of that drone (a ring of stingers, a lone wisp: one pack each) the run
 to each of its gates brings, exactly, from 1 to 20 (a new block: 2), shown on the strip down
-its right side. The strip is as wide as there are packs, 5 pixels for 1 up to 65 for 20
+its right side. The strip is as wide as there are packs, 8 pixels for 1 up to 65 for 20
 (about 3 a pack): drag its left border out (left) for more, in (right) for fewer; or click
 the block and press Up / Down (Shift: 5). In the game, all the packs of a run are shuffled
 together and spread evenly along it, between its two gates. The wheel scrolls,
