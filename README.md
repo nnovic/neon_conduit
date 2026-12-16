@@ -108,7 +108,7 @@ python3 play.py
   fired straight (or lowered with Up) hit only drones on the ground or the walls; shots aimed
   up with Down hit only flying ones, and pass the others by. More kinds join in as you pass
   gates:
-  - **Wisps** (orange diamonds) sway on the wall ahead. One shot.
+  - **Wisps** (little orange quadcopters) sway on the wall ahead. One shot.
   - **Stingers** (cyan darts, from gate 1) come from behind, overtake you (they can't crash
     into you while passing, but can be shot), then cut across your line ahead. One shot.
     They come in packs: a ring of six round the tube, overtaking all at once or one

@@ -32,8 +32,6 @@ STAR_COL = (240, 200, 60)       # the hint stars' gold...
 STAR_CORE = (255, 245, 170)     # ...and their bright middle
 BOOST_COL = (60, 255, 120)      # the boost pads' green...
 BOOST_ARROW = (10, 60, 30)      # ...and the dark arrow on them
-DRONE_COL = (255, 120, 30)      # the drones' orange...
-DRONE_CORE = (255, 240, 200)    # ...and their pale eye
 # The counts' colours: the icon's, lightened to read well on the dark panel.
 NUM_COLS = ((255, 225, 110), (130, 255, 170), (255, 165, 90))
 
@@ -81,11 +79,31 @@ def _boost(size):
 
 
 def _drone(size):
-    """A drone as the race shows it: an orange diamond with a pale eye."""
+    """A drone as the race shows it: a wisp, seen from above: four rotors, each faint
+    copies of its blades (in its ring), on arms in an X round
+    its orange body and black camera ball."""
+    from .drones import wisp
     s = pygame.Surface((size, size), pygame.SRCALPHA)
-    c, r = size / 2, size * 0.48
-    pygame.draw.polygon(s, DRONE_COL, [(c - r, c), (c, c - r * 0.6), (c + r, c), (c, c + r * 0.6)])
-    pygame.draw.circle(s, DRONE_CORE, (c, c), r * 0.3)
+    c = size / 2
+    rr = size * 0.22                                # a rotor's radius...
+    off = size * 0.5 - rr - 1                       # ...its middle this far out, either way
+    hubs = [(c + sx * off, c + sy * off) for sx in (-1, 1) for sy in (-1, 1)]
+    for h in hubs:
+        pygame.draw.line(s, wisp.ARM, (c, c), h, max(2, int(size * 0.09)))
+    for h in hubs:
+        # Its blades' faint copies, still, as lines (see-through, as in the race).
+        for g in range(wisp.GHOSTS):
+            d = math.pi / 6 + g * math.pi / wisp.GHOSTS
+            e = (rr * 0.9 * math.cos(d), rr * 0.9 * math.sin(d))
+            pygame.draw.line(s, wisp.BLADE + (wisp.GHOST_ALPHA[1],), (h[0] - e[0], h[1] - e[1]),
+                             (h[0] + e[0], h[1] + e[1]), max(1, int(size * 0.035)))
+        pygame.draw.circle(s, wisp.DUCT, h, rr, max(2, int(size * 0.07)))      # its ring
+    body = pygame.Rect(0, 0, size * 0.36, size * 0.36)
+    body.center = (c, c)
+    pygame.draw.rect(s, wisp.COL, body, border_radius=max(1, int(size * 0.06)))
+    pygame.draw.circle(s, wisp.BALL_RIM, (c, c), size * 0.11)
+    pygame.draw.circle(s, wisp.BALL, (c + size * 0.01, c + size * 0.01), size * 0.095)
+    pygame.draw.circle(s, wisp.BALL_SHINE, (c - size * 0.04, c - size * 0.04), max(1, size * 0.03))
     return s
 
 
