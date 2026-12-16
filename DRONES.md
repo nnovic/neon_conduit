@@ -135,3 +135,41 @@ The random track never places a mine on its own.
    sled, and when can it be shot?
 5. Add it to this file, to README.md and to the design notes in CLAUDE.md, then look at it
    in the drone viewer in the tube, on a ground run and an air run.
+
+## Ideas, not built yet
+
+Patterns and behaviours to try someday. They were first thought of for stingers, but most
+suit any kind that settles ahead of the sled or comes in packs. Each idea leans towards the
+race: something to steer through, or one good shot that clears the way, not more to shoot.
+
+### Pack patterns (a new entry in a kind's `PACKS`)
+- **Slalom:** the drones settle on alternating sides of the fast line, each a little further
+  ahead than the last: a course to weave through. You can shoot it down, but steering it is
+  faster. On an outdoor run: left, right, left across the road.
+- **Gate pair:** two drones settle either side of the fast line, a sled's width or two apart,
+  like slalom poles. Holding the line takes the sled straight between them; drifting off it
+  means a crash or a shot. Rewards good racing rather than good aim.
+- **Spiral:** a ring where each drone settles a few metres further ahead than the one
+  before, going round the tube, met one after another like a screw thread. Akin to the
+  stingers' "ring in turn", the stagger in depth rather than in time.
+- **Half ring (wall):** drones cover one side of the tube only, pushing the sled to the
+  other. Cheap and readable; strongest just before a bend, where it fights the fast line.
+
+### Behaviours (a kind's `EXTRAS`, set per difficulty level)
+- **Turning ring:** once settled, the ring turns slowly round the tube, carrying its gap
+  with it, so the player tracks the gap rather than waits for it. Capped (like the stinger's
+  `HOME_RATE`) below how fast the sled swerves.
+- **Breathing ring:** the ring pulls in towards the sled's line and spreads out again, a few
+  times: the gaps open and close in a rhythm, to pick the moment.
+- **Leader:** one drone of the pack in a colour of its own; shoot it and the rest break off
+  and fly away. One precise shot clears a whole pack and keeps the race flowing.
+- **Slipstream:** tucked in right behind a drone still overtaking, the sled gains a little
+  speed from its draught: a drone to chase, a racing aid. Mostly a change to the speed in
+  sled.py.
+
+### Fairness, for any of them
+- Show the behaviour on the drone before it acts (a colour, or a pulse), as the suicidal
+  stinger's red does.
+- Every pack leaves a way through once settled, as a ring's gap does.
+- Weigh it in the kind's difficulty `rate()`, so the difficulty editor still compares levels
+  fairly.
