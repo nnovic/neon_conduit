@@ -56,14 +56,17 @@ project's own code.
   [OGA-BY 3.0](https://opengameart.org/content/oga-by-30-faq); used here under
   [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
   The file is unmodified; as it is loaded, the game cuts its first 0.15 s and raises it to
-  peak at -1 dBFS.
+  peak at -5 dBFS.
 
-**"Replenish Life Force Sound"** by **qubodup** (Iwan Gabovitch, 19 April 2013)
+**"quaddamage_shoot"**, from **"Q009's weapon sounds"** by **Q009** (8 March 2015, submitted by Calinou)
 - Played when a gate is crossed, and at a level's finish line
-- File: [`neon_conduit/assets/Replenish.wav`](neon_conduit/assets/Replenish.wav)
-- Source: [opengameart.org/content/replenish-life-force-sound](https://opengameart.org/content/replenish-life-force-sound)
-- License: [Creative Commons Attribution 3.0 (CC BY 3.0)](https://creativecommons.org/licenses/by/3.0/).
-  The file is used unmodified.
+- File: [`neon_conduit/assets/quaddamage_shoot.wav`](neon_conduit/assets/quaddamage_shoot.wav)
+  (original: [`neon_conduit/assets/quaddamage_shoot.ogg`](neon_conduit/assets/quaddamage_shoot.ogg))
+- Source: [opengameart.org/content/q009s-weapon-sounds](https://opengameart.org/content/q009s-weapon-sounds)
+- License: [Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0)](https://creativecommons.org/licenses/by-sa/3.0/).
+  Converted from the original `quaddamage_shoot.ogg` to WAV (16-bit, 44.1 kHz stereo); the
+  sound itself is unchanged; the original is kept beside it. Both are shared under the same
+  license.
 
 ## Font
 
