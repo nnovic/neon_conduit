@@ -31,8 +31,12 @@
                    now), with r.shadow; drawn just before draw(r, o)
     PACKS          (optional) the patterns it comes in: {name: what the player sees}, the
                    first one "single" (one drone alone). Only "single" if not given
-    PACK_ODDS      (optional) {pattern: weight}: how often the random track brings each,
-                   unless difficulty levels say otherwise (difficulty.py, edit_drones.py)
+    MAIN_PACK, ALT_PACK, ALT_ODDS
+                   (with PACKS) its two pack patterns: exactly one main and one
+                   alternate, both in PACKS (checked below). A difficulty level gives the
+                   alternate's chance (difficulty.py, edit_drones.py); ALT_ODDS, in percent,
+                   is that chance where no level says (a new level, a pack placed without
+                   one) and for the rating's 100
     pack_size(pattern, gate)
                    (optional) how many drones in a pack of that pattern, gate: the gates
                    passed so far (0 in a level), when no difficulty level says
@@ -70,6 +74,22 @@ from . import chain, hauler, mine, stinger, warden, wisp
 
 TYPES = {"wisp": wisp, "stinger": stinger, "chain": chain, "warden": warden, "hauler": hauler,
          "mine": mine}
+
+
+def _check_packs(name, m):
+    """A kind that comes in packs has exactly one main and one alternate pattern: two
+    different patterns of its PACKS, besides "single", and the alternate's default chance."""
+    if not hasattr(m, "PACKS"):
+        return
+    main, alt = getattr(m, "MAIN_PACK", None), getattr(m, "ALT_PACK", None)
+    if main is None or alt is None or main == alt or "single" in (main, alt) \
+            or not {main, alt} <= set(m.PACKS) or not 0 <= getattr(m, "ALT_ODDS", -1) <= 100:
+        raise ValueError("drone %s: PACKS needs a MAIN_PACK and a different ALT_PACK among its "
+                         "patterns (not \"single\"), and ALT_ODDS from 0 to 100" % name)
+
+
+for _name, _m in TYPES.items():
+    _check_packs(_name, _m)
 CRASH_HIGH = 3.5                # a drone higher than this above the surface passes over the sled
 
 
@@ -99,25 +119,20 @@ def pack_blurb(name, pattern):
 def spawn(name, z, rng, pattern=None, size=None, gate=0, level=None, track=None):
     """The drones of a pack of type name at depth z, in that pattern; None: as the type's
     difficulty level at gate (the gates passed so far) draws it (difficulty.py), or else
-    picked at random with its PACK_ODDS, or alone if it has none (a level of a kind without
-    packs is a lone drone too). size: how many drones in
+    the alternate pattern with ALT_ODDS's chance and the main one otherwise, or alone if it
+    has no packs (a level of a kind without packs is a lone drone too). size: how many drones in
     the pack; None: as the level draws it, or else as the type's pack_size says for gate.
     level: a difficulty level to draw the pack from instead of the one at gate. track: the
     track the pack is placed on (None: as in a tube), which a level's spacing sizes it for."""
     m = TYPES[name]
-    odds = getattr(m, "PACK_ODDS", None)
     extras = {}
-    if pattern is None:
-        level = level or difficulty.level(name, gate)
-    if pattern is None and level:
+    if pattern is None and level is None:
+        level = difficulty.level(name, gate)
+    if pattern is None and level is not None:   # (a lone drone's level is {})
         pattern, drawn, extras = difficulty.draw(name, level, rng, track, z)
         size = drawn if size is None else size
-    if pattern is None and odds:
-        r = rng.uniform(0, sum(odds.values()))
-        for pattern, w in odds.items():
-            r -= w
-            if r <= 0:
-                break
+    if pattern is None and hasattr(m, "MAIN_PACK"):
+        pattern = difficulty.pick(m, {"alternate": m.ALT_ODDS}, rng)
     if pattern in (None, "single") or pattern not in packs(name):
         return [new(name, z, rng)]
     if size is None:

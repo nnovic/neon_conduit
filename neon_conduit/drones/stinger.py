@@ -56,7 +56,9 @@ SHADOW = ((2.2, 0.0), (-1.6, 0.9), (-1.2, 0.0), (-1.6, -0.9))   # its dart's out
 PACKS = {"single": "one stinger alone",
          "ring": "a ring round the tube, overtaking all at once",
          "ring in turn": "the same ring, overtaking one after the other"}
-PACK_ODDS = {"ring": 0.5, "ring in turn": 0.5}   # the random track: always a pack, never alone
+MAIN_PACK = "ring"               # the pattern a pack comes in...
+ALT_PACK = "ring in turn"       # ...unless it comes in this one, with a level's chance...
+ALT_ODDS = 50                   # ...or this one, in percent, where no level says
 RING = 6                        # stingers in a ring without a difficulty level (see pack_size)
 RING_GAP = 0.4                  # in turn: seconds between one setting off and the next
 HOME_RATE = 1.2                 # a suicidal stinger steers for the sled this fast round the tube
@@ -67,7 +69,10 @@ COUNTS = ("gap",)               # extras that are a number (see count_max); the 
 # of what the racer has to do, not measured.
 RATE_CROWD = 1.3                # a ring's difficulty grows as its size to this power: the more
                                 # stingers, the narrower the room between them to slip through
-RATE_IN_TURN = 0.8              # one after the other: time to shoot each as it comes
+RATE_IN_TURN = 1.25             # one after the other: harder than all at once. The ring is never
+                                # seen whole, so its way through can't be picked ahead; each
+                                # stinger cuts in where the sled may have just swerved to; and
+                                # the pack keeps the racer busy longer (0.4 s more per stinger)
 RATE_GAP = 0.4                  # an escape route next to the sled's line takes this share of a
                                 # ring's difficulty away (besides the stinger it leaves out); one
                                 # n places away, a share n times smaller

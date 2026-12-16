@@ -132,7 +132,9 @@ These were settled with the user; don't change them without asking.
 - On the random track (Voyage), packs follow each drone kind's difficulty levels, saved in
   `neon_conduit/difficulty.json` (difficulty.py). Every kind the random track brings has
   them; only stingers have packs so far, the others' levels are a lone drone ("single").
-  `edit_drones.py` defines what each level is (one pack pattern per level, its spacing:
+  `edit_drones.py` defines what each level is (each kind that comes in packs has exactly
+  one main and one alternate pattern, `MAIN_PACK` / `ALT_PACK`; a level sets the alternate's
+  chance, 0-100 %; shared by both, its spacing:
   metres between drones, the count worked out where the pack forms, so packs suit narrow
   roads as well as tubes; the kind's `EXTRAS`: stinger `gap` a number of places, `suicidal` a chance in percent), with no
   gate. `edit_voyage.py`, a calendar (a column per drone, gates 1-100 down the page, blocks

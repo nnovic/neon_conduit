@@ -5,7 +5,8 @@ edit_voyage.py (a calendar) when it comes; both are saved in difficulty.json:
     {
       "stinger": {
         "levels": [                         Level 1, Level 2... what a pack is at each
-          {"pattern": "ring",               its pack pattern (one of the kind's PACK_ODDS)
+          {"alternate": 30,                 the chance of the kind's alternate pack pattern
+                                            (ALT_PACK), in percent; else its main one (MAIN_PACK)
            "spacing": 10,                   metres between neighbours: how many drones that
                                             makes depends on where the pack forms
            "gap": 1,                        the kind's extras (its EXTRAS): numbers (its
@@ -26,16 +27,18 @@ N - 1 gates passed). A level can be used on as many spans of gates as wanted; on
 span covers, that kind of drone doesn't come at all. A span's "packs" is exactly how many
 packs of that kind (a ring of stingers, a lone wisp: each one pack) the random track brings
 in the run to each of its gates: all the kinds' packs of a run are shuffled and spread
-evenly along it (Track._plan_run). A pack at a level comes in the level's
-pattern, as many drones as fit where it forms with that spacing (the kind's size_for:
-a stinger ring round a tube, or across a road). Each extra is given to the kind's pack(): a number for its
+evenly along it (Track._plan_run). A pack at a level comes in the kind's alternate
+pattern with the level's chance, else in its main one, as many drones as fit where it
+forms with that spacing (the kind's size_for: a stinger ring round a tube, or across a
+road). Each extra is given to the kind's pack(): a number for its
 COUNTS (how many places from the sled's line a stinger ring's gap is, 0: none), else a
 chance in percent (each stinger's to be suicidal).
 
 Every kind the random track brings (its UNLOCK not None: all but the mine) has levels. One
-that doesn't come in packs (no PACK_ODDS) has the lone pattern "single" for each, and no
-spacing: {"pattern": "single"}. Its Level 1 and the plan from its UNLOCK gate on, the
-defaults, are the kind as it came before levels. Hand-made levels place their packs as they
+that doesn't come in packs (no MAIN_PACK) is a lone drone at each, with nothing to set: {}.
+A kind's Level 1 and the plan from its UNLOCK gate on, the defaults, are the kind as it came
+before levels. Levels from older files (one "pattern", or "odds" for each pattern) are read
+as the alternate pattern's chance they come to. Hand-made levels place their packs as they
 are and use none of this.
 """
 import json
@@ -48,7 +51,7 @@ ROWS = VOYAGE_GATES             # the plan's rows: Voyage's gates
 PACKS_TOP = 20                  # the most packs a gate a block can have...
 PACKS_NEW = 2                   # ...and what a new one has (and a span from before counts, without
                                 # "packs"; an old "max" is taken as its count)
-SHAPE = ("pattern", "spacing")  # a level's own settings; the rest are the kind's extras
+SHAPE = ("alternate", "spacing")   # a level's own settings; the rest are the kind's extras
 
 
 def kinds():
@@ -57,27 +60,38 @@ def kinds():
     return [name for name, m in drones.TYPES.items() if m.UNLOCK]
 
 
-def patterns(m):
-    """The patterns a level of drone module m can have: its PACK_ODDS, or "single" for a
-    kind that doesn't come in packs."""
-    return list(getattr(m, "PACK_ODDS", None) or ("single",))
-
-
 def spaced(m):
     """True if levels of drone module m have a spacing (it comes in packs sized by it)."""
     return hasattr(m, "size_for")
 
 
 def default_level(name):
-    """A level for drone kind name: its first pattern, spaced as its module sizes packs
-    without levels (in a tube); a lone drone for a kind without packs."""
+    """A level for drone kind name: its alternate pattern as often as ALT_ODDS says, spaced
+    as its module sizes packs without levels (in a tube); a lone drone ({}) for a kind
+    without packs."""
     from . import drones
     m = drones.TYPES[name]
-    pattern = patterns(m)[0]
     if not spaced(m):
-        return {"pattern": pattern}
-    return {"pattern": pattern, "spacing": spacing_of(m.pack_size(pattern, 0)),
+        return {}
+    return {"alternate": m.ALT_ODDS, "spacing": spacing_of(m.pack_size(m.MAIN_PACK, 0)),
             **{e: 0 for e in getattr(m, "EXTRAS", {})}}
+
+
+def odds(m, lv):
+    """Level lv of drone module m: {pattern: chance in percent}, main then alternate
+    ({"single": 100} for a kind without packs)."""
+    if not hasattr(m, "MAIN_PACK"):
+        return {"single": 100}
+    alt = lv.get("alternate", 0)
+    return {m.MAIN_PACK: 100 - alt, m.ALT_PACK: alt}
+
+
+def pick(m, lv, rng):
+    """A pattern for a pack at level lv of drone module m: the alternate one with the
+    level's chance, else the main one."""
+    if not hasattr(m, "MAIN_PACK"):
+        return "single"
+    return m.ALT_PACK if rng.random() * 100 < lv.get("alternate", 0) else m.MAIN_PACK
 
 
 def spacing_of(size):
@@ -111,27 +125,38 @@ def default_plan(name):
 
 
 def clean_level(name, lv):
-    """Level lv of drone kind name with every setting there and in range. A level from
-    before one pattern per level (several, each with its odds) keeps the likeliest."""
+    """Level lv of drone kind name with every setting there and in range. From older files:
+    a level with odds for each pattern, or one pattern, or several patterns each with its
+    odds and settings (the oldest), keeps the alternate pattern's chance (100 % if it was
+    its one pattern; 0 % for a pattern no longer the kind's) and the main one's settings."""
     from . import drones
     m = drones.TYPES[name]
+    if not spaced(m):                               # a lone drone: nothing to set
+        return {}
+    main, alt = m.MAIN_PACK, m.ALT_PACK
     p = lv
-    if "patterns" in lv:                            # the old format
-        pats = [(pt, q) for pt, q in lv["patterns"].items() if pt in patterns(m)]
-        pt, p = max(pats, key=lambda e: e[1].get("odds", 0)) if pats else (None, {})
-        p = dict(p, pattern=pt)
-    pattern = p.get("pattern") if p.get("pattern") in patterns(m) else patterns(m)[0]
-    if not spaced(m):                               # a lone drone: nothing else to set
-        return {"pattern": pattern}
+    if "alternate" in lv:
+        chance = lv["alternate"]
+    elif "odds" in lv:                              # odds for each pattern
+        total = sum(max(0, v) for v in lv["odds"].values() if v) or 1
+        chance = 100.0 * max(0, lv["odds"].get(alt, 0)) / total
+    elif "patterns" in lv:                          # the oldest format
+        pats = {pt: q for pt, q in lv["patterns"].items()}
+        total = sum(q.get("odds", 0) for q in pats.values()) or 1
+        chance = 100.0 * pats.get(alt, {}).get("odds", 0) / total
+        p = pats.get(main) or pats.get(alt) or {}
+    else:                                           # one pattern per level
+        chance = 100 if lv.get("pattern") == alt else 0
     if "spacing" in p:
         spacing = int(p["spacing"])
     else:                                           # from before spacings: least and most drones
-        lo = int(p.get("min", m.pack_size(pattern, 0)))
+        lo = int(p.get("min", m.pack_size(main, 0)))
         spacing = spacing_of((lo + int(p.get("max", lo))) / 2)
-    out = {"pattern": pattern, "spacing": max(SPACING[0], min(SPACING[1], spacing))}
+    out = {"alternate": max(0, min(100, int(round(chance)))),
+           "spacing": max(SPACING[0], min(SPACING[1], spacing))}
     for extra in getattr(m, "EXTRAS", {}):
         v = int(lv.get(extra, 0))
-        if counted(m, extra) and "pattern" not in lv:   # a chance in %, before counts: 1 if likely
+        if counted(m, extra) and "patterns" in lv:      # a chance in %, before counts: 1 if likely
             v = int(v >= 50)
         out[extra] = max(0, min(extra_max(m, extra, out), v))
     return out
@@ -300,10 +325,16 @@ def level(name, gate):
 
 
 def summary(name, lv):
-    """Level lv of drone kind name in a few words: its pattern, size and extras."""
+    """Level lv of drone kind name in a few words: its patterns ("ring", or with the
+    alternate's chance, "ring, 30 % ring in turn"), spacing and extras."""
     from . import drones
     m = drones.TYPES[name]
-    parts = ["%s %d m" % (lv["pattern"], lv["spacing"]) if spaced(m) else "alone"]
+    if not spaced(m):
+        return "alone"
+    alt = lv["alternate"]
+    pats = m.MAIN_PACK if alt == 0 else m.ALT_PACK if alt == 100 else \
+        "%s, %d %% %s" % (m.MAIN_PACK, alt, m.ALT_PACK)
+    parts = ["%s, %d m" % (pats, lv["spacing"])]
     parts += [("%s %d" if counted(m, k) else "%s %d%%") % (k, v) for k, v in extras(lv).items() if v]
     return ", ".join(parts)
 
@@ -315,26 +346,28 @@ def extras(lv):
 
 def rating(name, lv):
     """How hard level lv of drone kind name is, as its packs come in a tube: 100 is the kind's
-    packs as they came before levels (its PACK_ODDS, sized by pack_size, no extras), 200
-    twice as hard. From the kind's rate(pattern, size, **extras); None if it has none."""
+    packs as they came before levels (its ALT_ODDS, sized by pack_size, no extras), 200
+    twice as hard. From the kind's rate(pattern, size, **extras) for its main and alternate
+    patterns, averaged by their chances; None if it has none."""
     from . import drones
     m = drones.TYPES[name]
     if not hasattr(m, "rate"):
         return None
-    mean = m.rate(lv["pattern"], tube_size(m, lv), **given(name, lv))
-    total = max(1e-9, sum(m.PACK_ODDS.values()))
-    base = sum(w / total * m.rate(pt, m.pack_size(pt, 0)) for pt, w in m.PACK_ODDS.items())
+    size, ex = tube_size(m, lv), given(name, lv)
+    mean = sum(w / 100 * m.rate(pt, size, **ex) for pt, w in odds(m, lv).items() if w)
+    base = sum(w / 100 * m.rate(pt, m.pack_size(pt, 0))
+               for pt, w in odds(m, {"alternate": m.ALT_ODDS}).items() if w)
     return 100.0 * mean / max(1e-9, base)
 
 
 def draw(name, lv, rng, track=None, z=0.0):
     """A pack at level lv of drone kind name, at depth z of track (None: in a tube):
-    (pattern, size, extras), as many drones as the spacing fits there, extras as pack()
-    takes them (see given)."""
+    (pattern, size, extras), the pattern drawn with rng (see pick), as many drones
+    as the spacing fits there, extras as pack() takes them (see given)."""
     from . import drones
     m = drones.TYPES[name]
     size = m.size_for(lv["spacing"], track, z) if spaced(m) else 1
-    return lv["pattern"], size, given(name, lv)
+    return pick(m, lv, rng), size, given(name, lv)
 
 
 def given(name, lv):

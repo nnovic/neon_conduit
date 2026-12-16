@@ -186,22 +186,26 @@ Sets how the drones come on the random track: every drone it brings (all but the
 which only haulers drop). Each drone has as
 many difficulty levels as you like, Level 1, Level 2...; when each comes in a Voyage is
 planned in the Voyage planner (below). Wisps, chains, wardens and haulers come alone for
-now: their Level 1 is the pattern "single", with nothing more to set. A stinger level sets its pack pattern (a ring
-of stingers overtaking all at once, or one after the other: click one), its spacing
+now: their Level 1 is the pattern "single", with nothing more to set. Each drone that comes in packs has one main
+pattern and one alternate: for stingers, a ring overtaking all at once (main) or one after the
+other (alternate). A stinger level sets the alternate's chance, 0 to 100 % (else the main
+one comes); the rest is shared by both patterns: its spacing
 (metres between neighbouring stingers: how many that makes depends on where the ring forms,
 many round a tube, few across a narrow road; the note beside it gives both), a ring's gap
 (an escape route: one stinger left out, that many places from the sled's line, up to half
 the ring; 0 for none) and the chance that each stinger is suicidal (drawn red, it steers for the sled once it has turned round).
 Click - / + to change a setting (Shift for ten steps), A adds a level (a copy of the chosen
-one, right below it, and chosen in its turn), Delete removes it, Shift+Up / Shift+Down moves the chosen level up or down the list
-(the Voyage plan's gates follow their levels). Each level shows the gates it is planned on, and a difficulty
+one, right below it, and chosen in its turn), Delete removes it, Shift+Up / Shift+Down moves the chosen level up or down the list,
+asking first which gates of the Voyage plan it should come on: S, swap the gates too (it
+takes the other level's, which takes its own), or G, keep its gates (the other level keeps
+its own too, under their new numbers); Esc cancels. Each level shows the gates it is planned on, and a difficulty
 rating: 100 is the packs as they came before levels, 200 twice as hard, with how much harder
 (red) or easier (green) it is than the level above it; the chosen level is compared with
 the levels on both sides. The rating is a rough estimate from weights in the drone's module
-(more stingers are harder, one after the other easier, a gap easier, suicidal harder), not a
-measurement.
-On the right, packs drawn from the chosen level come at the sled, one after the other
-(R for a new one, T to see them in a tube or on a road). Ctrl+S saves
+(more stingers are harder, one after the other harder still, a gap easier, suicidal harder),
+not a measurement; a level with both patterns is rated by their chances.
+On the right, packs drawn from the chosen level come at the sled, one after the other,
+the alternate pattern as often as its chance (R for a new one, T to see them in a tube or on a road). Ctrl+S saves
 `neon_conduit/difficulty.json`, which [`neon_conduit/difficulty.py`](neon_conduit/difficulty.py)
 describes.
 

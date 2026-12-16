@@ -615,10 +615,22 @@ class VoyageEditor:
                 self.text("gate %d" % (a + 1) if a == b else "gates %d-%d" % (a + 1, b + 1), (r.x + 12, top + 20), TEXT, font=self.small)
             levels = self.data[kind]["levels"]
             if r.bottom - top >= 54 and n <= len(levels):
-                words = difficulty.summary(kind, levels[n - 1])
-                while self.small.size(words)[0] > lx - r.x - 20 and len(words) > 4:
-                    words = words[:-4] + "..."
-                self.text(words, (r.x + 12, top + 37), DIM, font=self.small)
+                # The level in words, over as many lines as the block has room for, broken
+                # between its parts ("ring 70 %", "ring in turn 30 %", "10 m"...).
+                room, ly = lx - r.x - 20, top + 37
+                parts = difficulty.summary(kind, levels[n - 1]).split(", ")
+                while parts:
+                    k = len(parts)
+                    while k > 1 and self.small.size(", ".join(parts[:k]))[0] > room:
+                        k -= 1
+                    words, parts = ", ".join(parts[:k]) + ("," if k < len(parts) else ""), parts[k:]
+                    if parts and r.bottom - (ly + 17) < 17:     # no room for another line
+                        words = words.rstrip(",") + " ..."
+                        parts = []
+                    while self.small.size(words)[0] > room and len(words) > 4:
+                        words = words[:-4] + "..."
+                    self.text(words, (r.x + 12, ly), DIM, font=self.small)
+                    ly += 17
 
     def status(self):
         x, y = pygame.mouse.get_pos()

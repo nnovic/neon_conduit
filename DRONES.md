@@ -59,9 +59,12 @@ in the open.
 
 ## Packs
 
-A kind of drone can come in packs, in patterns of its own (`PACKS` in its module). The
-random track picks a pattern each time it brings the kind (`PACK_ODDS`); a level chooses
-one (the object's `pack` setting); the drone viewer lists them under the kind (P to pick).
+A kind of drone can come in packs, in patterns of its own (`PACKS` in its module). A kind
+that comes in packs has exactly **one main pattern and one alternate** (`MAIN_PACK`,
+`ALT_PACK`), no more, no less: the game refuses to start otherwise. The random track brings
+the alternate with the chance its difficulty level gives (where no level says, `ALT_ODDS`),
+else the main one; a hand-made level chooses any pattern (the object's `pack` setting); the
+drone viewer lists them under the kind (P to pick).
 Each member of a pack is a drone of its own: shot, rammed or crashed into alone.
 
 Neon Conduit is a race first: a pack must never be one more thing among many. On the random
@@ -72,14 +75,15 @@ at cruising speed, and a run is 425.
 
 | Kind | Pattern | What the player sees | Random track |
 |---|---|---|---|
-| **stinger** | single | one stinger alone (levels and the drone viewer only) | never |
-| | ring | a number of stingers (see below) evenly round the tube, one on the sled's line (as it was when the pack set off), overtaking all at once; each keeps its place in the ring instead of cutting across, turns round there to face the sled and slows down: a ring to shoot or slip between. On an outdoor run they spread across the floor instead | 50 % |
-| | ring in turn | the same ring, the stingers setting off one after the other, 0.4 s apart, going round the ring | 50 % |
+| **stinger** | single | one stinger alone (hand-made levels and the drone viewer only) | never |
+| | ring | a number of stingers (see below) evenly round the tube, one on the sled's line (as it was when the pack set off), overtaking all at once; each keeps its place in the ring instead of cutting across, turns round there to face the sled and slows down: a ring to shoot or slip between. On an outdoor run they spread across the floor instead | main |
+| | ring in turn | the same ring, the stingers setting off one after the other, 0.4 s apart, going round the ring | alternate |
 
 On the random track, packs follow the kind's **difficulty levels** (`edit_drones.py`,
-saved in `difficulty.json`, read by `difficulty.py`): each level sets one pattern
-(the odds above no longer count) and its **spacing**, the metres between neighbours, plus
-the kind's `EXTRAS`, given to its `pack()`. The spacing, not a number of drones, so a pack
+saved in `difficulty.json`, read by `difficulty.py`): each level sets the **chance of the
+alternate pattern**, 0 to 100 % (else the main one comes), and, shared by both patterns, its
+**spacing**, the metres between neighbours, plus the kind's `EXTRAS`, given to its `pack()`.
+Its difficulty rating is the kind's `rate()` for each pattern, averaged by their chances. The spacing, not a number of drones, so a pack
 suits where it forms: the kind's `size_for(spacing, track, z)` works out how many drones
 fit there (a stinger ring: the tube's whole wall, about 61 m round, or across a road's
 floor: 6 stingers in a tube at 10 m, 1 to 3 on a road). A ring under 3 places has no gap. Which level comes on which gates is the **Voyage plan**
@@ -112,11 +116,12 @@ Without levels (a hand-made level's packs, or a kind with none), `drones.spawn()
 `size`, or the kind's `pack_size(pattern, gate)` decides: 6 stingers.
 
 The other kinds come alone for now; their patterns are still to be described. They have
-difficulty levels all the same (every kind with an `UNLOCK`): without `PACK_ODDS` a level is
-just the pattern "single" (`{"pattern": "single"}`, no spacing nor extras), and their
+difficulty levels all the same (every kind with an `UNLOCK`): without packs a level is
+just a lone drone (`{}`, no chance, spacing nor extras), and their
 Level 1 on a plan from the `UNLOCK` gate on is how they came before levels: wisps from
 gate 1, chains from 3, wardens from 4, haulers from 5. Giving such a kind packs (`PACKS`,
-`PACK_ODDS`, `size_for`...) brings the spacing and its extras into its levels.
+its two patterns `MAIN_PACK` and `ALT_PACK`, `ALT_ODDS`, `size_for`...) brings the
+alternate's chance, the spacing and its extras into its levels.
 
 Levels can place any kind as an object (`OBJECT_KINDS` in `level.py`), including mines.
 The random track never places a mine on its own.
@@ -126,7 +131,7 @@ The random track never places a mine on its own.
 1. A module in `neon_conduit/drones/` with the interface described in `drones/__init__.py`:
    `UNLOCK`, `ARMOURED`, `setup`, `move`, `harmless`, `hit`, `draw`, and the optional
    `shootable`, `height`, `HALF_W`, `FLYING`, `SHADOW` / `shadow`, and `PACKS`,
-   `PACK_ODDS`, `pack_size`, `pack` (and `size_for`, `EXTRAS`, `COUNTS` / `count_max` and `rate`, for its difficulty levels) if it comes in packs. Its tunable numbers are
+   `MAIN_PACK`, `ALT_PACK`, `ALT_ODDS`, `pack_size`, `pack` (and `size_for`, `EXTRAS`, `COUNTS` / `count_max` and `rate`, for its difficulty levels) if it comes in packs. Its tunable numbers are
    named constants at the top, each with a comment giving its meaning and unit.
 2. Register it in `TYPES` and add its line to the list in that module's docstring (the
    drone viewer shows that line).

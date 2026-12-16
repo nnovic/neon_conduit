@@ -6,17 +6,21 @@ preview of the packs a level brings.
 On the left, the kinds of drone: each the random track brings has difficulty levels (the
 mine, only dropped by haulers, has none). In the middle, the chosen kind's levels (Level 1,
 Level 2...: when each comes in Voyage is planned with edit_voyage.py, a calendar) and the
-settings of the chosen level: its pack pattern (one per level; "single" for a drone that
-comes alone, with nothing more to set), its spacing (metres between neighbours:
+settings of the chosen level: the chance of the kind's alternate pack pattern, 0 to 100 %
+(each kind that comes in packs has one main pattern and one alternate; a drone that comes
+alone has nothing to set), its spacing (metres between neighbours:
 how many drones that makes, many round a tube, few across a road), and the kind's
 extras (a ring's gap: how many places from the sled's line, up to half the ring, 0 for
-none; suicidal stingers: a chance in percent). Each level is rated
-(difficulty.rating: 100 for the packs as they came before levels) and compared with its
-neighbours. On the right, packs drawn from that level come at the sled, one after the other.
+none; suicidal stingers: a chance in percent), shared by both patterns. Each level is
+rated (difficulty.rating: 100 for the packs as they came before levels; the two patterns'
+ratings averaged by their chances) and compared with its neighbours. On the right, packs
+drawn from that level (the alternate pattern as often as its chance) come at the sled, one
+after the other.
 
     click - / +    change a setting (Shift: ten times as much); the wheel over it too
-    click a choice the level's pack pattern
-    Up / Down      the level before / after;  Shift+Up / Down  move the chosen level up / down
+    Up / Down      the level before / after;  Shift+Up / Down  move the chosen level up / down,
+                   asked first which gates it comes on in Voyage: S swap the gates too
+                   (it takes the other level's, which takes its own), G keep its gates
     A              add a level (a copy of the chosen one, below it); Delete removes it
     R              a new pack in the preview;  T  the preview's surroundings: tube or ground
     Ctrl+Z         undo;  Ctrl+S  save;  Esc  quit (twice if there are unsaved changes)
@@ -78,32 +82,6 @@ class Stepper:
         return True
 
 
-class Choice:
-    """A setting picked among a few options, each a box to click (the wheel goes through
-    them): get() the chosen one, put(v) to choose."""
-
-    def __init__(self, label, options, get, put, note=None):
-        self.label, self.options, self.get, self.put = label, list(options), get, put
-        self.note = note
-        self.row = None
-        self.boxes = []                 # [(rect, option)]
-
-    def place(self, x, y, value_x, font):
-        self.row = pygame.Rect(x, y, LEVELS_W - (x - LEVELS_X) - 8, ROW_H)
-        self.boxes, bx = [], value_x
-        for o in self.options:
-            w = font.size(o)[0] + 16
-            self.boxes.append((pygame.Rect(bx, y + 2, w, STEP_BOX), o))
-            bx += w + 6
-
-    def nudge(self, d, big=False):
-        i = self.options.index(self.get()) + d
-        if not 0 <= i < len(self.options):
-            return False
-        self.put(self.options[i])
-        return True
-
-
 class _Road:
     """A stand-in track that is a ground-level road of half-width hw everywhere: for how
     many drones a spacing makes there."""
@@ -140,6 +118,12 @@ class DroneEditor:
         self.dirty = False
         self.note, self.note_t = "", 0.0
         self.quit_armed = 0.0
+        self.asking = None              # a move asked for (d: -1 up, 1 down), waiting for how
+        self.ask_buttons = [            # its choices (placed as the question is drawn)
+            Button((0, 0, 0, 30), "S:  swap the gates, too", lambda: self.answer("slots")),
+            Button((0, 0, 0, 30), "G:  keep its gates", lambda: self.answer("gates")),
+            Button((0, 0, 0, 30), "Cancel  (Esc)", lambda: self.answer(None)),
+        ]
         self.where = 0                  # the preview's surroundings, in SURROUNDINGS
         self.packs_made = 0
         self.preview_surface = pygame.Surface(PREVIEW.size)
@@ -255,18 +239,65 @@ class DroneEditor:
         self.select_level(min(self.sel, len(lv) - 1))
         self.say("Level %d deleted (and its gates in the plan emptied)" % n)
 
-    def move_level(self, d):
+    def ask_move(self, d):
+        """Shift+Up / Down: ask how to move the chosen level up (d = -1) or down (d = 1)."""
+        if self.can_edit and 0 <= self.sel + d < len(self.cur_levels):
+            self.asking = d
+
+    def answer(self, how):
+        """The answer to the move asked for: "gates", "slots" or None (cancelled)."""
+        d, self.asking = self.asking, None
+        if d is not None and how:
+            self.move_level(d, how == "gates")
+
+    def move_level(self, d, gates_follow=True):
         """Move the chosen level up (d = -1) or down (d = 1) the list, swapping it with its
-        neighbour; the Voyage plan's gates follow their levels."""
+        neighbour. gates_follow: the Voyage plan's gates go with their levels (each level
+        keeps its gates, under its new number); else the two swap slots: the plan's gates stay
+        with the numbers, so each level takes the other's gates."""
         i, j = self.sel, self.sel + d
         if not self.can_edit or not 0 <= j < len(self.cur_levels):
             return
         self.change()
         n = min(i, j) + 1
-        difficulty.swap_levels(self.entry, n)
-        self.edits.append((self.kind_name, "swap", n))
+        if gates_follow:
+            difficulty.swap_levels(self.entry, n)
+            self.edits.append((self.kind_name, "swap", n))     # the plan on disk follows too
+            words = "still on %s" % self.used_on(j + 1)
+        else:                                       # the plan untouched, here and on disk
+            lv = self.entry["levels"]
+            lv[n - 1], lv[n] = lv[n], lv[n - 1]
+            words = "now on %s, the other level's" % self.used_on(j + 1)
         self.select_level(j)
-        self.say("Level %d is now Level %d (its gates in the plan follow it)" % (i + 1, j + 1))
+        self.say("Level %d is now Level %d (%s)" % (i + 1, j + 1, words))
+
+    def gate_words(self, which):
+        """While a move is asked: the gates in the Voyage plan of the level being moved
+        (which 0) or of the one it trades places with (1), as now: "11-20", or "none"."""
+        n = self.sel + 1 + (self.asking if which else 0)
+        words = self.used_on(n)
+        return words[len("gates "):] if words.startswith("gates ") else "none"
+
+    def draw_question(self):
+        """The question of a move asked for, over the level's settings: which gates the
+        moved level comes on in Voyage, each choice under its button in plain numbers."""
+        d = self.asking
+        i, j = self.sel, self.sel + d
+        box = pygame.Rect(LEVELS_X, 52 + LEVEL_ROWS * ROW_H + 40, LEVELS_W - 8, 214)
+        pygame.draw.rect(self.screen, (28, 32, 56), box, border_radius=6)
+        pygame.draw.rect(self.screen, ACCENT, box, 1, border_radius=6)
+        self.text("Level %d moves %s: it becomes Level %d." % (i + 1, "up" if d < 0 else "down", j + 1),
+                  (box.x + 12, box.y + 10))
+        self.text("Which gates should it come on in Voyage?", (box.x + 12, box.y + 34), DIM,
+                  font=self.small)
+        mine, other = self.gate_words(0), self.gate_words(1)
+        after = ("it comes on %s, the other level on %s" % (other, mine),
+                 "it stays on %s, the other level on %s" % (mine, other), "")
+        for k, b in enumerate(self.ask_buttons):
+            b.rect = pygame.Rect(box.x + 12, box.y + 58 + k * 52, box.w - 24, 30)
+            b.draw(self)
+            if after[k]:
+                self.text("... and " + after[k], (b.rect.x + 8, b.rect.bottom + 3), DIM, font=self.small)
 
     def sizes(self, m, lv):
         """How many drones a pack at level lv has, in words: in a tube, and on roads from the
@@ -276,8 +307,8 @@ class DroneEditor:
         return "tube %d, road %s" % (tube, "-".join("%d" % n for n in road))
 
     def steppers(self):
-        """The settings of the chosen level: its pattern (a Choice), spacing and the kind's
-        extras (Steppers), down the column."""
+        """The settings of the chosen level, down the column (Steppers): the alternate
+        pattern's chance, spacing and the kind's extras."""
         lv = self.cur
         if lv is None:
             return []
@@ -297,12 +328,16 @@ class DroneEditor:
             for extra in getattr(m, "COUNTS", ()):  # counts within what the ring allows
                 lv[extra] = min(lv[extra], difficulty.extra_max(m, extra, lv))
 
-        def pick(v):
-            setter(lv, "pattern")(v)
-            self.new_pack()                         # show the new pattern straight away
-        out.append(Choice("Pattern", difficulty.patterns(m), lambda: lv["pattern"], pick))
-        if not difficulty.spaced(m):                # a lone drone: nothing more to set
+        def chance(v):
+            self.change()
+            lv["alternate"] = v
+            self.new_pack()                         # show the new chance straight away
+
+        if not difficulty.spaced(m):                # a lone drone: nothing to set
             return out
+        # The alternate pattern's chance (else the main one), apart from the settings below.
+        out.append(Stepper(m.ALT_PACK.capitalize(), lambda: lv["alternate"], chance, 0, 100, 5,
+                           fmt="%d %%", note="chance, else %s" % m.MAIN_PACK))
         out.append(Stepper("Spacing", lambda: lv["spacing"], space, *difficulty.SPACING, fmt="%d m",
                            note=self.sizes(m, lv)))
         for name, blurb in getattr(m, "EXTRAS", {}).items():
@@ -319,11 +354,8 @@ class DroneEditor:
         y = 52 + LEVEL_ROWS * ROW_H + 50 + ROW_H + 8
         rows = self.steppers()
         for k, st in enumerate(rows):
-            if isinstance(st, Choice):
-                st.place(LEVELS_X + 16, y, LEVELS_X + 110, self.small)
-            else:
-                st.place(LEVELS_X + 16, y, LEVELS_X + 110)
-            y += ROW_H + (8 if k == 0 else 0)       # the pattern apart from the numbers
+            st.place(LEVELS_X + 16, y, LEVELS_X + 122)
+            y += ROW_H + (8 if k == 0 else 0)       # the alternate's chance apart from the rest
         return rows
 
     # ----------------------------------------------------------- the file
@@ -425,6 +457,11 @@ class DroneEditor:
     def on_key(self, ev):
         """Handle a key; True to quit."""
         ctrl = ev.mod & pygame.KMOD_CTRL
+        if self.asking is not None:             # a move waiting for how: only its answers
+            how = {pygame.K_g: "gates", pygame.K_s: "slots", pygame.K_ESCAPE: None}
+            if ev.key in how:
+                self.answer(how[ev.key])
+            return False
         if ev.key == pygame.K_ESCAPE:
             return self.try_quit()
         if ctrl and ev.key == pygame.K_s:
@@ -433,8 +470,8 @@ class DroneEditor:
             self.undo()
         elif ev.key in (pygame.K_UP, pygame.K_DOWN):
             d = -1 if ev.key == pygame.K_UP else 1
-            if ev.mod & pygame.KMOD_SHIFT:      # Shift: move the chosen level itself
-                self.move_level(d)
+            if ev.mod & pygame.KMOD_SHIFT:      # Shift: move the chosen level itself (asked how)
+                self.ask_move(d)
             else:
                 self.select_level(self.sel + d)
         elif ev.key == pygame.K_a and self.can_edit:
@@ -449,6 +486,11 @@ class DroneEditor:
 
     def on_mouse_down(self, ev):
         pos = ev.pos
+        if self.asking is not None:             # a move waiting for how: only its answers
+            for b in self.ask_buttons:
+                if ev.button == 1 and b.rect.collidepoint(pos):
+                    b.action()
+            return
         big = pygame.key.get_mods() & pygame.KMOD_SHIFT
         if ev.button in (4, 5):                     # the wheel: a setting, or the level list
             d = 1 if ev.button == 4 else -1
@@ -475,12 +517,7 @@ class DroneEditor:
             self.select_level(self.level_top + (pos[1] - 52) // ROW_H)
             return
         for st in self.layout():
-            if isinstance(st, Choice):
-                for box, option in st.boxes:
-                    if box.collidepoint(pos) and option != st.get():
-                        st.put(option)
-                        return
-            elif st.minus.collidepoint(pos):
+            if st.minus.collidepoint(pos):
                 st.nudge(-1, big)
                 return
             elif st.plus.collidepoint(pos):
@@ -529,7 +566,7 @@ class DroneEditor:
             rate = self.rating(i)
             if rate is not None:
                 img = self.font.render("%d" % round(rate), True, TEXT)
-                self.screen.blit(img, img.get_rect(topright=(r.right - 92, r.y + 4)))
+                self.screen.blit(img, img.get_rect(topright=(r.right - 106, r.y + 4)))
                 if i > 0:
                     words, col = self.versus(i, i - 1)
                     img = self.small.render(words, True, col)
@@ -557,16 +594,6 @@ class DroneEditor:
                                        font=self.small).right + 14
         for st in self.layout():
             y = st.row.y
-            if isinstance(st, Choice):
-                self.text(st.label, (st.row.x, y + 4))
-                for box, option in st.boxes:
-                    on = option == st.get()
-                    pygame.draw.rect(scr, (48, 54, 88) if on else (36, 40, 66), box, border_radius=4)
-                    pygame.draw.rect(scr, ACCENT if on else LINE, box, 1, border_radius=4)
-                    self.text(option, box.center, TEXT if on else DIM, center=True, font=self.small)
-                if st.note:
-                    self.text(st.note, (st.boxes[-1][0].right + 10, y + 6), DIM, font=self.small)
-                continue
             self.text(st.label, (st.row.x, y + 4), TEXT if st.enabled else DIM)
             for box, sign in ((st.minus, "-"), (st.plus, "+")):
                 pygame.draw.rect(scr, (36, 40, 66), box, border_radius=4)
@@ -588,7 +615,7 @@ class DroneEditor:
             b.draw(self)
         # What the keys do, and the last note.
         hints = ["Click - / + to change a setting (Shift: x10); the wheel too",
-                 "Up / Down: level    Shift+Up / Down: move it up / down the list",
+                 "Up / Down: level    Shift+Up / Down: move it (asked which gates it keeps)",
                  "A: add level    Delete: remove it    R: new pack    T: surroundings",
                  "Ctrl+Z: undo    Ctrl+S: save    Esc: quit"]
         for i, s in enumerate(hints):
@@ -597,6 +624,8 @@ class DroneEditor:
         self.text(title, (PREVIEW.x, H - 30), WARN if self.dirty else DIM)
         if self.note_t > 0:
             self.text(self.note, (PREVIEW.x + 260, H - 30), WARN)
+        if self.asking is not None:
+            self.draw_question()
 
     def run(self, frames=None, screenshot=None, script=None):
         """script: {frame: function(editor)} to drive it in tests."""
