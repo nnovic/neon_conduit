@@ -17,7 +17,8 @@ LAUNCH_FADE = 0.8               # ...and the title then takes to fade into the g
 # (a mode not ready is shown greyed out and Enter does nothing on it).
 MODES = (("CHALLENGE", "Coming soon", False),
          ("VOYAGE", "A new track every race: reach each of its 100 gates before the clock runs out", True))
-# Developer mode: during a Voyage race, the digit keys jump to a gate, key k to gate k x JUMP_GATES
+# Developer mode: during a Voyage race, the digit keys jump ahead, key k to the run to gate
+# k x JUMP_GATES + 1 (just past gate k x JUMP_GATES): 0 the start, 1 the run to gate 11...
 JUMP_GATES = 10
 DIGITS = {**{getattr(pygame, "K_%d" % k): k for k in range(10)},
           **{getattr(pygame, "K_KP%d" % k): k for k in range(10)}}   # the keypad's too
@@ -190,7 +191,7 @@ class App:
                         fire = True
                     jump = DIGITS.get(ev.key)
                     if DEVELOPER_MODE and jump is not None and game.state == "play" and not game.course:
-                        game.jump_to_gate(jump * JUMP_GATES)   # 0 the start, 1 gate 10, 2 gate 20...
+                        game.jump_to_gate(jump * JUMP_GATES)   # 0 the start, 1 past gate 10: on to gate 11...
                         continue
                     if ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and game.state != "play":
                         if game.state == "title" and not MODES[self.mode][2]:

@@ -163,7 +163,7 @@ class Game:
         self.stars_taken = set()
         self.time_left = self.gate_clock = START_TIME
         self.pace, self.split, self.lap_t = None, (0.0, 0.0), None
-        self.msg = ("GATE %d" % n, 2.0)
+        self.msg = ("ON TO GATE %d" % (n + 1), 2.0)   # the gate ahead: the planner's row
         if self.now_playing is None:
             self.music_at = self.t + RACE_MUSIC_DELAY
 
