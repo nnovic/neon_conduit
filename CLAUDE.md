@@ -69,8 +69,10 @@ These were settled with the user; don't change them without asking.
   over air runs, coloured lightbulbs on the tunnel walls. tools/play_festive.py plays a
   Voyage cut to 1 gate, to try it.
 - When time is up the engine cuts out (no hum, no flames, boost and shield gone) and the
-  sled glides to a stop, gently, in `COAST_TIME` (sled.py); steering on, guns off, gates
-  and boost pads no use. The race is over (TIME UP) once it stands still.
+  sled glides to a stop, gently, in `COAST_TIME` (sled.py); steering on, guns off, boost
+  pads no use. A gate crossed while gliding saves the race: the engine restarts, the music
+  comes back (the next song), and the gate gives its time as usual. The race is over
+  (TIME UP) only once the sled stands still.
 
 ### No score
 - There is no score system: no points anywhere. A Voyage race is measured by its distance

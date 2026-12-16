@@ -549,11 +549,10 @@ class Game:
                     alive = False
                     self.level += 1
                     self.gate_from = z
-                    if not self.engine_off:         # a blast as it is crossed (not once time is
-                        self.blast_t = self.t       # up: then the gate is no use)
-                    if self.engine_off:             # time is up: no more time to give
-                        pass
-                    elif self.festive:                # Voyage's last gate: the victory lap
+                    if self.engine_off:             # gliding after time up, but it reached a
+                        self._rescue()              # gate: the race goes on
+                    self.blast_t = self.t           # a blast as it is crossed
+                    if self.festive:                # Voyage's last gate: the victory lap
                         self._last_gate()
                     elif self.course:                 # a level keeps the old, generous rule
                         bonus = max(11.0, 16.0 - 0.6 * self.level)
@@ -571,6 +570,15 @@ class Game:
         self.spawned = []
         if self.festive:
             self._vanish()
+
+    def _rescue(self):
+        """Time was up, but the sled glided on through a gate: the engine comes back on, the
+        music too (the next song, as the last one faded out), the TIME UP message goes, and
+        the gate gives its time as usual (see _objects)."""
+        sled.restart_engine(self)
+        self.msg = ("", 0.0)
+        if self.music_at == float("inf"):       # the race music had started: it plays again
+            self.now_playing, self.music_t = self.audio.race_music(), self.t
 
     def _gate_clock(self):
         """A gate passed in Voyage (self.level already counts it): the clock gets the time the

@@ -135,6 +135,13 @@ def stop_engine(game):
     game.coast_from, game.coast_t = game.speed, 0.0
 
 
+def restart_engine(game):
+    """A gate crossed while gliding after time up: the engine comes back on and the sled
+    speeds up again from where its glide had slowed it to."""
+    game.engine_off = False
+    game.coast_t = 0.0
+
+
 # ------------------------------------------------------------------ speed
 def rush(game):
     """How far the speed is above cruising: 0 at cruising speed or below, 1 at full boost
