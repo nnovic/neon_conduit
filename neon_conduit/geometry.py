@@ -51,6 +51,19 @@ def lat_pos(a, flat=False):
 PERIMETER = 2 * (FLOOR_Y * math.tan(FLOOR_A) + R * (math.pi - FLOOR_A))
 
 
+def lat_angle(d, flat=False):
+    """The wall angle at distance d along the surface from the middle of the floor: the
+    inverse of lat_pos. Round a tube, d goes on round (past the ceiling it comes back up
+    the other wall); on a flat floor, it is any distance across."""
+    if flat:
+        return math.atan(d / FLOOR_Y)
+    d = math.remainder(d, PERIMETER)
+    edge = FLOOR_Y * math.tan(FLOOR_A)
+    if abs(d) < edge:
+        return math.atan(d / FLOOR_Y)
+    return math.copysign(FLOOR_A + (abs(d) - edge) / R, d)
+
+
 def lat_dist(a1, a2, flat=False):
     """Sideways distance between two wall angles, in world units."""
     d = abs(lat_pos(a1, flat) - lat_pos(a2, flat))

@@ -52,6 +52,10 @@
     size_for(spacing, track=None, z=0)
                    (with difficulty levels) how many drones a pack has with `spacing`
                    metres between them, placed at depth z of track (None: in a tube)
+    single(rng, **extras)
+                   (optional) for a kind that comes alone but has EXTRAS: the settings for
+                   new() of a lone drone at a difficulty level (extras as pack() has them)
+    EXTRA_DEFAULTS (optional) {extra: value}: a new level's extras (0 where not given)
     pack(pattern, size, rng, **extras)
                    (optional) the members of a pack of that pattern and size: a list of
                    settings for new(), one per drone (where it goes in the pack, when it
@@ -134,7 +138,8 @@ def spawn(name, z, rng, pattern=None, size=None, gate=0, level=None, track=None)
     if pattern is None and hasattr(m, "MAIN_PACK"):
         pattern = difficulty.pick(m, {"alternate": m.ALT_ODDS}, rng)
     if pattern in (None, "single") or pattern not in packs(name):
-        return [new(name, z, rng)]
+        lone = m.single(rng, **extras) if extras and hasattr(m, "single") else {}
+        return [new(name, z, rng, **lone)]
     if size is None:
         size = m.pack_size(pattern, gate)
     return [new(name, z, rng, **member) for member in m.pack(pattern, max(1, int(size)), rng, **extras)]

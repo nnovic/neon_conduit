@@ -30,12 +30,14 @@ in the run to each of its gates: all the kinds' packs of a run are shuffled and 
 evenly along it (Track._plan_run). A pack at a level comes in the kind's alternate
 pattern with the level's chance, else in its main one, as many drones as fit where it
 forms with that spacing (the kind's size_for: a stinger ring round a tube, or across a
-road). Each extra is given to the kind's pack(): a number for its
-COUNTS (how many places from the sled's line a stinger ring's gap is, 0: none), else a
-chance in percent (each stinger's to be suicidal).
+road). Each extra is given to the kind's pack() (or single(), for a kind that comes
+alone): a number for its COUNTS (how many places from the sled's line a stinger ring's gap
+is, 0: none; a wisp's fastest swings a minute), else in percent (each stinger's chance to be
+suicidal; a wisp's widest swing, of the section's width).
 
 Every kind the random track brings (its UNLOCK not None: all but the mine) has levels. One
-that doesn't come in packs (no MAIN_PACK) is a lone drone at each, with nothing to set: {}.
+that doesn't come in packs (no MAIN_PACK) is a lone drone at each, with only its extras
+if it has any ({"swing": 15, "swing_speed": 24} for a wisp), else nothing: {}.
 A kind's Level 1 and the plan from its UNLOCK gate on, the defaults, are the kind as it came
 before levels. Levels from older files (one "pattern", or "odds" for each pattern) are read
 as the alternate pattern's chance they come to. Hand-made levels place their packs as they
@@ -67,14 +69,19 @@ def spaced(m):
 
 def default_level(name):
     """A level for drone kind name: its alternate pattern as often as ALT_ODDS says, spaced
-    as its module sizes packs without levels (in a tube); a lone drone ({}) for a kind
-    without packs."""
+    as its module sizes packs without levels (in a tube); a lone drone for a kind without
+    packs. Its extras as EXTRA_DEFAULTS has them (0 if not there)."""
     from . import drones
     m = drones.TYPES[name]
+    ex = {e: extra_default(m, e) for e in getattr(m, "EXTRAS", {})}
     if not spaced(m):
-        return {}
-    return {"alternate": m.ALT_ODDS, "spacing": spacing_of(m.pack_size(m.MAIN_PACK, 0)),
-            **{e: 0 for e in getattr(m, "EXTRAS", {})}}
+        return ex
+    return {"alternate": m.ALT_ODDS, "spacing": spacing_of(m.pack_size(m.MAIN_PACK, 0)), **ex}
+
+
+def extra_default(m, extra):
+    """A new level's value for that extra of drone module m (its EXTRA_DEFAULTS, else 0)."""
+    return getattr(m, "EXTRA_DEFAULTS", {}).get(extra, 0)
 
 
 def odds(m, lv):
@@ -131,8 +138,9 @@ def clean_level(name, lv):
     its one pattern; 0 % for a pattern no longer the kind's) and the main one's settings."""
     from . import drones
     m = drones.TYPES[name]
-    if not spaced(m):                               # a lone drone: nothing to set
-        return {}
+    if not spaced(m):                               # a lone drone: its extras, if any
+        return {e: max(0, min(extra_max(m, e, {}), int(lv.get(e, extra_default(m, e)))))
+                for e in getattr(m, "EXTRAS", {})}
     main, alt = m.MAIN_PACK, m.ALT_PACK
     p = lv
     if "alternate" in lv:
@@ -155,7 +163,7 @@ def clean_level(name, lv):
     out = {"alternate": max(0, min(100, int(round(chance)))),
            "spacing": max(SPACING[0], min(SPACING[1], spacing))}
     for extra in getattr(m, "EXTRAS", {}):
-        v = int(lv.get(extra, 0))
+        v = int(lv.get(extra, extra_default(m, extra)))
         if counted(m, extra) and "patterns" in lv:      # a chance in %, before counts: 1 if likely
             v = int(v >= 50)
         out[extra] = max(0, min(extra_max(m, extra, out), v))
@@ -329,13 +337,15 @@ def summary(name, lv):
     alternate's chance, "ring, 30 % ring in turn"), spacing and extras."""
     from . import drones
     m = drones.TYPES[name]
-    if not spaced(m):
-        return "alone"
-    alt = lv["alternate"]
-    pats = m.MAIN_PACK if alt == 0 else m.ALT_PACK if alt == 100 else \
-        "%s, %d %% %s" % (m.MAIN_PACK, alt, m.ALT_PACK)
-    parts = ["%s, %d m" % (pats, lv["spacing"])]
-    parts += [("%s %d" if counted(m, k) else "%s %d%%") % (k, v) for k, v in extras(lv).items() if v]
+    if spaced(m):
+        alt = lv["alternate"]
+        pats = m.MAIN_PACK if alt == 0 else m.ALT_PACK if alt == 100 else \
+            "%s, %d %% %s" % (m.MAIN_PACK, alt, m.ALT_PACK)
+        parts = ["%s, %d m" % (pats, lv["spacing"])]
+    else:
+        parts = ["alone"]
+    parts += [("%s %d" if counted(m, k) else "%s %d%%") % (k.replace("_", " "), v)
+              for k, v in extras(lv).items() if v]
     return ", ".join(parts)
 
 

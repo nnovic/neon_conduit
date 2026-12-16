@@ -114,7 +114,11 @@ These were settled with the user; don't change them without asking.
   interface is described in `drones/__init__.py`), registered in `TYPES` there. Beams
   and crashes are shared (`Game._shoot`, `Game._objects`). A boost lets the sled ram through
   any drone unharmed.
-- Kinds: **wisp** (the basic one, met from the front, 1 shot), **stinger** (overtakes from
+- Kinds: **wisp** (the basic one, met from the front, 1 shot; on the random track it
+  swings up to its level's `swing`, in percent of the width: a road's between its kerbs, a
+  tube's whole way round, measured along the surface, 0 % a straight line; and at most its
+  `swing_speed`, swings a minute: each wisp draws its own up to both; the tutorial's don't
+  swing), **stinger** (overtakes from
   behind, unable to crash into the sled until it has gone past, though shots can down it
   any time; then cuts across ahead, 1 shot; in packs (never alone on the random track; a level may place one alone): a ring round the tube,
   all at once or one after the other 0.4 s apart, each holding its place in the ring and
@@ -131,7 +135,8 @@ These were settled with the user; don't change them without asking.
 ### Drone difficulty
 - On the random track (Voyage), packs follow each drone kind's difficulty levels, saved in
   `neon_conduit/difficulty.json` (difficulty.py). Every kind the random track brings has
-  them; only stingers have packs so far, the others' levels are a lone drone ("single").
+  them; only stingers have packs so far, the others' levels are a lone drone (with the
+  kind's extras: a wisp's swing and swing speed; nothing for the others).
   `edit_drones.py` defines what each level is (each kind that comes in packs has exactly
   one main and one alternate pattern, `MAIN_PACK` / `ALT_PACK`; a level sets the alternate's
   chance, 0-100 %; shared by both, its spacing:

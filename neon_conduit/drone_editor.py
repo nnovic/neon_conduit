@@ -7,11 +7,13 @@ On the left, the kinds of drone: each the random track brings has difficulty lev
 mine, only dropped by haulers, has none). In the middle, the chosen kind's levels (Level 1,
 Level 2...: when each comes in Voyage is planned with edit_voyage.py, a calendar) and the
 settings of the chosen level: the chance of the kind's alternate pack pattern, 0 to 100 %
-(each kind that comes in packs has one main pattern and one alternate; a drone that comes
-alone has nothing to set), its spacing (metres between neighbours:
-how many drones that makes, many round a tube, few across a road), and the kind's
-extras (a ring's gap: how many places from the sled's line, up to half the ring, 0 for
-none; suicidal stingers: a chance in percent), shared by both patterns. Each level is
+(each kind that comes in packs has one main pattern and one alternate), its spacing
+(metres between neighbours: how many drones that makes, many round a tube, few across a
+road), and the kind's extras (a ring's gap: how many places from the sled's line, up to half
+the ring, 0 for none; suicidal stingers: a chance in percent), shared by both patterns. A
+drone that comes alone has only its extras, if any (a wisp's widest swing, in percent of
+the width: a road's between its kerbs, a tube's whole way round; its fastest swings a
+minute). Each level is
 rated (difficulty.rating: 100 for the packs as they came before levels; the two patterns'
 ratings averaged by their chances) and compared with its neighbours. On the right, packs
 drawn from that level (the alternate pattern as often as its chance) come at the sled, one
@@ -310,8 +312,8 @@ class DroneEditor:
         return "tube %d, road %s" % (tube, "-".join("%d" % n for n in road))
 
     def steppers(self):
-        """The settings of the chosen level, down the column (Steppers): the alternate
-        pattern's chance, spacing and the kind's extras."""
+        """The settings of the chosen level, down the column (Steppers): for a kind that
+        comes in packs, the alternate pattern's chance and the spacing; the kind's extras."""
         lv = self.cur
         if lv is None:
             return []
@@ -336,19 +338,25 @@ class DroneEditor:
             lv["alternate"] = v
             self.new_pack()                         # show the new chance straight away
 
-        if not difficulty.spaced(m):                # a lone drone: nothing to set
-            return out
-        # The alternate pattern's chance (else the main one), apart from the settings below.
-        out.append(Stepper(m.ALT_PACK.capitalize(), lambda: lv["alternate"], chance, 0, 100, 5,
-                           fmt="%d %%", note="chance, else %s" % m.MAIN_PACK))
-        out.append(Stepper("Spacing", lambda: lv["spacing"], space, *difficulty.SPACING, fmt="%d m",
-                           note=self.sizes(m, lv)))
+        def extra(name):
+            def put(v):
+                setter(lv, name)(v)
+                self.new_pack()                     # show it straight away (a wisp's swing...)
+            return put
+
+        if difficulty.spaced(m):                    # packs: their patterns and spacing
+            # The alternate pattern's chance (else the main one), apart from the settings below.
+            out.append(Stepper(m.ALT_PACK.capitalize(), lambda: lv["alternate"], chance, 0, 100, 5,
+                               fmt="%d %%", note="chance, else %s" % m.MAIN_PACK))
+            out.append(Stepper("Spacing", lambda: lv["spacing"], space, *difficulty.SPACING, fmt="%d m",
+                               note=self.sizes(m, lv)))
         for name, blurb in getattr(m, "EXTRAS", {}).items():
-            if difficulty.counted(m, name):         # a number, up to what the ring allows
-                out.append(Stepper(name.capitalize(), lambda name=name: lv[name], setter(lv, name),
+            label = name.replace("_", " ").capitalize()
+            if difficulty.counted(m, name):         # a number, up to what the kind allows
+                out.append(Stepper(label, lambda name=name: lv[name], extra(name),
                                    0, difficulty.extra_max(m, name, lv), note=blurb))
-            else:                                   # a chance, in %
-                out.append(Stepper(name.capitalize(), lambda name=name: lv[name], setter(lv, name),
+            else:                                   # in percent
+                out.append(Stepper(label, lambda name=name: lv[name], extra(name),
                                    0, 100, 5, fmt="%d %%", note=blurb))
         return out
 
@@ -357,8 +365,9 @@ class DroneEditor:
         y = 52 + LEVEL_ROWS * ROW_H + 50 + ROW_H + 8
         rows = self.steppers()
         for k, st in enumerate(rows):
-            st.place(LEVELS_X + 16, y, LEVELS_X + 122)
-            y += ROW_H + (8 if k == 0 else 0)       # the alternate's chance apart from the rest
+            st.place(LEVELS_X + 16, y, LEVELS_X + 132)
+            # (a pack's alternate chance apart from the rest)
+            y += ROW_H + (8 if k == 0 and difficulty.spaced(drones.TYPES[self.kind_name]) else 0)
         return rows
 
     # ----------------------------------------------------------- the file

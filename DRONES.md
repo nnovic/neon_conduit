@@ -50,7 +50,7 @@ in the open.
 
 | Kind | From gate | Look | Moves | Shots to down | Crash |
 |---|---|---|---|---|---|
-| **wisp** | 0 (most common) | orange diamond, pale eye | flies forward slower than the sled, so it is met from the front; sways from side to side on the wall | 1, straight | yes |
+| **wisp** | 0 (most common) | orange diamond, pale eye | flies forward slower than the sled, so it is met from the front; sways from side to side on the wall (on the random track, up to its level's widest swing, a share of the road's width or of the way round a tube, and fastest swing speed) | 1, straight | yes |
 | **stinger** | 1 | cyan dart with a trail | waits until the sled reaches it, then comes from behind a little way round the tube and overtakes; once 40 units ahead, cuts across onto the sled's line, turning round to face it, and slows down to be caught up with. Usually in packs (below) | 1, straight, from the moment it is in play (overtaking included) | only once it has gone past and cuts across |
 | **chain** | 2 | 3 linked magenta pods | flies straight forward on one line of the wall, no sway, slower than a wisp | 1 per pod, nearest first | yes, per pod |
 | **warden** | 3 | dark hexagon, pulsing white rim, wide | creeps forward, swaying slowly over a strip of wall | can't be shot: sparks | yes, once; then harmless until left behind |
@@ -117,7 +117,9 @@ Without levels (a hand-made level's packs, or a kind with none), `drones.spawn()
 
 The other kinds come alone for now; their patterns are still to be described. They have
 difficulty levels all the same (every kind with an `UNLOCK`): without packs a level is
-just a lone drone (`{}`, no chance, spacing nor extras), and their
+a lone drone with only the kind's `EXTRAS`, given to its `single()` (a wisp: `swing`, its
+widest swing in percent of the section's width, and `swing_speed`, its fastest swings a
+minute; each wisp draws its own up to them), or nothing (`{}`), and their
 Level 1 on a plan from the `UNLOCK` gate on is how they came before levels: wisps from
 gate 1, chains from 3, wardens from 4, haulers from 5. Giving such a kind packs (`PACKS`,
 its two patterns `MAIN_PACK` and `ALT_PACK`, `ALT_ODDS`, `size_for`...) brings the
