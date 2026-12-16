@@ -49,12 +49,20 @@ project's own code.
   The file is used unmodified.
 
 **"Rock/Metal Slide"** by **Varkalandar** (2019)
-- Played when a door in the tube slides open, louder as the racer draws near
+- Played when a door in the tube slides open, loudest while it slides
 - File: [`neon_conduit/assets/rock_metal_slide_2.wav`](neon_conduit/assets/rock_metal_slide_2.wav)
 - Source: [opengameart.org/content/rockmetal-slide](https://opengameart.org/content/rockmetal-slide)
 - License: offered under CC BY 4.0, CC BY 3.0, CC BY-SA 4.0, CC BY-SA 3.0 or
   [OGA-BY 3.0](https://opengameart.org/content/oga-by-30-faq); used here under
   [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+  The file is unmodified; as it is loaded, the game cuts its first 0.15 s and raises it to
+  peak at -1 dBFS.
+
+**"Replenish Life Force Sound"** by **qubodup** (Iwan Gabovitch, 19 April 2013)
+- Played when a gate is crossed, and at a level's finish line
+- File: [`neon_conduit/assets/Replenish.wav`](neon_conduit/assets/Replenish.wav)
+- Source: [opengameart.org/content/replenish-life-force-sound](https://opengameart.org/content/replenish-life-force-sound)
+- License: [Creative Commons Attribution 3.0 (CC BY 3.0)](https://creativecommons.org/licenses/by/3.0/).
   The file is used unmodified.
 
 ## Font

@@ -8,7 +8,7 @@ from array import array
 import pygame
 
 from .config import (BOOM_SOUND_VOLUME, BOOST_MULT, BOOST_SOUND, BOOST_SOUND_VOLUME, DOOR_SOUND,
-                     DOOR_SOUND_VOLUME, GATE_SOUND_VOLUME, HIT_SOUND_VOLUME, SCRAPE_SOUND_VOLUME,
+                     DOOR_SOUND_VOLUME, GATE_SOUND, GATE_SOUND_VOLUME, HIT_SOUND_VOLUME, SCRAPE_SOUND_VOLUME,
                      SPARK_SOUND_VOLUME, SHOT_SOUND, SHOT_SOUND_VOLUME,
                      ENGINE_BUZZ, ENGINE_FADE, ENGINE_IDLE_HZ, ENGINE_IDLE_VOLUME, ENGINE_LEAD, ENGINE_RING, ENGINE_SHIMMER,
                      ENGINE_THROB, ENGINE_TOP_HZ, ENGINE_VOLUME, RACE_MUSIC_DIR, RACE_MUSIC_EXTS, RACE_MUSIC_FADE, RACE_MUSIC_VOLUME, STAR_SOUND,
@@ -79,7 +79,7 @@ class Audio:
                 "boost": self._file(BOOST_SOUND) or self._sweep(200, 900, 0.35),
                 "hit": self._noise(0.3),
                 "boom": self._noise(0.22),
-                "gate": self._sweep(500, 1300, 0.45),
+                "gate": self._file(GATE_SOUND) or self._sweep(500, 1300, 0.45),
                 "scrape": self._noise(0.14),
                 "spark": self._sweep(2600, 1900, 0.06),     # a bright metallic ping
                 "door": self._raised(self._file(DOOR_SOUND), DOOR_PEAK, DOOR_TRIM) or self._sweep(160, 60, 0.6),

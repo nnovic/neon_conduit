@@ -48,7 +48,8 @@ SHOT_SOUND = os.path.join(os.path.dirname(__file__), "assets", "Single_SciFi Pac
 SHOT_SOUND_VOLUME = 0.25    # the guns' energy shot
 HIT_SOUND_VOLUME = 0.45     # the crunch of a drone hitting the sled (made by the game, like the four below)
 BOOM_SOUND_VOLUME = 0.3     # a drone shot down
-GATE_SOUND_VOLUME = 0.3     # a checkpoint gate passed
+GATE_SOUND = os.path.join(os.path.dirname(__file__), "assets", "Replenish.wav")   # see CREDITS.md
+GATE_SOUND_VOLUME = 0.8     # a checkpoint gate passed (and a level's finish line)
 SCRAPE_SOUND_VOLUME = 0.22  # grinding along a kerb
 SPARK_SOUND_VOLUME = 0.3    # a shot glancing off a warden (drones/warden.py), which can't be shot down
 # The sled's engine: a synthesized hum whose pitch follows the speed, from a low idle while
@@ -92,8 +93,8 @@ AIR_CHANCE = 0.25       # chance that an open run is in the air rather than grou
 
 # ------------------------------------------------------------------ doors
 DOOR_OPEN_AT = 115.0    # distance ahead of the sled at which a tube door starts to open
-DOOR_HEAR_NEAR = 12.0   # the door's slide is at full volume at the door, half as loud this far
-                        # from it, a tenth as loud at DOOR_OPEN_AT (smaller: a sharper swell)
+DOOR_HEAR_NEAR = 12.0   # the door's slide is at full volume while the door slides open, then
+                        # half as loud once the sled has gone on this far (smaller: a quicker fade)
 DOOR_SLIDE = 70.0       # distance over which it slides fully open
 
 # -------------------------------------------------------------- fast line
