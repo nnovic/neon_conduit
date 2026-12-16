@@ -18,7 +18,7 @@ from .nowplaying import read_tags
 ENGINE_TOP_SPEED = SPEED_CAP * BOOST_MULT   # the speed at which the engine is at its highest
 ENGINE_TABLE = 1024         # samples in the engine's one-cycle waveform
 ENGINE_HARMONICS = 12       # overtones in it: a buzzy hum that small speakers still carry
-DOOR_PEAK = -1.0            # dBFS the door's slide is raised to at its loudest: the recording
+DOOR_PEAK = -5.0            # dBFS the door's slide is raised to at its loudest: the recording
                             # peaks near -14 dBFS, too quiet for the mix even at full volume
 DOOR_TRIM = 0.15            # seconds cut from the start of the door's slide: its quiet lead-in,
                             # so the scrape comes as the panels start to move
