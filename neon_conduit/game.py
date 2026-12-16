@@ -11,7 +11,7 @@ from collections import namedtuple
 from . import difficulty, drones, sled
 from .audio import Silent
 from .config import (BASE_SPEED, CLOCK_MAX, GATE_SEGS, PAR_START, PAR_STEP, PAR_TOP, SPLIT_SHOW, BOOST_HW, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
-                     DOOR_HEAR_NEAR, DOOR_OPEN_AT, DRAW, BEAM_TIME, GUN_SPREAD, MUZZLE, LINE_TOL, PLAYER_D,
+                     DOOR_HEAR_NEAR, DOOR_OPEN_AT, DOOR_SLIDE, DRAW, BEAM_TIME, GUN_SPREAD, MUZZLE, LINE_TOL, PLAYER_D,
                      SEG, SPEED_CAP, START_TIME, VOYAGE_GATES,
                      DRONE_SPEED, RACE_MUSIC_DELAY, RACE_MUSIC_FADE, RING_AHEAD, RING_DRONES)
 from .geometry import floor_limit, inside, lat_dist, wall_xy, wrap
@@ -304,13 +304,14 @@ class Game:
         self._door_volume(pz)
 
     def _door_volume(self, pz):
-        """A door's slide grows louder as the sled draws near it, and fades once it is past,
-        falling off with distance as a real sound would."""
+        """A door's slide is heard with the panels moving: at full volume while they slide
+        open, then fading as the sled goes on, as a sound left behind would."""
         # Drop the slides that are over, even if their channel now plays something else.
         self.door_sounds = [(c, snd, z) for c, snd, z in self.door_sounds
                             if c.get_busy() and c.get_sound() is snd]
         for channel, _, z in self.door_sounds:
-            channel.set_volume(DOOR_HEAR_NEAR / (DOOR_HEAR_NEAR + abs(z - pz)))
+            since = max(0.0, DOOR_OPEN_AT - DOOR_SLIDE - (z - pz))   # gone on since it was open
+            channel.set_volume(DOOR_HEAR_NEAR / (DOOR_HEAR_NEAR + since))
 
     def _shoot(self, dt, fire, pz):
         """Fire a volley of laser pulses when fire is set (once per Space press, see app.py;

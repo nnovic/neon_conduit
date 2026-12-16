@@ -18,6 +18,10 @@ from .nowplaying import read_tags
 ENGINE_TOP_SPEED = SPEED_CAP * BOOST_MULT   # the speed at which the engine is at its highest
 ENGINE_TABLE = 1024         # samples in the engine's one-cycle waveform
 ENGINE_HARMONICS = 12       # overtones in it: a buzzy hum that small speakers still carry
+DOOR_PEAK = -1.0            # dBFS the door's slide is raised to at its loudest: the recording
+                            # peaks near -14 dBFS, too quiet for the mix even at full volume
+DOOR_TRIM = 0.15            # seconds cut from the start of the door's slide: its quiet lead-in,
+                            # so the scrape comes as the panels start to move
 NOISE_GRAIN = 3675.0        # times a second the noise bursts jump to a new random level: lower
                             # sounds coarser and crunchier
 
@@ -78,7 +82,7 @@ class Audio:
                 "gate": self._sweep(500, 1300, 0.45),
                 "scrape": self._noise(0.14),
                 "spark": self._sweep(2600, 1900, 0.06),     # a bright metallic ping
-                "door": self._file(DOOR_SOUND) or self._sweep(160, 60, 0.6),
+                "door": self._raised(self._file(DOOR_SOUND), DOOR_PEAK, DOOR_TRIM) or self._sweep(160, 60, 0.6),
                 "star": self._file(STAR_SOUND) or self._sweep(1400, 2100, 0.07),
             }
             self.apply_mix()
@@ -115,6 +119,16 @@ class Audio:
         except (pygame.error, OSError) as e:
             print("No sound (%s): %s" % (path, e))
             return None
+
+    def _raised(self, snd, peak_db, trim=0.0):
+        """Sound snd made louder, its loudest sample brought up to peak_db dBFS, and its first
+        trim seconds cut off (None if snd is None)."""
+        if snd is None:
+            return None
+        buf = array("h", snd.get_raw())[int(trim * self.rate) * self.channels:]
+        top = max(1, max(buf), -min(buf))
+        k = max(1.0, 32767 * 10 ** (peak_db / 20) / top)
+        return pygame.mixer.Sound(buffer=array("h", (int(x * k) for x in buf)).tobytes())
 
     def _sound(self, buf):
         """A Sound from 16-bit samples made at the mixer's rate: the same in every speaker."""
