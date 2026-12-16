@@ -110,7 +110,7 @@ class VoyageEditor:
         self.drag = None                # a block being made, moved or stretched
         self.packs_drag = None           # a block's packs strip being dragged: its kind, rows,
                                         # where the drag began and its value then and now
-        self.cursor = None              # the system cursor shown (a left-right arrow over a strip)
+        self.cursor = None              # the system cursor shown (arrows over an edge or a strip)
         self.zoom = 0
         self.top_row = 0.0              # the first row shown, zoomed in
         self.undo_stack = []
@@ -190,6 +190,24 @@ class VoyageEditor:
         """True if pos is on the packs strip of a block (box r, m packs), or just left of it:
         its border, to drag."""
         return self.packs_rect(r, m).inflate(STRIP_GRAB, 0).move(-STRIP_GRAB // 2, 0).collidepoint(pos)
+
+    @staticmethod
+    def edge_of(r, y):
+        """Which stretchable edge of a block whose screen box is r the height y is on: "top",
+        "bottom" or None (none in the middle, nor on a block too short to have edges)."""
+        if r.h <= 2 * EDGE:
+            return None
+        if y - r.top < EDGE:
+            return "top"
+        return "bottom" if r.bottom - y < EDGE else None
+
+    def edge_at(self, pos):
+        """True if pos is on a block's top or bottom edge, to stretch it."""
+        i = self.col_at(pos[0])
+        if i is None or not TOP <= pos[1] < H - BOTTOM:
+            return False
+        blk = self.block_at(i, self.row_at(pos[1]))
+        return bool(blk and self.edge_of(self.block_rect(i, blk[0], blk[1]), pos[1]))
 
     def strip_at(self, pos):
         """The block whose packs strip is under pos: (kind, first row, last row, packs), or None."""
@@ -424,13 +442,13 @@ class VoyageEditor:
             self.sel = (kind, a, b)
             self.brush[kind], self.brush_packs[kind] = n, m
             r = self.block_rect(i, a, b)
-            on_edge = (y - r.top < EDGE or r.bottom - y < EDGE) and r.h > 2 * EDGE
-            if self.grabs_strip(r, m, (x, y)) and not on_edge:
+            edge = self.edge_of(r, y)
+            if self.grabs_strip(r, m, (x, y)) and not edge:
                 self.packs_drag = {"kind": kind, "rows": (a, b), "x": x, "from": m, "packs": m}
                 return
-            if y - r.top < EDGE and r.h > 2 * EDGE:
+            if edge == "top":
                 mode, anchor = "stretch", b             # the top edge: the bottom stays
-            elif r.bottom - y < EDGE and r.h > 2 * EDGE:
+            elif edge == "bottom":
                 mode, anchor = "stretch", a
             else:
                 mode, anchor = "move", None
@@ -446,8 +464,15 @@ class VoyageEditor:
         if md:
             # The strip's left border follows the pointer: wider (left) for more, narrower for fewer
             md["packs"] = strip_packs(strip_w(md["from"]) + md["x"] - ev.pos[0])
-        cursor = pygame.SYSTEM_CURSOR_SIZEWE if md or (not self.drag and self.strip_at(ev.pos)) \
-            else pygame.SYSTEM_CURSOR_ARROW
+        # The pointer shows what a drag would do: up-down arrows on a block's top or bottom
+        # edge (stretch it), left-right arrows on a packs strip's border.
+        d = self.drag
+        if (d and d["mode"] == "stretch") or (not d and not md and self.edge_at(ev.pos)):
+            cursor = pygame.SYSTEM_CURSOR_SIZENS
+        elif md or (not d and self.strip_at(ev.pos)):
+            cursor = pygame.SYSTEM_CURSOR_SIZEWE
+        else:
+            cursor = pygame.SYSTEM_CURSOR_ARROW
         if cursor != self.cursor:
             self.cursor = cursor
             try:
@@ -519,7 +544,8 @@ class VoyageEditor:
         else:
             self.text("%s: no difficulty levels (no packs yet)" % kind.capitalize(), (16, 50), DIM,
                       font=self.small)
-        # The grid: rows (a line every gate, stronger every 10), labels in the gutter.
+        # The grid: rows (a line every gate, stronger every 10, above gates 1, 11, 21...: gate 1
+        # is the first), labels in the gutter, counted from gate 1 too (1, 6, 11... or 1, 11, 21...).
         grid = pygame.Rect(GUTTER, TOP, W - GUTTER - 16, H - BOTTOM - TOP)
         pygame.draw.rect(scr, PANEL, grid)
         scr.set_clip(pygame.Rect(0, TOP, W, H - BOTTOM - TOP))
@@ -531,7 +557,8 @@ class VoyageEditor:
                 pygame.draw.line(scr, LINE, (GUTTER, y), (grid.right, y))
             elif rh >= 8:
                 pygame.draw.line(scr, (34, 38, 62), (GUTTER, y), (grid.right, y))
-            if row < difficulty.ROWS and (row + 1) % every == 0 or row == 0:
+            last = row == difficulty.ROWS - 1 and row % every * rh >= 18   # the last gate, if room
+            if row < difficulty.ROWS and row % every == 0 or last:
                 ly = y + min(rh, 18) / 2 - 7
                 self.text("gate %d" % (row + 1), (8, ly), DIM, font=self.small)
                 t = clock(self.reached[row])
