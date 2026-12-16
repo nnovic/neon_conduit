@@ -47,7 +47,10 @@ ROW_H = 26                      # height of one line of a list, in pixels
 LEVEL_ROWS = 6                  # lines of the level list shown at once; more scroll
 PREVIEW = pygame.Rect(640, 20, 628, 470)
 STEP_BOX = 22                   # size of a - / + box, in pixels
-PACK_AHEAD = 15.0               # a preview pack is placed this far ahead of the sled (world units)
+PACK_AHEAD = 15.0               # a preview pack that waits for the sled (stingers, which then
+                                # come from behind) is placed this far ahead of it (world units)...
+MEET_AHEAD = 200.0              # ...one met from the front (wisps, chains...) this far, to be seen
+                                # coming (the view reaches about 300)
 PACK_MAX = 11.0                 # seconds before the preview brings the next pack, at the latest...
 PACK_BEHIND = 40.0              # ...or once every drone of it is this far behind the sled
 SURROUNDINGS = ("tube", "ground")
@@ -404,8 +407,12 @@ class DroneEditor:
         if self.cur is None:
             return
         self.packs_made += 1
-        rng = random.Random(self.packs_made)
-        self.pack = drones.spawn(self.kind_name, g.sled_z + PACK_AHEAD, rng, level=self.cur, track=g.track)
+        def spawn(ahead):                   # (the same pack each time, wherever it goes)
+            return drones.spawn(self.kind_name, g.sled_z + ahead, random.Random(self.packs_made),
+                                level=self.cur, track=g.track)
+        self.pack = spawn(PACK_AHEAD)
+        if not any(o.get("phase") == "wait" for o in self.pack):   # met from the front
+            self.pack = spawn(MEET_AHEAD)
         g.track.objects = list(self.pack)
         self.caption = self.describe(self.pack)
 
