@@ -24,13 +24,13 @@ DIFFICULTY_FILE = os.path.join(os.path.dirname(__file__), "difficulty.json")   #
 
 # ------------------------------------------------------------------ music
 TITLE_MUSIC = os.path.join(os.path.dirname(__file__), "assets", "Hero_Immortal.mp3")   # see CREDITS.md
-TITLE_MUSIC_VOLUME = 0.6
+TITLE_MUSIC_VOLUME = 0.7
 TITLE_MUSIC_FADE = 1.0  # seconds the title music takes to fade in
 # The race music: any one file from this folder, picked at random as the real game starts
 # (just past the race's first door). The folder is git-ignored: whatever is in it stays local.
 RACE_MUSIC_DIR = os.path.join(os.path.dirname(__file__), "music")
 RACE_MUSIC_EXTS = (".mp3", ".ogg", ".wav", ".flac", ".opus", ".mod", ".xm", ".it", ".s3m")
-RACE_MUSIC_VOLUME = 0.6
+RACE_MUSIC_VOLUME = 0.7
 RACE_MUSIC_DELAY = 1.0  # seconds after the sled passes the race's first door that the race music starts
 RACE_MUSIC_FADE = 1.5   # seconds the race music takes to fade in, and out at game over
 NOW_PLAYING_FADE = 0.6  # seconds the HUD's track panel (title, artist, album) takes to fade in or out...
@@ -43,7 +43,7 @@ STAR_SOUND_VOLUME = 0.5
 BOOST_SOUND = os.path.join(os.path.dirname(__file__), "assets", "Sequence_SciFi Pack Vol 1_Energy BuildUp to LOOP_Med_Start_var 1.wav")   # see CREDITS.md
 BOOST_SOUND_VOLUME = 0.6
 DOOR_SOUND = os.path.join(os.path.dirname(__file__), "assets", "rock_metal_slide_2.wav")   # see CREDITS.md
-DOOR_SOUND_VOLUME = 1.0   # the recording itself is quiet (peaks near -14 dBFS)
+DOOR_SOUND_VOLUME = 0.4   # the recording itself is quiet (peaks near -14 dBFS)
 SHOT_SOUND = os.path.join(os.path.dirname(__file__), "assets", "Single_SciFi Pack Vol 1_Energy Shot_v2_01_001.wav")   # see CREDITS.md
 SHOT_SOUND_VOLUME = 0.25    # the guns' energy shot
 HIT_SOUND_VOLUME = 0.45     # the crunch of a drone hitting the sled (made by the game, like the four below)
@@ -59,8 +59,8 @@ ALARM_TIME = 10.0           # seconds left on Voyage's clock when the alarm star
 # standing still up to its highest at full boost on top cruising speed (SPEED_CAP x BOOST_MULT).
 ENGINE_IDLE_HZ = 73.106  # its pitch at a standstill, in Hz...
 ENGINE_TOP_HZ = 257.617   # ...and at full speed, rising evenly in musical steps in between
-ENGINE_VOLUME = 0.6     # its loudness at full speed, 0 .. 1...
-ENGINE_IDLE_VOLUME = 0.425   # ...and at a standstill
+ENGINE_VOLUME = 0.35    # its loudness at full speed, 0 .. 1...
+ENGINE_IDLE_VOLUME = 0.25   # ...and at a standstill
 ENGINE_BUZZ = 0.8       # its tone, 0 .. 1: 0 a soft, round hum, 1 a harsh buzz (more overtones)
 ENGINE_SHIMMER = 3.0    # a second voice this many percent higher: the two beat, a slow shimmer
                         # (0: one plain voice)
