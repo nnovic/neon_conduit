@@ -68,6 +68,16 @@ project's own code.
   sound itself is unchanged; the original is kept beside it. Both are shared under the same
   license.
 
+**"Short alarm"** by **yd** (28 October 2012)
+- Loops through the last 10 seconds on Voyage's clock, until it reaches zero (the sled
+  blinks red in step with it)
+- File: [`neon_conduit/assets/alarm.wav`](neon_conduit/assets/alarm.wav)
+  (original: [`neon_conduit/assets/alarm.ogg`](neon_conduit/assets/alarm.ogg))
+- Source: [opengameart.org/content/short-alarm](https://opengameart.org/content/short-alarm)
+- License: [CC0 1.0 (public domain dedication)](https://creativecommons.org/publicdomain/zero/1.0/).
+  Converted from the original `alarm.ogg` to WAV (16-bit, 44.1 kHz stereo); the sound
+  itself is unchanged; the original is kept beside it.
+
 ## Font
 
 **Russo One** by **Jovanny Lemonad** (jovanny.ru), 2011–2012, with Reserved Font Name "Russo"
