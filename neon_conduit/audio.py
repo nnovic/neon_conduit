@@ -7,7 +7,7 @@ from array import array
 
 import pygame
 
-from .config import (BOOM_SOUND_VOLUME, BOOST_MULT, BOOST_SOUND, BOOST_SOUND_VOLUME, DOOR_SOUND,
+from .config import (ALARM_SOUND, ALARM_SOUND_VOLUME, BOOM_SOUND_VOLUME, BOOST_MULT, BOOST_SOUND, BOOST_SOUND_VOLUME, DOOR_SOUND,
                      DOOR_SOUND_VOLUME, GATE_SOUND, GATE_SOUND_VOLUME, HIT_SOUND_VOLUME, SCRAPE_SOUND_VOLUME,
                      SPARK_SOUND_VOLUME, SHOT_SOUND, SHOT_SOUND_VOLUME,
                      ENGINE_BUZZ, ENGINE_FADE, ENGINE_IDLE_HZ, ENGINE_IDLE_VOLUME, ENGINE_LEAD, ENGINE_RING, ENGINE_SHIMMER,
@@ -49,7 +49,8 @@ def sound_volumes():
     called, so tools/sound_mix.py can change them as they play."""
     return {"shot": SHOT_SOUND_VOLUME, "boost": BOOST_SOUND_VOLUME, "hit": HIT_SOUND_VOLUME,
             "boom": BOOM_SOUND_VOLUME, "gate": GATE_SOUND_VOLUME, "scrape": SCRAPE_SOUND_VOLUME,
-            "door": DOOR_SOUND_VOLUME, "star": STAR_SOUND_VOLUME, "spark": SPARK_SOUND_VOLUME}
+            "door": DOOR_SOUND_VOLUME, "star": STAR_SOUND_VOLUME, "spark": SPARK_SOUND_VOLUME,
+            "alarm": ALARM_SOUND_VOLUME}
 
 
 class Audio:
@@ -84,6 +85,7 @@ class Audio:
                 "spark": self._sweep(2600, 1900, 0.06),     # a bright metallic ping
                 "door": self._raised(self._file(DOOR_SOUND), DOOR_PEAK, DOOR_TRIM) or self._sweep(160, 60, 0.6),
                 "star": self._file(STAR_SOUND) or self._sweep(1400, 2100, 0.07),
+                "alarm": self._file(ALARM_SOUND) or self._sweep(1200, 800, 0.4),
             }
             self.apply_mix()
             # The engine plays on a channel of its own, out of reach of the other sounds: a
@@ -91,8 +93,12 @@ class Audio:
             # the coming sound into, just ahead of the part playing. (Queueing short sounds one
             # after the other crackles: pygame starts each from the audio thread, which then
             # waits on the game's Python code and misses the sound card's deadline.)
-            pygame.mixer.set_reserved(1)
+            # The alarm too has a channel of its own, so a burst of other sounds can't cut it off.
+            pygame.mixer.set_reserved(2)
             self.engine_ch = pygame.mixer.Channel(0)
+            self.alarm_ch = pygame.mixer.Channel(1)
+            self.alarm_on = False           # whether the alarm is looping...
+            self.alarm_held = False         # ...and held still, in pause
             self.engine_wave = self._engine_wave()
             self.engine_frames = int(self.rate * ENGINE_RING)   # sample frames in the loop
             self.engine_ring = pygame.mixer.Sound(buffer=bytes(2 * self.channels * self.engine_frames))
@@ -240,6 +246,26 @@ class Audio:
             return self.sounds[name].play()
         return None
 
+    def alarm(self, on, paused=False):
+        """Called each frame: the alarm loops, over and over, while on is true, and stops
+        at once when it turns false. In pause it holds, to go on where it was (so it stays
+        in step with the sled's red blink, which follows its rings)."""
+        if not self.ok:
+            return
+        if on != self.alarm_on:
+            self.alarm_on = on
+            if on:
+                self.alarm_ch.play(self.sounds["alarm"], loops=-1)
+                self.alarm_held = False
+            else:
+                self.alarm_ch.stop()
+        if on and paused != self.alarm_held:
+            self.alarm_held = paused
+            if paused:
+                self.alarm_ch.pause()
+            else:
+                self.alarm_ch.unpause()
+
     def music(self, path, volume=1.0, fade=0.0, loops=-1):
         """Play the music file at path, over and over (or loops + 1 times), fading in over
         fade seconds. A file that can't be played is skipped: the game goes on without it.
@@ -310,6 +336,9 @@ class Silent:
 
     def music(self, path, volume=1.0, fade=0.0):
         return False
+
+    def alarm(self, on, paused=False):
+        pass
 
     def race_music(self):
         return None

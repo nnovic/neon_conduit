@@ -52,6 +52,9 @@ GATE_SOUND = os.path.join(os.path.dirname(__file__), "assets", "quaddamage_shoot
 GATE_SOUND_VOLUME = 0.8     # a checkpoint gate passed (and a level's finish line)
 SCRAPE_SOUND_VOLUME = 0.22  # grinding along a kerb
 SPARK_SOUND_VOLUME = 0.3    # a shot glancing off a warden (drones/warden.py), which can't be shot down
+ALARM_SOUND = os.path.join(os.path.dirname(__file__), "assets", "alarm.wav")
+ALARM_SOUND_VOLUME = 0.5    # the alarm looping through Voyage's last seconds on the clock
+ALARM_TIME = 10.0           # seconds left on Voyage's clock when the alarm starts (it stops at zero)
 # The sled's engine: a synthesized hum whose pitch follows the speed, from a low idle while
 # standing still up to its highest at full boost on top cruising speed (SPEED_CAP x BOOST_MULT).
 ENGINE_IDLE_HZ = 73.106  # its pitch at a standstill, in Hz...

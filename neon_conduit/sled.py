@@ -82,6 +82,16 @@ SHIMMER_TINT = 0.6              # how far each face's colour goes towards its hu
 SHIMMER_ALPHA = 100             # hull opacity (0 .. 255)...
 SHIMMER_PULSE = 30              # ...give or take this much, pulsing
 SHIMMER_OUTLINE = 4             # width of the ship's outline, in pixels
+# While the alarm rings (the clock's last seconds in Voyage) the hull blinks red, in step with
+# the alarm sound: ALARM_BLINKS blinks to each ring, the first at the ring's loudest, each
+# swelling then fading, dark in between.
+ALARM_RED = (255, 30, 40)       # the colour the hull and its edges glow towards
+ALARM_TINT = 0.75               # how far they go towards it at a blink's brightest, 0 .. 1
+ALARM_LOOP = 1.707              # seconds in one loop of assets/alarm.wav (one ring)
+ALARM_PEAK = 0.45               # seconds into the loop the ring is at its loudest
+ALARM_BLINKS = 4                # blinks to each ring, evenly spaced
+ALARM_UP = 0.06                 # seconds a blink takes to brighten to its peak...
+ALARM_DOWN = 0.18               # ...and to fade out after it
 
 # ------------------------------------------------------------------ its moves
 COAST_TIME = 3.5                # once time is up, the engine off, it glides to a stop in this
@@ -270,6 +280,18 @@ def crash(game, keep_frac):
 
 
 # ------------------------------------------------------------------ its look
+def alarm_glow(game):
+    """How strongly the hull glows red now, 0 .. 1: blinking in step with the alarm's rings
+    (0 when it is not ringing)."""
+    if not game.alarm:
+        return 0.0
+    # Seconds since the last blink's peak (each blink starts ALARM_UP before it).
+    p = (game.alarm_t - ALARM_PEAK + ALARM_UP) % (ALARM_LOOP / ALARM_BLINKS) - ALARM_UP
+    if p < 0:
+        return 1.0 + p / ALARM_UP
+    return max(0.0, 1.0 - p / ALARM_DOWN)
+
+
 def draw(r, game):
     """The racer: the ship model, banked into the steering and hovering a little,
     projected vertex by vertex and painted far faces first."""
@@ -333,6 +355,7 @@ def draw(r, game):
     # Invincible: the hull shimmers, a rainbow rippling across its faces, and turns a
     # little see-through. It is painted on a layer of its own, then laid over the scene.
     shield = game.invincible > 0
+    red = ALARM_TINT * alarm_glow(game)
     hull = scr
     if shield:
         xs = [p[0] for p in scr_pts]
@@ -343,6 +366,8 @@ def draw(r, game):
         col, lit = MATERIALS.get(mat, DEFAULT)
         if mat == "glow":
             col = flame
+        elif red:                                           # the alarm's red glow, shaded too
+            col = mix(col, ALARM_RED, red)
         if lit:
             p0, p1, p2 = pts[idx[0]], pts[idx[1]], pts[idx[2]]
             u = (p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2])
@@ -376,4 +401,6 @@ def draw(r, game):
                 pygame.draw.line(scr, neon, scr_pts[i][:2], scr_pts[j][:2], SHIMMER_OUTLINE)
     for idx, mat in SHIP.lines:                              # neon edges, on top of it all
         col = neon if shield else MATERIALS.get(mat, DEFAULT)[0]
+        if red:
+            col = mix(col, ALARM_RED, red)
         pygame.draw.lines(scr, col, False, [scr_pts[i][:2] for i in idx], 3 if shield else 2)

@@ -10,7 +10,7 @@ from collections import namedtuple
 
 from . import difficulty, drones, sled
 from .audio import Silent
-from .config import (BASE_SPEED, CLOCK_MAX, GATE_SEGS, PAR_START, PAR_STEP, PAR_TOP, SPLIT_SHOW, BOOST_HW, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
+from .config import (ALARM_TIME, BASE_SPEED, CLOCK_MAX, GATE_SEGS, PAR_START, PAR_STEP, PAR_TOP, SPLIT_SHOW, BOOST_HW, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
                      DOOR_HEAR_NEAR, DOOR_OPEN_AT, DOOR_SLIDE, DRAW, BEAM_TIME, GUN_SPREAD, MUZZLE, LINE_TOL, PLAYER_D,
                      SEG, SPEED_CAP, START_TIME, VOYAGE_GATES,
                      DRONE_SPEED, RACE_MUSIC_DELAY, RACE_MUSIC_FADE, RING_AHEAD, RING_DRONES)
@@ -77,6 +77,7 @@ class Game:
         sled.reset(self)        # the sled's own state: theta, speed, boost... (see sled.py)
         self.time_left = self.course.start_time if self.course else START_TIME
         self.race_t = 0.0       # seconds since the start (a level's finishing time)
+        self.alarm_t = 0.0      # seconds the alarm has been ringing (0 when it is not)
         self.distance = 0.0     # world units travelled this race (skipping the tutorial adds none)
         self.level = 0
         self.beams = []
@@ -194,6 +195,14 @@ class Game:
         return not self.course and self.level >= VOYAGE_GATES
 
     @property
+    def alarm(self):
+        """True while the alarm rings: a Voyage race with the clock running and ALARM_TIME
+        seconds or less left on it, until it reaches zero (the sound in App, the sled
+        blinking red in sled.draw)."""
+        return (self.state == "play" and not self.course and not self.festive
+                and self.tutorial.clock and 0 < self.time_left <= ALARM_TIME)
+
+    @property
     def rush(self):
         return sled.rush(self)
 
@@ -256,6 +265,7 @@ class Game:
             self.gate_clock = self.time_left
         if self.tutorial.clock and not self.festive:   # held back by the tutorial, stopped for the
             self.time_left -= dt                          # victory lap
+        self.alarm_t = self.alarm_t + dt if self.alarm else 0.0
         if self.time_left <= 0 and self.state == "play":
             self.time_left = 0.0
             if not self.engine_off:             # time up: the engine cuts out, the music fades
