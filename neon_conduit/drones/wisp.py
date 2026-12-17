@@ -52,6 +52,18 @@ ROTOR_UP = 0.22                 # the rotors' height above the body's middle
 CENTRE_UP = 1.5                 # the body's middle above the surface (as other drones)
 PITCH = math.radians(35)        # it flies tilted forward, as quadcopters do: its top and rotors
                                 # turned towards the sled behind it
+# Its hover is never quite steady (on screen only: where it is hit and hits the sled does not
+# move). Each wobble is a blend of three sines at unrelated rates, each wisp its own, so it
+# never repeats in a way the eye catches.
+BOB = 0.14                      # it bobs up and down by up to this (world units)...
+DRIFT = 0.12                    # ...and drifts across and along by up to this...
+WOBBLE = math.radians(5)        # ...rocking (roll and pitch) by up to this...
+WOBBLE_RATE = 2.2               # ...the slowest of its sines this fast (radians a second; the
+                                # others 2.3 and 5.9 times faster: a shiver over a sway)
+BANK = 0.045                    # it leans into its swing, as a quadcopter tilts to fly sideways:
+                                # this many radians per unit a second it moves across...
+BANK_MAX = math.radians(28)     # ...at most this...
+BANK_EASE = 6.0                 # ...the lean following its speed this quickly (per second)
 RING_STEPS = 12                 # points round a rotor (fewer far off)
 PULSE = 4.0                     # the rotor lights pulse this fast (radians a second)
 DETAIL = 5                      # nearer than this many pixels' half-width, a plain orange shape
@@ -123,12 +135,43 @@ def _flicker(tick, ph, ra, rc, g):
     return int(GHOST_ALPHA[0] + (GHOST_ALPHA[1] - GHOST_ALPHA[0]) * (x - math.floor(x)))
 
 
+def _wobble(t, ph):
+    """An irregular wobble between about -1 and 1 at time t, for a wisp at phase ph."""
+    return (0.6 * math.sin(t + ph) + 0.3 * math.sin(2.3 * t + 1.7 * ph)
+            + 0.1 * math.sin(5.9 * t + 2.9 * ph))
+
+
+def _bank(r, o):
+    """How far the wisp leans into its swing (radians, > 0: its right side down), from how
+    fast it moves across, eased; kept in o between frames (it stays still in pause)."""
+    game = r.game
+    road = game.track.open[int(o["z"] // SEG)]
+    lat = lat_pos(o["a"], road)
+    dt = game.t - o.get("_bt", game.t)
+    if dt > 0:
+        moved = lat - o["_blat"]
+        if not road and abs(moved) > PERIMETER / 2:     # across the ceiling's seam
+            moved -= math.copysign(PERIMETER, moved)
+        speed = moved / dt if road == o["_broad"] else 0.0  # (road to tube: no measure)
+        goal = max(-BANK_MAX, min(BANK_MAX, BANK * speed))
+        o["_bank"] = o.get("_bank", 0.0) + (goal - o.get("_bank", 0.0)) * min(1.0, BANK_EASE * dt)
+    o["_bt"], o["_blat"], o["_broad"] = game.t, lat, road
+    return o.get("_bank", 0.0)
+
+
 def draw(r, o):
     """A little quadcopter, drawn in 3D round its middle (so it tilts with the wall it is
     over): the far rotors, the arms and body, the near rotors, then its camera ball and rotor lights.
     Far off, a plain orange shape."""
     z, a = o["z"], o["a"]
-    mid = r.proj(z, a, 0.0, CENTRE_UP, True)
+    # Its unsteady hover: bobbing, drifting and rocking, and leaning into its swing.
+    ph, tw = o.get("ph", 0.0), r.game.t * WOBBLE_RATE
+    up0 = CENTRE_UP + BOB * _wobble(tw, ph)
+    across0 = DRIFT * _wobble(tw * 0.8, ph + 2.0)
+    along0 = DRIFT * _wobble(tw * 0.7, ph + 4.0)
+    roll = _bank(r, o) + WOBBLE * _wobble(tw * 1.1, ph + 1.0)
+    pitch = PITCH + WOBBLE * _wobble(tw * 0.9, ph + 3.0)
+    mid = r.proj(z + along0, a, across0, up0, True)
     if not mid:
         return
     scr = r.screen
@@ -139,12 +182,15 @@ def draw(r, o):
         pygame.draw.polygon(scr, COL, ((x - s, y), (x, y - s * 0.45), (x + s, y), (x, y + s * 0.45)))
         return
 
-    cp, sp = math.cos(PITCH), math.sin(PITCH)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    cr, sr = math.cos(roll), math.sin(roll)
 
     def pt(along, across, up):
-        """A point of the drone, tilted forward (its far end down), on screen."""
+        """A point of the drone, rolled (its right side down for roll > 0) and tilted forward
+        (its far end down), on screen."""
+        across, up = across * cr + up * sr, up * cr - across * sr
         along, up = along * cp + up * sp, up * cp - along * sp
-        return r.proj(z + along, a, across, CENTRE_UP + up, True)
+        return r.proj(z + along0 + along, a, across0 + across, up0 + up, True)
 
     t = r.game.t + o.get("ph", 0.0)             # (each wisp at its own point of its pulse)
     beat = 0.5 + 0.5 * math.sin(t * PULSE)
