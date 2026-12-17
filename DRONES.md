@@ -52,7 +52,7 @@ in the open.
 |---|---|---|---|---|---|
 | **wisp** | 0 (most common) | a little orange quadcopter, tilted forward: four rotors in rings, each showing faint, flickering copies of its blades (turning slowly, as a camera catches a spinning rotor), a shiny black camera ball facing the sled (as a security camera's dome), vivid blue lights on its rotors; `HALF_W` 1.54, so it is hit, and hits the sled, a little further out than a 1-wide drone | flies forward slower than the sled, so it is met from the front; sways from side to side on the wall (on the random track, up to its level's widest swing, a share of the road's width or of the way round a tube, and fastest swing speed) | 1, straight | yes |
 | **stinger** | 1 | cyan dart with a trail | waits until the sled reaches it, then comes from behind a little way round the tube and overtakes; once 40 units ahead, cuts across onto the sled's line, turning round to face it, and slows down to be caught up with. Usually in packs (below) | 1, straight, from the moment it is in play (overtaking included) | only once it has gone past and cuts across |
-| **chain** | 2 | 3 self-driving freight wagons (dark cargo containers: chamfered edges, ribbed sides, neon magenta edges, a glowing sensor bar facing the sled) flying as a train, close one behind the other, rocking a little | flies straight forward on one line of the wall, no sway, slower than a wisp | 1 per pod, nearest first | yes, per pod |
+| **chain** | 2 | 3 self-driving freight wagons (dark cargo containers: chamfered edges, plain sides, neon magenta edges, a glowing sensor bar facing the sled) flying as a train, close one behind the other, rocking a little | flies straight forward on one line of the wall, no sway, slower than a wisp; through a door between a road and a tube it keeps to the road (the door's mouth), easing back to its line on the wall over `DOOR_EASE` once in | 1 per pod, nearest first | yes, per pod |
 | **warden** | 3 | dark hexagon, pulsing white rim, wide | creeps forward, swaying slowly over a strip of wall | can't be shot: sparks | yes, once; then harmless until left behind |
 | **hauler** | 4 | wide yellow wing, high up | comes from the front, then keeps just ahead of the sled, closing in at the same slow pace whatever the sled's speed; drops one mine | 1, aimed up (Down) | no: flies too high |
 | **mine** | dropped by haulers only | red spiked ball, blinking light | falls to the surface 50 units ahead of the sled and lies there | 1, straight | yes |
@@ -132,7 +132,9 @@ The random track never places a mine on its own.
 
 1. A module in `neon_conduit/drones/` with the interface described in `drones/__init__.py`:
    `UNLOCK`, `ARMOURED`, `setup`, `move`, `harmless`, `hit`, `draw`, and the optional
-   `shootable`, `height`, `HALF_W`, `FLYING`, `SHADOW` / `shadow`, and `PACKS`,
+   `shootable`, `height`, `HALF_W`, `FLYING`, `SHADOW` / `shadow`, `pieces` (a drone long or
+   in several parts, each drawn in its own segment so nearer walls and bulkheads hide it
+   right, as the chain's wagons), and `PACKS`,
    `MAIN_PACK`, `ALT_PACK`, `ALT_ODDS`, `pack_size`, `pack` (and `size_for`, `EXTRAS`, `COUNTS` / `count_max` and `rate`, for its difficulty levels) if it comes in packs. Its tunable numbers are
    named constants at the top, each with a comment giving its meaning and unit.
 2. Register it in `TYPES` and add its line to the list in that module's docstring (the

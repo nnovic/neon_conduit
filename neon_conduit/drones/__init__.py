@@ -29,6 +29,12 @@
                    (Renderer.shadow). A round one, a wisp's size, if not given
     shadow(r, o)   (optional) draws its shadow itself instead (several parts, or none for
                    now), with r.shadow; drawn just before draw(r, o)
+    pieces(o, game)  (optional) for a drone long or in several parts (a chain's wagons): a
+                   list of (z, piece), each piece drawn on its own, in the segment of its
+                   z (its nearest point), so the walls and bulkheads nearer than it hide it
+                   right; draw(r, o, piece) and shadow(r, o, piece) then draw one piece.
+                   Listed farthest first: pieces in the same segment are drawn in that order
+                   One piece, at o["z"], if not given
     PACKS          (optional) the patterns it comes in: {name: what the player sees}, the
                    first one "single" (one drone alone). Only "single" if not given
     MAIN_PACK, ALT_PACK, ALT_ODDS
@@ -187,15 +193,25 @@ def armoured(o):
 ROUND = disc(0.9)               # the shadow of a drone that gives none: a wisp's
 
 
-def shadow(r, o):
-    """Drone o's shadow on the surface under it (see SHADOW and shadow in the list above)."""
+def shadow(r, o, piece=None):
+    """Drone o's shadow on the surface under it (see SHADOW and shadow in the list above);
+    only piece's, for a drone in pieces."""
     m = kind(o)
     f = getattr(m, "shadow", None)
     if f:
-        f(r, o)
+        f(r, o) if piece is None else f(r, o, piece)
     else:
         r.shadow(o["z"], o["a"], getattr(m, "SHADOW", ROUND))
 
 
-def draw(r, o):
-    kind(o).draw(r, o)
+def pieces(o, game):
+    """(z, piece) for each part of drone o drawn on its own (see pieces in the list above)."""
+    f = getattr(kind(o), "pieces", None)
+    return f(o, game) if f else [(o["z"], None)]
+
+
+def draw(r, o, piece=None):
+    if piece is None:
+        kind(o).draw(r, o)
+    else:
+        kind(o).draw(r, o, piece)

@@ -17,22 +17,22 @@ GAP = 4.5                       # ...this far apart along the track, middle to m
 SPEED = 0.8 * DRONE_SPEED       # flying forward a little slower than a wisp (share of top speed)
 # (its shadow: SHADOW below, the wagon's footprint)
 # Its look: each pod a self-driving freight wagon, a plain cargo container: a dark box with
-# chamfered edges, ribbed sides, neon magenta edges, and a glowing sensor bar on the end
+# chamfered edges, plain sides, neon magenta edges, and a glowing sensor bar on the end
 # facing the sled. They fly as the wagons of a train, rocking a little. Sizes in world units; "along" the track (+ ahead),
 # "across" it, "up" off the surface, from the wagon's middle.
 CENTRE_UP = 1.5                 # a wagon's middle above the surface
 # Its shape, level by level from the floor up: (half-length along, half-width across, height
 # from the middle): a box, its edges chamfered top and bottom.
-WAGON = ((1.63, 0.68, -0.98), (1.82, 0.86, -0.72), (1.82, 0.86, 0.65), (1.63, 0.68, 0.91))
+WAGON = ((1.87, 0.78, -1.13), (2.09, 0.99, -0.83), (2.09, 0.99, 0.75), (1.87, 0.78, 1.05))
 SHADOW = ((WAGON[1][0], -WAGON[1][1]), (WAGON[1][0], WAGON[1][1]),    # each wagon's shadow:
           (-WAGON[1][0], WAGON[1][1]), (-WAGON[1][0], -WAGON[1][1]))  # its footprint
-BODY_BAND = 1                   # the band (between two levels) that is its body, ribbed
-RIBS = 7                        # ribs down each long side...
-END_RIBS = 3                    # ...and down its far end
+BODY_BAND = 1                   # the band (between two levels) that is its body
+DOOR_EASE = 15.0                # in a tube, this far from a road a wagon is back on its own
+                                # line on the wall (world units; nearer, within the door's mouth)
 ROCK = math.radians(3)          # each wagon rocks side to side round its middle up to this...
 ROCK_RATE = 1.8                 # ...this fast (radians a second), each a little behind the last
 BODY = (48, 38, 64)             # its dark body...
-LIT = (78, 64, 100)             # ...its top and upper chamfers, lit from above, and its ribs...
+LIT = (78, 64, 100)             # ...its top and upper chamfers, lit from above...
 UNDER = (30, 24, 42)            # ...its lower chamfers and floor
 EDGE = (255, 60, 200)           # its neon magenta edges
 SENSOR = (255, 235, 250)        # the sensor bar on the end facing the sled, white-hot...
@@ -50,17 +50,36 @@ def setup(o, rng):
 
 
 def pods(o, game):
-    """(index, z, angle) of each pod left, nearest first; kept on an open section's floor."""
+    """(index, z, angle) of each pod left, nearest first. A wagon on a road, or reaching
+    one, is kept on its floor; in a tube near a road (going through the door between them)
+    it stays within the door's mouth, easing out to its own line on the wall over DOOR_EASE
+    once in."""
     tr = game.track
+    half = WAGON[1][0]
     out = []
     for i in o["pods"]:
         z = o["zb"] + i * GAP
         a = o["a0"]
-        if tr.open[int(z // SEG)]:
-            lim = floor_limit(1.0, tr.hw_at(z))
-            a = max(-lim, min(lim, a))
+        # The nearest road: how far the wagon is from it (0: on it, in part), and its width.
+        near, hw = None, None
+        for si in range(int((z - half - DOOR_EASE) // SEG), int((z + half + DOOR_EASE) // SEG) + 1):
+            if 0 <= si < len(tr.open) and tr.open[si]:
+                d = max(0.0, si * SEG - (z + half), (z - half) - (si + 1) * SEG)
+                if near is None or d < near:
+                    near, hw = d, tr.hw_at((si + 0.5) * SEG)
+        if near is not None:
+            lim = floor_limit(1.0, hw)
+            kept = max(-lim, min(lim, a))
+            f = min(1.0, near / DOOR_EASE)
+            a = kept + (a - kept) * f * f * (3 - 2 * f)      # eased in and out
         out.append((i, z, a))
     return out
+
+
+def pieces(o, game):
+    """Each wagon drawn on its own, in the segment of its near end (see drones.pieces);
+    farthest first, so that of two wagons in one segment the nearer is drawn on top."""
+    return [(z - WAGON[1][0], i) for i, z, a in reversed(pods(o, game))]
 
 
 def move(o, game, dt, pz):
@@ -88,9 +107,10 @@ def hit(o):
     return not o["pods"]
 
 
-def shadow(r, o):
-    for _, z, a in pods(o, r.game):
-        r.shadow(z, a, SHADOW)
+def shadow(r, o, piece=None):
+    for i, z, a in pods(o, r.game):
+        if piece is None or i == piece:
+            r.shadow(z, a, SHADOW)
 
 
 _glows = {}                     # sensor bar glows by radius in pixels, made once each
@@ -174,14 +194,7 @@ def _wagon(r, scr, z, a, i, t):
             hi = [c[3][j] + (c[2][j] - c[3][j]) * u for j in range(3)]
             return pt(*[lo[j] + (hi[j] - lo[j]) * v for j in range(3)])
 
-        if band == BODY_BAND and what != "near":          # its ribs
-            n = RIBS if what == "side" else END_RIBS
-            for k in range(n):
-                u = (k + 1) / (n + 1)
-                p0, p1 = at(u, 0.04), at(u, 0.96)
-                if p0 and p1:
-                    pygame.draw.line(scr, LIT, p0[:2], p1[:2], max(1, edge * 2))
-        elif band == BODY_BAND:                           # the sensor bar, facing the sled
+        if band == BODY_BAND and what == "near":          # the sensor bar, facing the sled
             u0, u1, v0, v1 = SENSOR_BAR
             sensor = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]
         pygame.draw.polygon(scr, EDGE if what != "far" else (120, 30, 95), q, edge)
@@ -195,9 +208,11 @@ def _wagon(r, scr, z, a, i, t):
         pygame.draw.polygon(scr, mix(SENSOR_GLOW, SENSOR, 0.6 + 0.4 * beat), [p[:2] for p in sensor])
 
 
-def draw(r, o):
-    """The wagons, far to near."""
+def draw(r, o, piece=None):
+    """The wagons, far to near; only wagon piece if given (the race draws each in its own
+    segment, see pieces)."""
     scr, t = r.screen, r.game.t
     left = {i: (z, a) for i, z, a in pods(o, r.game)}
     for i in sorted(left, reverse=True):
-        _wagon(r, scr, left[i][0], left[i][1], i, t)
+        if piece is None or i == piece:
+            _wagon(r, scr, left[i][0], left[i][1], i, t)

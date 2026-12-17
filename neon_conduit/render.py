@@ -191,14 +191,18 @@ class Renderer:
         buckets = {}
         far_z = (base + DRAW) * SEG
         for o in tr.objects:
-            if o["z"] < far_z:
+            if o.get("kind") == "drone":
+                for z, piece in drones.pieces(o, game):     # (a chain: each wagon on its own)
+                    if z < far_z:
+                        buckets.setdefault(int(z // SEG), []).append((o, piece))
+            elif o["z"] < far_z:
                 si = int(o["z"] // SEG)
                 if o.get("kind") == "boost":
                     si = max(base, si)          # a pad half behind the camera: draw what is left
-                buckets.setdefault(si, []).append(o)
+                buckets.setdefault(si, []).append((o, None))
         for e in game.effects:
             if "follow" not in e:                   # bursts riding on the sled are drawn with it
-                buckets.setdefault(int(e["z"] // SEG), []).append(e)
+                buckets.setdefault(int(e["z"] // SEG), []).append((e, None))
 
         # Past the door at the end of an outdoor run, the tube is only seen from inside,
         # through the door's mouth: it is painted on a layer, cut to the mouth.
@@ -221,8 +225,8 @@ class Renderer:
                 if config.DEVELOPER_MODE and tr.bend(si) > 0.25:
                     self._fast_line(tr, si, fog)
                 self._hint_stars(tr, si)
-            for o in buckets.get(si, ()):
-                self._object(o)
+            for o, piece in buckets.get(si, ()):
+                self._object(o, piece)
             if i == gate and inside:
                 self._inside_end(inside)
             if tr.is_door(si) and (i - frac) * SEG > NEAR:
@@ -480,7 +484,7 @@ class Renderer:
             pygame.draw.polygon(self.screen, col, [p[:2] for p in q])
 
     # ------------------------------------------------------------ objects
-    def _object(self, o):
+    def _object(self, o, piece=None):
         scr, proj = self.screen, self.proj
         kind = o.get("kind")
         z = o["z"]
@@ -499,8 +503,8 @@ class Renderer:
                 if tip and l and r_:
                     pygame.draw.polygon(scr, (10, 60, 30), (tip[:2], l[:2], r_[:2]))
         elif kind == "drone":
-            drones.shadow(self, o)
-            drones.draw(self, o)
+            drones.shadow(self, o, piece)
+            drones.draw(self, o, piece)
         elif kind == "gate":
             tr = self.game.track
             if tr.open[int(z // SEG)]:
