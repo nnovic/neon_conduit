@@ -185,7 +185,7 @@ python3 edit_drones.py
 Sets how the drones come on the random track: every drone it brings (all but the mine,
 which only haulers drop). Each drone has as
 many difficulty levels as you like, Level 1, Level 2...; when each comes in a Voyage is
-planned in the Voyage planner (below). Wisps, chains, wardens and haulers come alone for
+planned in the Voyage planner (below). Wisps, wardens and haulers come alone for
 now. A wisp level sets how widely and how fast its wisps may swing: Swing, the widest, in
 percent of the width (of the road, between its kerbs, outdoors; of the whole way round in a
 tube; 0 % flies a straight line, 100 % from one kerb to the other, or all the way round), and
@@ -193,7 +193,10 @@ Swing speed, the most swings a minute; each wisp draws its own up to those. A ch
 sets its Pods, how many wagons the chain has (1 to 8; 3 in a level that doesn't say), and its
 Max angle, how high up a tube's wall the chain may ride, either side, 0° to 90° in steps of
 5° (90° in a level that doesn't say: the lower half of the tube; 0°: along the bottom); on
-a road it has no effect, the chain goes anywhere across it. Wardens
+a road it has no effect, the chain goes anywhere across it. A chain comes as a train
+(main pattern) or as a train that scatters (alternate): met coupled, it uncouples a little
+ahead of the sled, its wagons fanning out to lines of their own and flying on apart; a chain
+level sets the scatter's chance, 0 to 100 % (0 % in a level that doesn't say). Wardens
 and haulers have nothing to set. Each drone that comes in packs has one main
 pattern and one alternate: for stingers, a ring overtaking all at once (main) or one after the
 other (alternate). A stinger level sets the alternate's chance, 0 to 100 % (else the main

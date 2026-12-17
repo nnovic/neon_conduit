@@ -30,7 +30,8 @@ at random, as the endless track does. A door closes every outdoor run as the tub
 
 Objects sit at segment `seg` from the start, at wall angle `angle` (radians: 0 the
 middle of the floor, +/- pi the ceiling). Their kinds, with their own settings (numbers, or
-named choices such as a stinger's `pack`: single, ring or ring in turn), are listed
+named choices such as a stinger's `pack`: single, ring or ring in turn; a chain's: single,
+train or scatter), are listed
 in OBJECT_KINDS: a new kind of obstacle is an entry there, plus what it does in
 Game._objects and how it looks in Renderer._object.
 
@@ -78,9 +79,10 @@ OBJECT_KINDS = {
         "speed": (DRONE_SPEED, 0.0, 1.0, 0.1),   # flying forward, as a fraction of top speed
     }),
     # Three linked pods in a line, flying straight forward, one shot each (drones/chain.py).
+    # `pack`: alone (a train), or the pattern it comes in (a train, or one that scatters).
     "chain": ObjectKind("Chain", "c", (255, 60, 200), settings={
         "speed": (0.4, 0.0, 1.0, 0.1),
-    }, length=12.0),
+    }, length=12.0, choices={"pack": drones.packs("chain")}),
     # Can't be shot down: steer round it, or boost through it (drones/warden.py).
     "warden": ObjectKind("Warden", "w", (235, 240, 255), settings={
         "sway": (0.6, 0.0, 1.5, 0.1),
@@ -338,7 +340,13 @@ class CourseTrack(Track):
                      "w": o["rate"], "ph": random.Random(i).uniform(0, 2 * math.pi),
                      "v": o["speed"]}]
         if kind == "chain":
-            return [drones.new("chain", z, random.Random(i), a0=o["angle"], v=o["speed"])]
+            # On its own angle: a scattering train's wagons fan out from it (and across a
+            # road from as near it as the road goes).
+            out = drones.spawn("chain", z, random.Random(i), o.get("pack", "single"))
+            for c in out:
+                c.pop("across", None)
+                c.update(a0=o["angle"], v=o["speed"])
+            return out
         if kind == "warden":
             return [drones.new("warden", z, random.Random(i), a0=o["angle"], amp=o["sway"],
                                w=o["rate"], v=o["speed"])]

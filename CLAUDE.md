@@ -126,7 +126,10 @@ These were settled with the user; don't change them without asking.
   a level's `gap` places from the sled's line, either side, 1 to half the ring, 0: none) and stingers may be suicidal (red, homing in on the sled once turned round,
   at most `HOME_RATE`, slower than the sled swerves)) and **chain** (3 linked pods in a
   line, flying straight forward on one line of the wall, no sway; 1 shot each, nearest
-  first), **warden** (can't be shot: shots spark off it; dodge it, or boost through it
+  first; or, its alternate pattern, a train that scatters: met coupled, it uncouples about
+  1.6 s before the sled would reach it, its wagons fanning out to lines of their own (spread
+  within its max angle, or across a road), noses turned into the swerve, settled 0.9 s
+  before the sled comes; each wagon then a drone of its own), **warden** (can't be shot: shots spark off it; dodge it, or boost through it
   unharmed; it stays, harmless once met) and **hauler** (flies high over the sled's lane:
   aim up with the Down key, 1 shot; keeps ahead and drops a single **mine**, close to the
   sled (50 units ahead), 1 shot, that crashes the sled; it matches the sled's speed so it
@@ -135,7 +138,8 @@ These were settled with the user; don't change them without asking.
 ### Drone difficulty
 - On the random track (Voyage), packs follow each drone kind's difficulty levels, saved in
   `neon_conduit/difficulty.json` (difficulty.py). Every kind the random track brings has
-  them; only stingers have packs so far, the others' levels are a lone drone (with the
+  them; only stingers and chains have patterns so far (a chain's levels have no spacing:
+  its pack is its wagons), the others' levels are a lone drone (with the
   kind's extras: a wisp's swing and swing speed; a chain's number of pods, 1 to 8, and its max angle,
   how high up a tube's wall its line may be, 0-90° (0°: along the bottom; on roads it
   has no effect, a chain goes anywhere across);

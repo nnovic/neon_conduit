@@ -1,14 +1,21 @@
 """The chain: three pods (self-driving freight wagons, as a train) in a line along the track,
 flying straight forward on one line of the wall (slower than the sled, so it is met from the
 front): in a tube, no higher up the wall than its difficulty level's max angle (90 degrees:
-the lower half of the tube; 0: along the bottom); on a road, anywhere across it. Each shot pops the nearest pod: it takes three to down it all. A pod popped by
+the lower half of the tube; 0: along the bottom); on a road, anywhere across it.
+
+It comes in two patterns (PACKS): a train (its wagons coupled), or a train that scatters:
+met coupled, it uncouples a little ahead of the sled, its wagons fanning out, each turning
+its nose into its swerve, to lines of their own spread evenly within the same limits, then
+flying straight on. A scattering train is a pack of one-wagon chains, so that once apart
+each wagon is shot, crashed into and downed on its own line. Each shot pops the nearest pod: it takes three to down it all. A pod popped by
 crashing into it costs speed, like any drone; a boosting sled rams through them."""
 import math
+import random
 
 import pygame
 
 from ..config import CRASH_BACK, DRONE_SPEED, SEG
-from ..geometry import floor_limit
+from ..geometry import floor_limit, lat_pos
 from ..palette import mix
 
 ARMOURED = False                # shots down it
@@ -46,6 +53,21 @@ SENSOR_GLOW = (200, 60, 150)    # ...in a glow added to what is behind...
 SENSOR_PULSE = 5.0              # ...throbbing this fast (radians a second)
 DETAIL = 5                      # a wagon smaller than this many pixels: a plain block
 
+# Packs: its patterns, and what the player sees of each
+PACKS = {"single": "one chain alone, its wagons coupled",
+         "train": "its wagons coupled, as a train",
+         "scatter": "a train that uncouples ahead, its wagons fanning out"}
+MAIN_PACK = "train"             # the pattern a chain comes in...
+ALT_PACK = "scatter"            # ...unless it comes in this one, with a level's chance...
+ALT_ODDS = 0                    # ...or this one, in percent, where no level says
+SPLIT_LEAD = 1.6                # a scattering train uncouples when the sled would reach it in
+                                # this many seconds, at the speeds they both go...
+SPLIT_TIME = 0.7                # ...its wagons fanning out over this many seconds (so they are
+                                # on their own lines well before the sled comes)...
+SPLIT_SPREAD = 0.7              # ...the room between them growing by this share of GAP...
+YAW_MAX = math.radians(35)      # ...each turning its nose into its swerve, at most this much...
+YAW_EASE = 10.0                 # ...easing to it this fast (fraction of the way a second)
+
 
 
 # Difficulty levels (difficulty.py, edit_drones.py): how many wagons the chain has, and how
@@ -72,6 +94,37 @@ def single(rng, pods=PODS, max_angle=MAX_ANGLE):
             "a0": across * math.radians(max(0, min(ANGLE_TOP, max_angle)))}
 
 
+def pack_size(pattern, gate):
+    """A chain is one pack, whatever its pattern (its wagons are its pods)."""
+    return 1
+
+
+def pack(pattern, size, rng=None, pods=PODS, max_angle=MAX_ANGLE):
+    """A chain in that pattern (size: unused): a train, one chain (as single); or a train
+    that scatters, one chain a wagon, coupled at first (one behind the other on one line),
+    each with the line it fans out to: `fan` in a tube, `fan_across` on a road, spread evenly
+    within the level's max angle or across the road, shuffled so they go every way."""
+    rng = rng or random.Random()
+    one = single(rng, pods, max_angle)
+    if pattern != "scatter":
+        return [one]
+    n = len(one["pods"])
+    top = math.radians(max(0, min(ANGLE_TOP, max_angle)))
+    places = list(range(n))
+    rng.shuffle(places)
+    return [{"pods": [k], "a0": one["a0"], "across": one["across"], "split": 0.0,
+             "fan": top * (2 * (places[k] + 0.5) / n - 1), "fan_across": 2 * (places[k] + 0.5) / n - 1}
+            for k in range(n)]
+
+
+def describe(pack):
+    """What a chain pack is, in words (the drone editor's preview)."""
+    n = sum(len(o["pods"]) for o in pack)
+    if "fan" in pack[0]:
+        return "%d wagons, scattering ahead" % n
+    return "a train of %d wagon%s" % (n, "s" if n > 1 else "")
+
+
 def setup(o, rng):
     # cur: the nearest pod, kept by move; the first until then (a beam can reach a chain
     # the frame it is made, before it has moved). Without `across` (a chain placed by hand
@@ -88,9 +141,12 @@ def pods(o, game):
     tr = game.track
     half = WAGON[1][0]
     out = []
+    apart = _ease(o.get("split", 0.0))         # a scattering wagon: how far it has fanned out
     for i in o["pods"]:
-        z = o["zb"] + i * GAP
+        z = o["zb"] + i * GAP * (1 + SPLIT_SPREAD * apart)
         a = o["a0"]
+        if "fan" in o:
+            a += (o["fan"] - a) * apart
         # The nearest road: how far the wagon is from it (0: on it, in part), and its width.
         near, hw = None, None
         for si in range(int((z - half - DOOR_EASE) // SEG), int((z + half + DOOR_EASE) // SEG) + 1):
@@ -100,10 +156,12 @@ def pods(o, game):
                     near, hw = d, tr.hw_at((si + 0.5) * SEG)
         if near is not None:
             lim = floor_limit(1.0, hw)
-            if "across" in o:                   # its place across the road, evenly spread
+            if "across" in o:                   # its place across the road, evenly spread...
                 kept = math.atan(o["across"] * math.tan(lim))
-            else:
-                kept = max(-lim, min(lim, a))
+            else:                               # ...or as near its angle as the road goes
+                kept = max(-lim, min(lim, o["a0"]))
+            if "fan" in o:                      # a scattering wagon, fanning out across it
+                kept += (math.atan(o["fan_across"] * math.tan(lim)) - kept) * apart
             f = min(1.0, near / DOOR_EASE)
             a = kept + (a - kept) * f * f * (3 - 2 * f)      # eased in and out
         out.append((i, z, a))
@@ -116,9 +174,32 @@ def pieces(o, game):
     return [(z - WAGON[1][0], i) for i, z, a in reversed(pods(o, game))]
 
 
+def _ease(k):
+    """0 to 1 as k goes from 0 to 1, slow at both ends."""
+    k = max(0.0, min(1.0, k))
+    return k * k * (3 - 2 * k)
+
+
+def _lat(game, z, a):
+    """How far across the surface angle a is at depth z (world units)."""
+    return lat_pos(a, game.track.open[int(z // SEG)])
+
+
 def move(o, game, dt, pz):
+    before = pods(o, game) if "fan" in o else None
     if o["zb"] - pz < 320:
         o["zb"] += o["v"] * game.max_speed * dt
+    if before and o["split"] < 1.0:
+        # A scattering wagon: uncoupled once the sled is SPLIT_LEAD seconds away, fanning out
+        # over SPLIT_TIME, its nose turned into its swerve.
+        closing = max(1.0, game.speed - o["v"] * game.max_speed)
+        if o["zb"] - pz < SPLIT_LEAD * closing:
+            o["split"] = min(1.0, o["split"] + dt / SPLIT_TIME)
+    if before:
+        (_, z0, a0), (_, z1, a1) = before[0], pods(o, game)[0]
+        side = _lat(game, z1, a1) - _lat(game, z0, a0)
+        yaw = max(-YAW_MAX, min(YAW_MAX, math.atan2(side, max(1e-6, z1 - z0))))
+        o["yaw"] = o.get("yaw", 0.0) + (yaw - o.get("yaw", 0.0)) * min(1.0, YAW_EASE * dt)
     # The pod the shots and the crash test go by: the nearest not yet passed (the last one
     # once all are, until it is left behind).
     left = pods(o, game)
@@ -141,10 +222,17 @@ def hit(o):
     return not o["pods"]
 
 
+def _turn(along, across, yaw):
+    """Point (along the track, across it) of a wagon turned by yaw (nose towards +across)."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    return along * c - across * s, along * s + across * c
+
+
 def shadow(r, o, piece=None):
+    yaw = o.get("yaw", 0.0)
     for i, z, a in pods(o, r.game):
         if piece is None or i == piece:
-            r.shadow(z, a, SHADOW)
+            r.shadow(z, a, [_turn(along, across, yaw) for along, across in SHADOW] if yaw else SHADOW)
 
 
 _glows = {}                     # sensor bar glows by radius in pixels, made once each
@@ -184,8 +272,8 @@ _FACES += [((0, 1, 3, 2), "floor", -1), ((_hi + 0, _hi + 1, _hi + 3, _hi + 2), "
 FACING = -1                     # the sign of a face's winding on screen when it faces the camera
 
 
-def _wagon(r, scr, z, a, i, t):
-    """One wagon, rocking a little."""
+def _wagon(r, scr, z, a, i, t, yaw=0.0):
+    """One wagon, rocking a little, its nose turned by yaw (towards +across)."""
     mid = r.proj(z, a, 0.0, CENTRE_UP, True)
     if not mid:
         return
@@ -199,8 +287,10 @@ def _wagon(r, scr, z, a, i, t):
     cr, sr = math.cos(roll), math.sin(roll)
 
     def pt(along, across, up):
-        """A point of the wagon, rocked round its middle, on screen."""
+        """A point of the wagon, rocked round its middle and turned, on screen."""
         across, up = across * cr - up * sr, across * sr + up * cr
+        if yaw:
+            along, across = _turn(along, across, yaw)
         return r.proj(z + along, a, across, CENTRE_UP + up, True)
 
     local = _corners()
@@ -249,4 +339,4 @@ def draw(r, o, piece=None):
     left = {i: (z, a) for i, z, a in pods(o, r.game)}
     for i in sorted(left, reverse=True):
         if piece is None or i == piece:
-            _wagon(r, scr, left[i][0], left[i][1], i, t)
+            _wagon(r, scr, left[i][0], left[i][1], i, t, o.get("yaw", 0.0))

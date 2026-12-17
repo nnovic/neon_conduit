@@ -46,6 +46,8 @@
     pack_size(pattern, gate)
                    (optional) how many drones in a pack of that pattern, gate: the gates
                    passed so far (0 in a level), when no difficulty level says
+    describe(pack) (optional) what a pack (its drones, as made) is, in words, for the drone
+                   editor's preview; the stinger's ring words if not given
     rate(pattern, size, **extras)
                    (optional) how hard such a pack is (no unit, only compared): the drone
                    editor's difficulty rating
@@ -56,8 +58,10 @@
                    (optional) the EXTRAS that are numbers, from 0 to count_max for a pack
                    of that size (in a tube)
     size_for(spacing, track=None, z=0)
-                   (with difficulty levels) how many drones a pack has with `spacing`
-                   metres between them, placed at depth z of track (None: in a tube)
+                   (optional) for packs sized by their levels' spacing: how many drones
+                   a pack has with `spacing` metres between them, placed at depth z of
+                   track (None: in a tube). Without it a level has no spacing (a chain's
+                   packs are its wagons), only its alternate pattern's chance, if PACKS
     single(rng, **extras)
                    (optional) for a kind that comes alone but has EXTRAS: the settings for
                    new() of a lone drone at a difficulty level (extras as pack() has them)
@@ -79,7 +83,7 @@ wisp). Beams and crashes are the same for all (Game._shoot, Game._objects).
     wisp     met from the front, swaying on the wall: the basic drone
     stinger  comes from behind, overtakes the sled (no crash, but it can be shot), then
              cuts across its way
-    chain    three pods in a line, flying straight forward: each shot pops the nearest one
+    chain    pods in a line flying straight forward, or scattering: a shot pops the nearest
     warden   can't be shot down: steer round it, or boost through it
     hauler   flies high (aim up to hit it), keeps ahead of the sled and drops mines
     mine     dropped by a hauler: lies on the surface, one shot

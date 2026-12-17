@@ -67,6 +67,12 @@ def spaced(m):
     return hasattr(m, "size_for")
 
 
+def patterned(m):
+    """True if levels of drone module m have a pattern to pick (a main and an alternate):
+    all that come in packs, spaced or not (a chain: a train, or one that scatters)."""
+    return hasattr(m, "MAIN_PACK")
+
+
 def default_level(name):
     """A level for drone kind name: its alternate pattern as often as ALT_ODDS says, spaced
     as its module sizes packs without levels (in a tube); a lone drone for a kind without
@@ -75,7 +81,7 @@ def default_level(name):
     m = drones.TYPES[name]
     ex = {e: extra_default(m, e) for e in getattr(m, "EXTRAS", {})}
     if not spaced(m):
-        return ex
+        return {"alternate": m.ALT_ODDS, **ex} if patterned(m) else ex
     return {"alternate": m.ALT_ODDS, "spacing": spacing_of(m.pack_size(m.MAIN_PACK, 0)), **ex}
 
 
@@ -143,9 +149,12 @@ def clean_level(name, lv):
     its one pattern; 0 % for a pattern no longer the kind's) and the main one's settings."""
     from . import drones
     m = drones.TYPES[name]
-    if not spaced(m):                               # a lone drone: its extras, if any
-        return {e: max(extra_min(m, e), min(extra_max(m, e, {}), int(lv.get(e, extra_default(m, e)))))
-                for e in getattr(m, "EXTRAS", {})}
+    if not spaced(m):                               # a lone drone: its extras, if any...
+        out = {e: max(extra_min(m, e), min(extra_max(m, e, {}), int(lv.get(e, extra_default(m, e)))))
+               for e in getattr(m, "EXTRAS", {})}
+        if patterned(m):                            # ...and its alternate pattern's chance
+            out = {"alternate": max(0, min(100, int(lv.get("alternate", m.ALT_ODDS)))), **out}
+        return out
     main, alt = m.MAIN_PACK, m.ALT_PACK
     p = lv
     if "alternate" in lv:
@@ -342,11 +351,11 @@ def summary(name, lv):
     alternate's chance, "ring, 30 % ring in turn"), spacing and extras."""
     from . import drones
     m = drones.TYPES[name]
-    if spaced(m):
+    if patterned(m):
         alt = lv["alternate"]
         pats = m.MAIN_PACK if alt == 0 else m.ALT_PACK if alt == 100 else \
             "%s, %d %% %s" % (m.MAIN_PACK, alt, m.ALT_PACK)
-        parts = ["%s, %d m" % (pats, lv["spacing"])]
+        parts = ["%s, %d m" % (pats, lv["spacing"])] if spaced(m) else [pats]
     else:
         parts = ["alone"]
     parts += [("%s %d" if counted(m, k) else "%s %d%%") % (k.replace("_", " "), v)

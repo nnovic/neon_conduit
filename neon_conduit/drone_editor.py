@@ -344,10 +344,11 @@ class DroneEditor:
                 self.new_pack()                     # show it straight away (a wisp's swing...)
             return put
 
-        if difficulty.spaced(m):                    # packs: their patterns and spacing
+        if difficulty.patterned(m):                 # packs: their patterns...
             # The alternate pattern's chance (else the main one), apart from the settings below.
             out.append(Stepper(m.ALT_PACK.capitalize(), lambda: lv["alternate"], chance, 0, 100, 5,
                                fmt="%d %%", note="chance, else %s" % m.MAIN_PACK))
+        if difficulty.spaced(m):                    # ...and spacing
             out.append(Stepper("Spacing", lambda: lv["spacing"], space, *difficulty.SPACING, fmt="%d m",
                                note=self.sizes(m, lv)))
         for name, blurb in getattr(m, "EXTRAS", {}).items():
@@ -369,7 +370,7 @@ class DroneEditor:
         for k, st in enumerate(rows):
             st.place(LEVELS_X + 16, y, LEVELS_X + 132)
             # (a pack's alternate chance apart from the rest)
-            y += ROW_H + (8 if k == 0 and difficulty.spaced(drones.TYPES[self.kind_name]) else 0)
+            y += ROW_H + (8 if k == 0 and difficulty.patterned(drones.TYPES[self.kind_name]) else 0)
         return rows
 
     # ----------------------------------------------------------- the file
@@ -428,9 +429,13 @@ class DroneEditor:
         self.caption = self.describe(self.pack)
 
     def describe(self, pack):
-        """What a pack is, in words: its pattern, size, gap, suicidal drones."""
+        """What a pack is, in words: its pattern, size, gap, suicidal drones (or as the kind's
+        own describe() says)."""
         if not pack:
             return ""
+        own = getattr(drones.TYPES[self.kind_name], "describe", None)
+        if own:
+            return own(pack)
         o = pack[0]
         if o.get("slot") is None:
             return "one %s alone" % self.kind_name

@@ -78,11 +78,16 @@ at cruising speed, and a run is 425.
 | **stinger** | single | one stinger alone (hand-made levels and the drone viewer only) | never |
 | | ring | a number of stingers (see below) evenly round the tube, one on the sled's line (as it was when the pack set off), overtaking all at once; each keeps its place in the ring instead of cutting across, turns round there to face the sled and slows down: a ring to shoot or slip between. On an outdoor run they spread across the floor instead | main |
 | | ring in turn | the same ring, the stingers setting off one after the other, 0.4 s apart, going round the ring | alternate |
+| **chain** | single | one chain alone, its wagons coupled (hand-made levels and the drone viewer only) | never |
+| | train | the same: its wagons coupled, one behind the other on one line | main |
+| | scatter | a train that, met coupled, uncouples when the sled would reach it in `SPLIT_LEAD` (1.6 s), its wagons fanning out over `SPLIT_TIME` (0.7 s) to lines of their own, spread evenly within its level's max angle (across a road: over its whole width), shuffled, each turning its nose into its swerve, the room between them growing; settled 0.9 s before the sled comes, then flying straight on. Each wagon is a one-wagon chain, shot or crashed into on its own line | alternate |
 
 On the random track, packs follow the kind's **difficulty levels** (`edit_drones.py`,
 saved in `difficulty.json`, read by `difficulty.py`): each level sets the **chance of the
 alternate pattern**, 0 to 100 % (else the main one comes), and, shared by both patterns, its
 **spacing**, the metres between neighbours, plus the kind's `EXTRAS`, given to its `pack()`.
+A kind without `size_for` (the chain: its pack is its wagons) has no spacing, only the
+alternate's chance and its extras.
 Its difficulty rating is the kind's `rate()` for each pattern, averaged by their chances. The spacing, not a number of drones, so a pack
 suits where it forms: the kind's `size_for(spacing, track, z)` works out how many drones
 fit there (a stinger ring: the tube's whole wall, about 61 m round, or across a road's
@@ -115,7 +120,7 @@ level plays harder or easier than its rating says.
 Without levels (a hand-made level's packs, or a kind with none), `drones.spawn()` takes a
 `size`, or the kind's `pack_size(pattern, gate)` decides: 6 stingers.
 
-The other kinds come alone for now; their patterns are still to be described. They have
+The other kinds (but the chain) come alone for now; their patterns are still to be described. They have
 difficulty levels all the same (every kind with an `UNLOCK`): without packs a level is
 a lone drone with only the kind's `EXTRAS`, given to its `single()` (a wisp: `swing`, its
 widest swing in percent of the section's width, and `swing_speed`, its fastest swings a
