@@ -17,7 +17,7 @@ from ..palette import mix
 
 ARMOURED = False                # shots down it
 UNLOCK = (0, 1.0)               # from the start, and the most common
-HALF_W = 1.4                    # half its width (world units), to its rotors' outer edge: how
+HALF_W = 1.54                   # half its width (world units), to its rotors' outer edge: how
                                 # far out it is hit and hits the sled; on a road, it swings no
                                 # closer to a kerb than that
 # Its look: a little quadcopter, an orange body with four arms in an X, a rotor at the end of
@@ -37,18 +37,22 @@ FLICKER_RATE = 20.0             # ...afresh this many times a second: they flick
                                 # keeps its opacity for 1 / FLICKER_RATE s; 60 or more: every frame)
 STROBE = (0.5, 1.4)             # ...turning this slowly (radians a second; each wisp its own,
                                 # neighbouring rotors opposite ways)
-BLADE_W = 0.09                  # a blade's half-width at its root (world units), tapering to a
+BLADE_W = 0.1                   # a blade's half-width at its root (world units), tapering to a
                                 # point at its tip
 BALL = (14, 14, 20)             # the camera ball facing the sled, shiny black (as a security
                                 # camera's dome)...
 BALL_RIM = (70, 72, 85)         # ...lit round its edge...
 BALL_SHINE = (235, 240, 255)    # ...with a bright glint up on one side
-LIGHT_NEAR = (255, 235, 150)    # the lights on the rotors nearest the sled...
-LIGHT_FAR = (60, 255, 140)      # ...and on the far ones
-BODY = (0.5, 0.42, 0.24)       # the body's half-length along, half-width across, half-height
-ROTOR_AT = 0.78                 # each rotor's middle this far from the body's along and across
-ROTOR_R = 0.6                   # a rotor's radius (with its ring: ROTOR_AT + ROTOR_R = HALF_W)
-ROTOR_UP = 0.22                 # the rotors' height above the body's middle
+LIGHT = (40, 130, 255)          # the lights on its rotors, a vivid blue...
+LIGHT_HOT = (210, 240, 255)     # ...their middle glowing near white...
+HALO = (80, 140, 255)           # ...in a bright halo, added to what is behind (it lightens)...
+HALO_R = 5.0                    # ...this many times the light's radius (steady: no blinking)...
+HALO_GAIN = 2.5                 # ...this bright: its colour times this, capped at white, so its
+                                # middle burns white and its glow reaches further out
+BODY = (0.55, 0.46, 0.26)       # the body's half-length along, half-width across, half-height
+ROTOR_AT = 0.86                 # each rotor's middle this far from the body's along and across
+ROTOR_R = 0.66                  # a rotor's radius (with its ring: ROTOR_AT + ROTOR_R = HALF_W)
+ROTOR_UP = 0.24                 # the rotors' height above the body's middle
 CENTRE_UP = 1.5                 # the body's middle above the surface (as other drones)
 PITCH = math.radians(35)        # it flies tilted forward, as quadcopters do: its top and rotors
                                 # turned towards the sled behind it
@@ -65,7 +69,6 @@ BANK = 0.045                    # it leans into its swing, as a quadcopter tilts
 BANK_MAX = math.radians(28)     # ...at most this...
 BANK_EASE = 6.0                 # ...the lean following its speed this quickly (per second)
 RING_STEPS = 12                 # points round a rotor (fewer far off)
-PULSE = 4.0                     # the rotor lights pulse this fast (radians a second)
 DETAIL = 5                      # nearer than this many pixels' half-width, a plain orange shape
 SHADOW = disc(HALF_W)           # its shadow: as wide as it is
 # Difficulty levels (difficulty.py, edit_drones.py): the widest swing and the fastest, each
@@ -135,6 +138,23 @@ def _flicker(tick, ph, ra, rc, g):
     return int(GHOST_ALPHA[0] + (GHOST_ALPHA[1] - GHOST_ALPHA[0]) * (x - math.floor(x)))
 
 
+_halos = {}                     # halo pictures by radius in pixels, made once each
+
+
+def _halo(rad):
+    """A round glow, brightest in its middle and fading to nothing at rad pixels, to add to
+    the screen (BLEND_RGB_ADD): made once for each radius and kept."""
+    rad = max(2, int(rad))
+    pic = _halos.get(rad)
+    if pic is None:
+        pic = pygame.Surface((2 * rad, 2 * rad))
+        for k in range(rad, 0, -1):             # rings from the edge in, each brighter
+            f = HALO_GAIN * (1 - k / rad) ** 1.4
+            pygame.draw.circle(pic, [min(255, int(c * f)) for c in HALO], (rad, rad), k)
+        _halos[rad] = pic
+    return pic
+
+
 def _wobble(t, ph):
     """An irregular wobble between about -1 and 1 at time t, for a wisp at phase ph."""
     return (0.6 * math.sin(t + ph) + 0.3 * math.sin(2.3 * t + 1.7 * ph)
@@ -192,8 +212,6 @@ def draw(r, o):
         along, up = along * cp + up * sp, up * cp - along * sp
         return r.proj(z + along0 + along, a, across0 + across, up0 + up, True)
 
-    t = r.game.t + o.get("ph", 0.0)             # (each wisp at its own point of its pulse)
-    beat = 0.5 + 0.5 * math.sin(t * PULSE)
     steps = RING_STEPS if s > 14 else 6
     bl, bw, bh = BODY
     rotors = [(sa * ROTOR_AT, sc * ROTOR_AT) for sa in (1, -1) for sc in (-1, 1)]   # far ones first
@@ -225,8 +243,8 @@ def draw(r, o):
                 if tip and side and back:
                     pygame.gfxdraw.filled_polygon(scr, [(int(side[0]), int(side[1])), (int(tip[0]), int(tip[1])),
                                                         (int(back[0]), int(back[1])), (hx, hy)], col)
-        pygame.draw.polygon(scr, DUCT, poly, max(2, int(mid[2] * 0.16)))   # its ring
-        pygame.draw.circle(scr, ARM, hub[:2], max(1, mid[2] * 0.1))
+        pygame.draw.polygon(scr, DUCT, poly, max(2, int(mid[2] * 0.18)))   # its ring
+        pygame.draw.circle(scr, ARM, hub[:2], max(1, mid[2] * 0.11))
 
     for ra, rc in rotors[:2]:                   # the far rotors, behind the body
         rotor(ra, rc)
@@ -235,7 +253,7 @@ def draw(r, o):
     for ra, rc in rotors:
         hub = pt(ra, rc, ROTOR_UP)
         if root and hub:
-            pygame.draw.line(scr, ARM, root[:2], hub[:2], max(2, int(mid[2] * 0.14)))
+            pygame.draw.line(scr, ARM, root[:2], hub[:2], max(2, int(mid[2] * 0.15)))
     # The body: a box narrowing to its top, its faces turned towards the camera drawn.
     corners = [pt(sa * bl * k, sc * bw * k, sh * bh) for sh, k in ((-1, 1.0), (1, 0.7))
                for sa in (-1, 1) for sc in (-1, 1)]
@@ -255,12 +273,16 @@ def draw(r, o):
     # on one side; and a light on each rotor's outer edge.
     eye = pt(-bl, 0.0, -bh * 0.6)
     if eye:
-        rad = max(2, mid[2] * 0.22)
+        rad = max(2, mid[2] * 0.24)
         pygame.draw.circle(scr, BALL_RIM, eye[:2], rad)
         pygame.draw.circle(scr, BALL, (eye[0] + rad * 0.08, eye[1] + rad * 0.08), rad * 0.86)
         pygame.draw.circle(scr, BALL_SHINE, (eye[0] - rad * 0.35, eye[1] - rad * 0.38), max(1, rad * 0.22))
     for ra, rc in rotors:
         lamp = pt(ra + math.copysign(ROTOR_R * 0.7, ra), rc + math.copysign(ROTOR_R * 0.7, rc), ROTOR_UP)
         if lamp:
-            col = LIGHT_NEAR if ra < 0 else LIGHT_FAR
-            pygame.draw.circle(scr, mix(r.fog_col, col, 0.6 + 0.4 * beat), lamp[:2], max(1, mid[2] * 0.08))
+            rad = max(1.5, mid[2] * 0.1)
+            glow = _halo(rad * HALO_R)
+            w = glow.get_width() // 2
+            scr.blit(glow, (int(lamp[0]) - w, int(lamp[1]) - w), special_flags=pygame.BLEND_RGB_ADD)
+            pygame.draw.circle(scr, LIGHT, lamp[:2], rad)
+            pygame.draw.circle(scr, LIGHT_HOT, lamp[:2], max(1, rad * 0.5))
