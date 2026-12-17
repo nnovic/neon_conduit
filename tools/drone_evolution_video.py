@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Make a video of a drone's evolution, prompt by prompt, for social networks.
 
-    python3 tools/drone_evolution_video.py wisp|chain [-o FILE] [--preview]
+    python3 tools/drone_evolution_video.py wisp|chain|stinger [-o FILE] [--preview]
 
 A vertical video (1080x1920, 30 fps, silent): the drone as it first was, then each step,
 the prompt that asked for a change typing itself into a chat bubble, above the drone it led
-to, flying live as the game draws it, with a line saying what changed. Written to
+to, flying live as the game draws it (the stinger met racing: it comes from behind), with a
+line saying what changed. Written to
 promo/neon_conduit_<drone>_evolution.mp4 unless -o says; --preview saves a sheet of stills
 (the end of each step) instead.
 
 The drone's versions are in tools/drone_history/<drone>/: its module as it stood after each
-step, each loaded in place of the game's own while its step is filmed (most were tried and
-replaced the same day, never committed). Encoding uses GStreamer (gst-launch-1.0 with
+step, each loaded in place of the game's own while its step is filmed (the wisp's and the
+chain's were mostly tried and replaced the same day, never committed; the stinger's are as
+its commits left it). Encoding uses GStreamer (gst-launch-1.0 with
 x264enc and mp4mux), as the promo videos do.
 """
 import argparse
@@ -131,7 +133,44 @@ FILMS = {
                                                "per difficulty level.", "Today's chain: 1 to 8 wagons"),
         ],
     },
+    "stinger": {
+        "subtitle": "The stinger, prompt by prompt",
+        "race": True,           # filmed racing: the sled at full speed, the stingers coming
+        "step_t": 4.6,          # from behind; each step this long (s)
+        "steps": [
+            ("00_original", {}, None, "The first stinger: it overtakes from behind, then cuts across ahead"),
+            ("01_tail_swing", {}, "The stinger has some kind of tail. I'd like that tail to be "
+                                  "animated with a gentle swing.", "A gently swinging tail"),
+            ("02_turn_round", {}, "When the stinger reaches its return point, it shall turn around "
+                                  "and face the sled.", "It turns round to face the sled"),
+            ("03_packs", {"pack": "ring"}, "Stingers will usually come in packs. One pattern is when "
+                                           "they come all at once, making a circle...",
+             "A ring of six, all at once"),
+            ("03_packs", {"pack": "ring in turn", "secs": 6.4},
+             "...another uses the same circle, but each stinger comes one after the other.",
+             "The same ring, one after the other"),
+            ("04_ribbon_tail", {}, "When the stinger turns, the tail should turn more elegantly.",
+             "The tail curves round like a ribbon"),
+            ("05_gap_suicidal", {"pack": "ring", "gap": 1.0, "suicidal": 0.5},
+             "Extra behaviours: a gap in the ring (an escape route), and suicidal stingers "
+             "(aiming at the sled instead of going straight).", "A gap to slip through, red stingers homing in"),
+            ("06_gap_places", {"pack": "ring", "gap": 2},
+             "The gap is a stinger removed from the ring, not on the sled's way but one or two "
+             "stingers away.", "The gap two places from the sled's line"),
+            ("07_spacing", {"pack": "ring", "spacing": 3.0, "where": "ground"},
+             "The number of stingers works in tunnels, not on narrow outdoor sections: set the "
+             "spacing between stingers instead.", "Today's stinger: rings that fit roads as well as tubes"),
+        ],
+    },
 }
+RACE_AHEAD = 2.0                # in a racing scene, the drones placed this far ahead of the sled
+                                # (stingers wait there for it, then come from behind)...
+RACE_SPEED = 0.55               # ...the sled at this fraction of top speed, so the stingers, once
+                                # turned round, take their time to come...
+RACE_FIRE = 24.0                # ...the guns firing once one has, this near (world units)...
+RACE_CROP_H = 600               # ...the view this high, cut from the game's (render pixels)...
+RACE_CROP_BOTTOM = 230          # ...this far above its bottom: from the sled to far ahead
+RACE_SHIELD = 6.0               # a drone this near (world units) is rammed, not crashed into
 DOOR_SPEED = 11.0               # in a door scene, the chain flies on this fast (units a second)...
 DOOR_FROM = -33.0               # ...its first wagon starting this far from the door...
 DOOR_BACK = 40.0                # ...the sled this far before the door...
@@ -145,7 +184,70 @@ def load(drone, name):
                                                   os.path.join(HISTORY, drone, name + ".py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    if not hasattr(mod, "ARMOURED"):            # the first drones, older than what the game's
+        mod.ARMOURED = False                    # drones/__init__ now asks: shot down, one shot
+    if not hasattr(mod, "hit"):
+        mod.hit = lambda o: True
     return mod
+
+
+def pack_members(mod, opts, track, z):
+    """The settings for new() of the pack opts asks for ("pack": its pattern, none: one
+    drone alone; "gap", "suicidal": its extras; "spacing": metres between neighbours, else
+    the version's own ring size), as that version of the drone lays packs out."""
+    pattern = opts.get("pack")
+    if pattern is None:
+        return [{}]
+    if mod.pack.__code__.co_argcount == 1:      # the first packs: always a full ring
+        return mod.pack(pattern)
+    size = mod.size_for(opts["spacing"], track, z) if "spacing" in opts else mod.RING
+    return mod.pack(pattern, size, random.Random(3), gap=opts.get("gap", 0),
+                    suicidal=opts.get("suicidal", 0.0))
+
+
+class RaceScene:
+    """One version of a drone met racing, as the drone editor's preview shows it: the sled at
+    full speed down a straight tube (or road), the drones placed just ahead of it; the guns
+    fire once they have all turned round to face the sled."""
+
+    def __init__(self, drone, film, mod, opts):
+        drones.TYPES[drone] = mod
+        self.mod = mod
+        where = opts.get("where", "tube")
+        sections = [new_section(length=400, kind=where) for _ in range(3)]
+        self.g = g = Game(None, Silent(), Level(drone, 999.0, sections, []))
+        g.state = "play"
+        g.cam_z = 20 * SEG - PLAYER_D
+        g.prev_z = g.sled_z
+        g.speed = g.max_speed * RACE_SPEED
+        g.flat = 0.0 if where == "tube" else 1.0
+        g.theta = g.roll = g.omega = 0.0
+        z = g.sled_z + RACE_AHEAD
+        g.track.objects = [drones.new(drone, z, random.Random(1), **m)
+                           for m in pack_members(mod, opts, g.track, z)]
+        self.surf = pygame.Surface((SCREEN[0] * K, SCREEN[1] * K))
+        self.r = Renderer(self.surf, focal=FOCAL * K)
+
+    def step(self):
+        """A 60th of a second of the race."""
+        g = self.g
+        fire = any(o.get("kind") == "drone" and o.get("cut_t", 0.0) > self.mod.CUT_TIME
+                   and o["z"] - g.sled_z < RACE_FIRE for o in g.track.objects)
+        g.update(1 / 60, Controls(0, fire))
+        g.time_left = 99
+        # A suicidal one that gets through is rammed, not crashed into: the show goes on (the
+        # shield shows only that long)
+        near = any(o.get("kind") == "drone" and abs(o["z"] - g.sled_z) < RACE_SHIELD
+                   and o.get("cut_t", 0.0) > 0 for o in g.track.objects)
+        g.invincible = 0.1 if near else 0.0
+        g.speed = g.max_speed * RACE_SPEED
+
+    def view(self):
+        """The middle of the game's view, VIEW_H / W high."""
+        self.r.draw(self.g)
+        rect = pygame.Rect(0, 0, RACE_CROP_H * W // VIEW_H, RACE_CROP_H)
+        rect.midbottom = (self.surf.get_width() // 2, self.surf.get_height() - RACE_CROP_BOTTOM)
+        return self.surf.subsurface(rect.clip(self.surf.get_rect())).copy()
 
 
 class Scene:
@@ -274,7 +376,7 @@ class Video:
             if part:
                 scr.blit(self.f_prompt.render(part, True, WHITE), (box.x + 40, y + 34 + 64 * i))
 
-    def frame(self, view, k, t, last_view):
+    def frame(self, view, k, t, last_view, base=STEP_T):
         """Step k's frame, t seconds into it, its view fading in over last_view."""
         scr, steps = self.scr, self.steps
         name, opts, prompt, result = steps[k]
@@ -302,9 +404,9 @@ class Video:
                 res = pygame.transform.smoothscale(res, (W - 80, res.get_height() * (W - 80) // res.get_width()))
             res.set_alpha(int(255 * a))
             scr.blit(res, ((W - res.get_width()) // 2, VIEW_Y + VIEW_H + 44 + int(20 * (1 - a))))
-        if k == len(steps) - 1 and t > STEP_T:
+        if k == len(steps) - 1 and t > base:
             end = self.f_end.render(self.closing, True, WHITE)
-            end.set_alpha(int(255 * min(1.0, (t - STEP_T) / 0.6)))
+            end.set_alpha(int(255 * min(1.0, (t - base) / 0.6)))
             scr.blit(end, ((W - end.get_width()) // 2, VIEW_Y + VIEW_H + 150))
         # Progress: a dot a step.
         gap = min(40, (W - 120) // max(1, len(steps) - 1))
@@ -336,19 +438,22 @@ def main():
     video, last_view, stills = Video(film), None, []
     steps = film["steps"]
     for k, (name, opts, prompt, result) in enumerate(steps):
-        scene = Scene(args.drone, film, load(args.drone, name), opts)
-        for _ in range(30):                     # under way
+        race = film.get("race", False)
+        scene = (RaceScene if race else Scene)(args.drone, film, load(args.drone, name), opts)
+        for _ in range(0 if race else 30):      # under way (a race is filmed from the start)
             scene.step()
-        secs = INTRO_T if k == 0 else STEP_T + (OUTRO_T if k == len(steps) - 1 else 0)
+        base = opts.get("secs", film.get("step_t", STEP_T))
+        secs = (base if race else INTRO_T) if k == 0 else base + (OUTRO_T if k == len(steps) - 1 else 0)
         frames = int(secs * FPS)
         for f in range(frames):
             scene.step()
             scene.step()                        # a 60 Hz game, a 30 fps video
             view = scene.view()
-            scr = video.frame(view, k, f / FPS, last_view)
+            scr = video.frame(view, k, f / FPS, last_view, base)
             if enc:
                 enc.stdin.write(pygame.image.tobytes(scr, "RGB"))
-            elif f == frames - 1 or (opts.get("scene") == "door" and f in (frames // 4, frames // 2)):
+            elif f == frames - 1 or (opts.get("scene") == "door" and f in (frames // 4, frames // 2)) \
+                    or (race and f in (frames * 3 // 10, frames // 2, frames * 7 // 10)):
                 stills.append(pygame.transform.smoothscale(scr, (270, 480)))
         last_view = view
         print("step %d: %s" % (k, name), flush=True)
