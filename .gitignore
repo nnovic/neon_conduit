@@ -4,3 +4,4 @@ __pycache__/
 promo/*.mp4
 # Race music: local files only, not licensed for distribution (see Audio.race_music)
 neon_conduit/music/*
+promo/*_preview.png
