@@ -190,7 +190,10 @@ now. A wisp level sets how widely and how fast its wisps may swing: Swing, the w
 percent of the width (of the road, between its kerbs, outdoors; of the whole way round in a
 tube; 0 % flies a straight line, 100 % from one kerb to the other, or all the way round), and
 Swing speed, the most swings a minute; each wisp draws its own up to those. A chain level
-sets its Pods, how many wagons the chain has (1 to 8; 3 in a level that doesn't say). Wardens
+sets its Pods, how many wagons the chain has (1 to 8; 3 in a level that doesn't say), and its
+Max angle, how high up a tube's wall the chain may ride, either side, 0° to 90° in steps of
+5° (90° in a level that doesn't say: the lower half of the tube; 0°: along the bottom); on
+a road it has no effect, the chain goes anywhere across it. Wardens
 and haulers have nothing to set. Each drone that comes in packs has one main
 pattern and one alternate: for stingers, a ring overtaking all at once (main) or one after the
 other (alternate). A stinger level sets the alternate's chance, 0 to 100 % (else the main

@@ -1,6 +1,7 @@
 """The chain: three pods (self-driving freight wagons, as a train) in a line along the track,
 flying straight forward on one line of the wall (slower than the sled, so it is met from the
-front). Each shot pops the nearest pod: it takes three to down it all. A pod popped by
+front): in a tube, no higher up the wall than its difficulty level's max angle (90 degrees:
+the lower half of the tube; 0: along the bottom); on a road, anywhere across it. Each shot pops the nearest pod: it takes three to down it all. A pod popped by
 crashing into it costs speed, like any drone; a boosting sled rams through them."""
 import math
 
@@ -16,6 +17,9 @@ PODS = 3                        # pods in a chain, unless its difficulty level s
 POD_MAX = 8                     # this many)...
 GAP = 4.5                       # ...this far apart along the track, middle to middle (world units)
 SPEED = 0.8 * DRONE_SPEED       # flying forward a little slower than a wisp (share of top speed)
+MAX_ANGLE = 90                  # in a tube, its line at most this far up the wall either side
+ANGLE_TOP = 90                  # (degrees from the bottom, 180 the top), unless its difficulty
+                                # level says (0 to this many)
 # (its shadow: SHADOW below, the wagon's footprint)
 # Its look: each pod a self-driving freight wagon, a plain cargo container: a dark box with
 # chamfered edges, plain sides, neon magenta edges, and a glowing sensor bar on the end
@@ -44,34 +48,43 @@ DETAIL = 5                      # a wagon smaller than this many pixels: a plain
 
 
 
-# Difficulty levels (difficulty.py, edit_drones.py): how many wagons the chain has.
-EXTRAS = {"pods": "wagons in the chain"}
-COUNTS = ("pods",)              # a number (see count_max)...
-EXTRA_DEFAULTS = {"pods": PODS} # ...a new level's...
-EXTRA_MIN = {"pods": 1}         # ...at least one
+# Difficulty levels (difficulty.py, edit_drones.py): how many wagons the chain has, and how
+# high up a tube's wall it may ride.
+EXTRAS = {"pods": "wagons in the chain", "max_angle": "highest up a tube wall"}
+COUNTS = ("pods", "max_angle")  # numbers (see count_max)...
+EXTRA_DEFAULTS = {"pods": PODS, "max_angle": MAX_ANGLE}  # ...a new level's...
+EXTRA_MIN = {"pods": 1}         # ...at least one pod
+EXTRA_STEP = {"max_angle": 5}   # the drone editor's steps: 5 degrees (50 with Shift)
+EXTRA_FMT = {"max_angle": "%d°"}      # ...shown in degrees
 
 
 def count_max(extra, size):
-    """The most pods a level can set."""
-    return POD_MAX
+    """The most a level can set: pods, or degrees up the wall."""
+    return ANGLE_TOP if extra == "max_angle" else POD_MAX
 
 
-def single(rng, pods=PODS):
-    """A chain at a difficulty level: that many pods."""
-    return {"pods": list(range(max(1, int(pods))))}
+def single(rng, pods=PODS, max_angle=MAX_ANGLE):
+    """A chain at a difficulty level: that many pods, on a line drawn at random no more than
+    max_angle degrees up a tube's wall; `across`, where it goes across a road (-1 .. 1, the
+    road's edges), drawn with it: anywhere, whatever max_angle says."""
+    across = rng.uniform(-1.0, 1.0)
+    return {"pods": list(range(max(1, int(pods)))), "across": across,
+            "a0": across * math.radians(max(0, min(ANGLE_TOP, max_angle)))}
 
 
 def setup(o, rng):
     # cur: the nearest pod, kept by move; the first until then (a beam can reach a chain
-    # the frame it is made, before it has moved).
-    o.update(a0=rng.uniform(-1.2, 1.2), v=SPEED, pods=list(range(PODS)), zb=o["z"], cur=0)
+    # the frame it is made, before it has moved). Without `across` (a chain placed by hand
+    # in a level, at its angle) it keeps to that angle on a road too, as far as the road goes.
+    o.update(a0=rng.uniform(-1.0, 1.0) * math.radians(MAX_ANGLE), v=SPEED, pods=list(range(PODS)),
+             zb=o["z"], cur=0)
 
 
 def pods(o, game):
     """(index, z, angle) of each pod left, nearest first. A wagon on a road, or reaching
-    one, is kept on its floor; in a tube near a road (going through the door between them)
-    it stays within the door's mouth, easing out to its own line on the wall over DOOR_EASE
-    once in."""
+    one, is kept on its floor (where `across` says, else as near its angle as the road
+    goes); in a tube near a road (going through the door between them) it stays within the
+    door's mouth, easing out to its own line on the wall over DOOR_EASE once in."""
     tr = game.track
     half = WAGON[1][0]
     out = []
@@ -87,7 +100,10 @@ def pods(o, game):
                     near, hw = d, tr.hw_at((si + 0.5) * SEG)
         if near is not None:
             lim = floor_limit(1.0, hw)
-            kept = max(-lim, min(lim, a))
+            if "across" in o:                   # its place across the road, evenly spread
+                kept = math.atan(o["across"] * math.tan(lim))
+            else:
+                kept = max(-lim, min(lim, a))
             f = min(1.0, near / DOOR_EASE)
             a = kept + (a - kept) * f * f * (3 - 2 * f)      # eased in and out
         out.append((i, z, a))

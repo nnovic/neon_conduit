@@ -64,6 +64,10 @@
     EXTRA_DEFAULTS (optional) {extra: value}: a new level's extras (0 where not given)
     EXTRA_MIN      (optional) {extra: value}: the least a number in COUNTS can be (0 where
                    not given; a chain has at least one pod)
+    EXTRA_STEP, EXTRA_FMT
+                   (optional) {extra: value}: how much the drone editor changes a number in
+                   COUNTS a click (1 where not given; ten times that with Shift), and how it
+                   shows it ("%d" where not given; a chain's max angle in degrees)
     pack(pattern, size, rng, **extras)
                    (optional) the members of a pack of that pattern and size: a list of
                    settings for new(), one per drone (where it goes in the pack, when it

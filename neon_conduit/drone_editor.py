@@ -354,7 +354,9 @@ class DroneEditor:
             label = name.replace("_", " ").capitalize()
             if difficulty.counted(m, name):         # a number, up to what the kind allows
                 out.append(Stepper(label, lambda name=name: lv[name], extra(name),
-                                   difficulty.extra_min(m, name), difficulty.extra_max(m, name, lv), note=blurb))
+                                   difficulty.extra_min(m, name), difficulty.extra_max(m, name, lv),
+                                   getattr(m, "EXTRA_STEP", {}).get(name, 1),
+                                   getattr(m, "EXTRA_FMT", {}).get(name, "%d"), note=blurb))
             else:                                   # in percent
                 out.append(Stepper(label, lambda name=name: lv[name], extra(name),
                                    0, 100, 5, fmt="%d %%", note=blurb))
