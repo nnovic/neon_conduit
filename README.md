@@ -113,7 +113,7 @@ python3 play.py
     into you while passing, but can be shot), then cut across your line ahead. One shot.
     They come in packs: a ring of six round the tube, overtaking all at once or one
     after the other, each turning round where it is in the ring to face you.
-  - **Chains** (from gate 2) are three linked magenta pods in a line. One shot per pod.
+  - **Chains** (from gate 2) are three self-driving freight wagons, linked as a train. One shot per pod.
   - **Wardens** (wide dark hexagons, from gate 3) can't be shot down: steer round them, or
     boost through them.
   - **Haulers** (yellow wings, from gate 4) fly: only shots aimed up with Down hit them. Each one
