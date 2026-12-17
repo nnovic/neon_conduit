@@ -62,6 +62,8 @@
                    (optional) for a kind that comes alone but has EXTRAS: the settings for
                    new() of a lone drone at a difficulty level (extras as pack() has them)
     EXTRA_DEFAULTS (optional) {extra: value}: a new level's extras (0 where not given)
+    EXTRA_MIN      (optional) {extra: value}: the least a number in COUNTS can be (0 where
+                   not given; a chain has at least one pod)
     pack(pattern, size, rng, **extras)
                    (optional) the members of a pack of that pattern and size: a list of
                    settings for new(), one per drone (where it goes in the pack, when it

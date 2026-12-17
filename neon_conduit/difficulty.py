@@ -117,6 +117,11 @@ def counted(m, extra):
     return extra in getattr(m, "COUNTS", ())
 
 
+def extra_min(m, extra):
+    """The least that extra of drone module m can be (its EXTRA_MIN, else 0)."""
+    return getattr(m, "EXTRA_MIN", {}).get(extra, 0)
+
+
 def extra_max(m, extra, lv):
     """The most that extra of drone module m can be at level lv: its count_max for a
     number, 100 for a chance in %."""
@@ -139,7 +144,7 @@ def clean_level(name, lv):
     from . import drones
     m = drones.TYPES[name]
     if not spaced(m):                               # a lone drone: its extras, if any
-        return {e: max(0, min(extra_max(m, e, {}), int(lv.get(e, extra_default(m, e)))))
+        return {e: max(extra_min(m, e), min(extra_max(m, e, {}), int(lv.get(e, extra_default(m, e)))))
                 for e in getattr(m, "EXTRAS", {})}
     main, alt = m.MAIN_PACK, m.ALT_PACK
     p = lv
@@ -166,7 +171,7 @@ def clean_level(name, lv):
         v = int(lv.get(extra, extra_default(m, extra)))
         if counted(m, extra) and "patterns" in lv:      # a chance in %, before counts: 1 if likely
             v = int(v >= 50)
-        out[extra] = max(0, min(extra_max(m, extra, out), v))
+        out[extra] = max(extra_min(m, extra), min(extra_max(m, extra, out), v))
     return out
 
 

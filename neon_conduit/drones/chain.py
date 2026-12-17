@@ -12,7 +12,8 @@ from ..palette import mix
 
 ARMOURED = False                # shots down it
 UNLOCK = (2, 0.4)               # from gate 2
-PODS = 3                        # pods in a chain...
+PODS = 3                        # pods in a chain, unless its difficulty level says (1 to
+POD_MAX = 8                     # this many)...
 GAP = 4.5                       # ...this far apart along the track, middle to middle (world units)
 SPEED = 0.8 * DRONE_SPEED       # flying forward a little slower than a wisp (share of top speed)
 # (its shadow: SHADOW below, the wagon's footprint)
@@ -41,6 +42,23 @@ SENSOR_GLOW = (200, 60, 150)    # ...in a glow added to what is behind...
 SENSOR_PULSE = 5.0              # ...throbbing this fast (radians a second)
 DETAIL = 5                      # a wagon smaller than this many pixels: a plain block
 
+
+
+# Difficulty levels (difficulty.py, edit_drones.py): how many wagons the chain has.
+EXTRAS = {"pods": "wagons in the chain"}
+COUNTS = ("pods",)              # a number (see count_max)...
+EXTRA_DEFAULTS = {"pods": PODS} # ...a new level's...
+EXTRA_MIN = {"pods": 1}         # ...at least one
+
+
+def count_max(extra, size):
+    """The most pods a level can set."""
+    return POD_MAX
+
+
+def single(rng, pods=PODS):
+    """A chain at a difficulty level: that many pods."""
+    return {"pods": list(range(max(1, int(pods))))}
 
 
 def setup(o, rng):
