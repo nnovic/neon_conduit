@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""Make a video of a drone's evolution, prompt by prompt, for social networks.
+
+    python3 tools/drone_evolution_video.py wisp|chain [-o FILE] [--preview]
+
+A vertical video (1080x1920, 30 fps, silent): the drone as it first was, then each step,
+the prompt that asked for a change typing itself into a chat bubble, above the drone it led
+to, flying live as the game draws it, with a line saying what changed. Written to
+promo/neon_conduit_<drone>_evolution.mp4 unless -o says; --preview saves a sheet of stills
+(the end of each step) instead.
+
+The drone's versions are in tools/drone_history/<drone>/: its module as it stood after each
+step, each loaded in place of the game's own while its step is filmed (most were tried and
+replaced the same day, never committed). Encoding uses GStreamer (gst-launch-1.0 with
+x264enc and mp4mux), as the promo videos do.
+"""
+import argparse
+import importlib.util
+import os
+import random
+import subprocess
+import sys
+
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+import pygame                                                   # noqa: E402
+
+pygame.init()
+pygame.display.set_mode((1, 1))
+
+from neon_conduit import drones                                 # noqa: E402
+from neon_conduit.audio import Silent                           # noqa: E402
+from neon_conduit.config import FOCAL, PLAYER_D, SCREEN, SEG    # noqa: E402
+from neon_conduit.game import Controls, Game                    # noqa: E402
+from neon_conduit.level import Level, new_section               # noqa: E402
+from neon_conduit.render import Renderer                        # noqa: E402
+
+HISTORY = os.path.join(ROOT, "tools", "drone_history")
+FONT = os.path.join(ROOT, "neon_conduit", "assets", "RussoOne-Regular.ttf")
+
+W, H, FPS = 1080, 1920, 30      # the video: vertical, for Reels, Shorts, TikTok
+STEP_T = 3.4                    # seconds a step stays on screen...
+INTRO_T = 2.6                   # ...the first version's...
+OUTRO_T = 4.0                   # ...and the last step's, longer, with the closing line
+FADE_T = 0.45                   # a step's view fades in over the last one's in this long (s)
+TYPE_T = 0.9                    # the prompt types itself in this long (s)
+K = 2                           # the scene is drawn at twice the game's resolution
+VIEW_Y, VIEW_H = 720, 860       # the view's top and height on the video (full width)
+
+BG_TOP, BG_BOT = (10, 12, 30), (4, 5, 14)
+ORANGE, CYAN, WHITE, GREY = (255, 140, 40), (90, 220, 255), (240, 242, 255), (140, 150, 180)
+BUBBLE = (28, 32, 62)
+
+# Each drone's film: how it is shown, and its steps: (version in drone_history/<drone>/,
+# options, prompt (None: the first version), what it gave). Options: "style", a wisp's
+# rotors ("ducted" / "open"); "pods", a chain's number of wagons; "scene": "door", the
+# drone filmed going from a road through a door into a tube instead of in the tube.
+FILMS = {
+    "wisp": {
+        "subtitle": "The wisp, prompt by prompt",
+        "ahead": 7.0,           # the drone this far ahead of the sled (world units)...
+        "angle": 0.5,           # ...this far round the tube (radians, right of the floor)...
+        "crop": 440,            # ...in this wide a view round it (render pixels)
+        "steps": [
+            ("00_original", {}, None, "The original wisp: an orange diamond with a pale eye"),
+            ("01_gem", {}, "I'd like wisps to be a bit bigger, with a more elaborate design.",
+             "A spiked gem in a spinning ring"),
+            ("02_quadcopter", {"style": "ducted"},
+             "What about a design like these quadcopter photos? Orange. Try ducted, in rings, first...",
+             "A little orange quadcopter, its rotors in rings"),
+            ("02_quadcopter", {"style": "open"}, "...and then open.", "The same, with bare rotors"),
+            ("03_smears", {"style": "open"},
+             "The rotors should look much faster: a blurry, trailing, semi-transparent mass, almost flickering.",
+             "See-through blurs, trailing smears"),
+            ("04_ghost_disc", {"style": "open"},
+             "Something more like this video. The ghost disc, with a brighter ring at the tips.",
+             "A ghost disc with bright tips"),
+            ("05_strobe", {"style": "open"}, "Oh no, try 2.", "Strobe: faint copies of the blades, turning slowly"),
+            ("06_rolling_shutter", {"style": "open"}, "Let's try 3?", "Rolling shutter: the blades bent into arcs"),
+            ("07_flicker", {"style": "open"}, "Return to v2, but add flickering.",
+             "Back to the strobe, each copy flickering"),
+            ("07_flicker", {"style": "ducted"}, "Keep the ducted version.", "The rings are back"),
+            ("08_blue_light", {}, "Replace the eye with a blue light.", "A pulsing blue light"),
+            ("09_camera_ball", {}, "Hmmm, maybe a shiny black ball (like a security camera)?", "A camera dome"),
+            ("10_unsteady", {}, "Its flight could be more realistic if it was less steady.",
+             "It bobs, drifts, rocks, and leans into its swing"),
+            ("11_bigger", {}, "Make the wisps slightly bigger, like 10% maybe?", "10% bigger"),
+            ("12_blue_lights", {}, "The four yellow dots (lights?): make them a vivid blue.", "Blue rotor lights"),
+            ("13_contrast", {}, "(better contrast)", "Dark rims, bright centres"),
+            ("14_halo", {}, "Let's try adding a sort of bright halo.", "A glowing, pulsing halo"),
+            ("15_steady_halo", {}, "No blinking, halo is maxed all the time.", "A steady glow"),
+            ("16_brighter_halo", {}, "Let's exaggerate the halo even more in brightness.", "Burning white"),
+            ("17_no_outline", {}, "Get rid of the black outline of the lightbulbs.", "Pure glow"),
+            ("18_bluish_halo", {}, "Good, but just make the halo kind of slightly blueish.", "Today's wisp"),
+        ],
+    },
+    "chain": {
+        "subtitle": "The chain, prompt by prompt",
+        "ahead": 6.0,
+        "angle": 0.95,
+        "crop": 640,
+        "steps": [
+            ("00_original", {}, None, "The original chain: three linked magenta pods"),
+            ("01_orbs", {}, "Let's modify the look of the chain. Let's make it a bit more elaborate.",
+             "Glossy orbs with rings, tied by tethers of light"),
+            ("02_gondolas", {}, "Instead of the balls, I imagine something more wagon-looking, "
+                                "like gondola lift cabins maybe.", "Gondola cabins hanging from a cable"),
+            ("03_photo_gondolas", {}, "Something more like this. [a photo of ski-lift gondolas]",
+             "Tinted glass, flared sides, curved hangers"),
+            ("04_tethers_back", {}, "Let's restore the twisting tethers between the pods.",
+             "The tethers are back"),
+            ("05_train", {}, "The pods are not suspended on a cable, they are like wagons of a train.",
+             "No more cable: a train"),
+            ("06_longer", {}, "Make the pods longer, reducing the distance between them.",
+             "Longer wagons, closer together"),
+            ("07_freight", {}, "Simplify the design: not a public transportation system, "
+                               "but self-driven freight wagons.", "Cargo containers with a sensor bar"),
+            ("08_bigger_no_tethers", {}, "30% bigger. Also, remove the twisting tethers: "
+                                         "they're hidden from view at all times.", "30% bigger, no tethers"),
+            ("09_bigger_again", {}, "A bit bigger.", "15% more"),
+            ("10_fewer_ribs", {}, "Reduce the number of vertical lines on the sides.", "Fewer ribs"),
+            ("11_door_fix", {"scene": "door"}, "Careful: when the chain gets into the tunnel, "
+                                               "the drawing goes through the walls.",
+             "Through the door on the road, then up the wall"),
+            ("12_plain_sides", {}, "You can remove all the vertical grey lines on the sides.", "Plain sides"),
+            ("13_pods_per_level", {"pods": 6}, "Make the number of pods in the chain configurable "
+                                               "per difficulty level.", "Today's chain: 1 to 8 wagons"),
+        ],
+    },
+}
+DOOR_SPEED = 11.0               # in a door scene, the chain flies on this fast (units a second)...
+DOOR_FROM = -33.0               # ...its first wagon starting this far from the door...
+DOOR_BACK = 40.0                # ...the sled this far before the door...
+DOOR_CROP = 1150                # ...in this wide a view round the door (render pixels)
+
+
+def load(drone, name):
+    """A version of the drone from tools/drone_history/<drone>/, as a drone module (its
+    relative imports resolved in the game's drones package)."""
+    spec = importlib.util.spec_from_file_location("neon_conduit.drones._%s_%s" % (drone, name),
+                                                  os.path.join(HISTORY, drone, name + ".py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class Scene:
+    """One version of a drone flying a little ahead of a sled standing still: in a tube, the
+    same way ahead all along; or (a door scene) flying on from a road through a door into a
+    tube."""
+
+    def __init__(self, drone, film, mod, opts):
+        drones.TYPES[drone] = mod
+        self.drone, self.film, self.opts = drone, film, opts
+        self.door = opts.get("scene") == "door"
+        sections = ([new_section(length=40, kind="ground"), new_section(length=200, kind="tube")] if self.door
+                    else [new_section(length=400, kind="tube") for _ in range(3)])
+        self.g = g = Game(None, Silent(), Level(drone, 999.0, sections, []))
+        g.state = "play"
+        self.door_z = 40 * SEG
+        g.cam_z = (self.door_z - DOOR_BACK if self.door else 20 * SEG) - PLAYER_D
+        g.prev_z = g.sled_z
+        self.w, self.t = None, 0.0
+        for _ in range(3):
+            self.step()
+        a0 = film["angle"]
+        self.w = w = drones.new(drone, self.where(), random.Random(1), a0=a0, amp=0.0, v=0.0, ph=1.0)
+        if drone == "wisp":
+            w.update(swing=0.03, w=1.3, a0=a0)  # a small swing, to stay in view
+        if "pods" in opts:
+            w["pods"] = list(range(opts["pods"]))
+        if "style" in opts:
+            mod.ROTOR_STYLE = opts["style"]
+        g.track.objects = [w]
+        self.surf = pygame.Surface((SCREEN[0] * K, SCREEN[1] * K))
+        self.r = Renderer(self.surf, focal=FOCAL * K)
+
+    def where(self):
+        """Where the drone (a chain: its first wagon) is now."""
+        if self.door:
+            return self.door_z + DOOR_FROM + DOOR_SPEED * self.t
+        return self.g.sled_z + self.film["ahead"]
+
+    def step(self):
+        """A 60th of a second; the sled kept still and unharmed, the drone where it goes."""
+        g = self.g
+        g.update(1 / 60, Controls(0, False))
+        g.speed, g.time_left, g.invincible = 0, 99, 99
+        self.t += 1 / 60
+        if self.w:
+            self.w["z"] = self.where()
+            if "zb" in self.w:
+                self.w["zb"] = self.w["z"]
+
+    def view(self):
+        """The scene drawn, cut round the drone's middle (a chain's middle wagon; in a door
+        scene, round the door), VIEW_H / W high."""
+        self.r.draw(self.g)
+        crop = self.film["crop"]
+        if self.door:
+            z, a, up, crop = self.door_z, 0.0, 3.0, DOOR_CROP
+        else:
+            z, a, up = self.w["z"], self.film["angle"], 1.5
+            if "zb" in self.w:                  # a chain: round its middle wagon
+                z += getattr(drones.TYPES[self.drone], "GAP", 0.0) * (len(self.w["pods"]) - 1) / 2
+        c = self.r.proj(z, a, 0.0, up, True)
+        rect = pygame.Rect(0, 0, crop, crop * VIEW_H // W)
+        rect.center = (int(c[0]), int(c[1]))
+        return self.surf.subsurface(rect.clip(self.surf.get_rect())).copy()
+
+
+def gradient_text(font, text, top, bottom):
+    """Text filled with a vertical gradient (the title screen's neon look)."""
+    mask = font.render(text, True, (255, 255, 255))
+    grad = pygame.Surface(mask.get_size(), pygame.SRCALPHA)
+    h = mask.get_height()
+    for y in range(h):
+        k = y / max(1, h - 1)
+        grad.fill([int(a + (b - a) * k) for a, b in zip(top, bottom)] + [255], (0, y, mask.get_width(), 1))
+    grad.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+    return grad
+
+
+def wrap(font, text, width):
+    """Text cut into lines no wider than width pixels."""
+    lines, cur = [], ""
+    for word in text.split():
+        t = (cur + " " + word).strip()
+        if font.size(t)[0] > width and cur:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = t
+    return lines + [cur] if cur else lines
+
+
+class Video:
+    """The frames: a header, the prompt bubble, the view, what it gave, progress dots."""
+
+    def __init__(self, film):
+        self.steps = film["steps"]
+        self.closing = "%d prompts. One drone. Made with Claude Code." % (len(self.steps) - 1)
+        sans = pygame.font.match_font("inter") or pygame.font.match_font("dejavusans")
+        self.f_prompt = pygame.font.Font(sans, 50)
+        self.f_label = pygame.font.Font(sans, 30)
+        self.f_end = pygame.font.Font(sans, 38)
+        self.f_step = pygame.font.Font(FONT, 34)
+        self.f_result = pygame.font.Font(FONT, 44)
+        self.title = gradient_text(pygame.font.Font(FONT, 92), "NEON CONDUIT", (255, 230, 120), (255, 70, 160))
+        self.sub = pygame.font.Font(FONT, 40).render(film["subtitle"], True, CYAN)
+        self.back = pygame.Surface((W, H))
+        for y in range(H):
+            self.back.fill([int(a + (b - a) * y / H) for a, b in zip(BG_TOP, BG_BOT)], (0, y, W, 1))
+        self.scr = pygame.Surface((W, H))
+
+    def bubble(self, prompt, t, y=330):
+        """The prompt in a chat bubble, typing itself in over TYPE_T."""
+        scr = self.scr
+        lines = wrap(self.f_prompt, "\u201c" + prompt + "\u201d", W - 200)
+        n = int(len(" ".join(lines)) * min(1.0, t / TYPE_T))
+        box = pygame.Rect(60, y, W - 120, 70 + 64 * len(lines))
+        pygame.draw.rect(scr, BUBBLE, box, border_radius=34)
+        pygame.draw.polygon(scr, BUBBLE, ((box.right - 120, box.bottom - 2), (box.right - 60, box.bottom + 34),
+                                          (box.right - 60, box.bottom - 2)))
+        scr.blit(self.f_label.render("prompt", True, GREY), (box.x + 40, y - 42))
+        shown = 0
+        for i, line in enumerate(lines):
+            part = line[:max(0, n - shown)]
+            shown += len(line) + 1
+            if part:
+                scr.blit(self.f_prompt.render(part, True, WHITE), (box.x + 40, y + 34 + 64 * i))
+
+    def frame(self, view, k, t, last_view):
+        """Step k's frame, t seconds into it, its view fading in over last_view."""
+        scr, steps = self.scr, self.steps
+        name, opts, prompt, result = steps[k]
+        scr.blit(self.back, (0, 0))
+        scr.blit(self.title, ((W - self.title.get_width()) // 2, 60))
+        scr.blit(self.sub, ((W - self.sub.get_width()) // 2, 170))
+        label = "WHERE IT STARTED" if k == 0 else "STEP %d / %d" % (k, len(steps) - 1)
+        lab = self.f_step.render(label, True, ORANGE)
+        scr.blit(lab, ((W - lab.get_width()) // 2, 250))
+        if prompt:
+            self.bubble(prompt, t)
+        v = pygame.transform.smoothscale(view, (W, VIEW_H))
+        fade = min(1.0, t / FADE_T) if last_view is not None else 1.0
+        if fade < 1.0:
+            scr.blit(pygame.transform.smoothscale(last_view, (W, VIEW_H)), (0, VIEW_Y))
+            v.set_alpha(int(255 * fade))
+        scr.blit(v, (0, VIEW_Y))
+        for y in (VIEW_Y, VIEW_Y + VIEW_H):
+            pygame.draw.line(scr, ORANGE, (0, y), (W, y), 3)
+        # What it gave, rising in once the prompt is typed.
+        a = max(0.0, min(1.0, (t - TYPE_T * 0.8) / 0.35)) if prompt else min(1.0, t / 0.4)
+        if a > 0:
+            res = self.f_result.render(result, True, CYAN if k < len(steps) - 1 else ORANGE)
+            if res.get_width() > W - 80:
+                res = pygame.transform.smoothscale(res, (W - 80, res.get_height() * (W - 80) // res.get_width()))
+            res.set_alpha(int(255 * a))
+            scr.blit(res, ((W - res.get_width()) // 2, VIEW_Y + VIEW_H + 44 + int(20 * (1 - a))))
+        if k == len(steps) - 1 and t > STEP_T:
+            end = self.f_end.render(self.closing, True, WHITE)
+            end.set_alpha(int(255 * min(1.0, (t - STEP_T) / 0.6)))
+            scr.blit(end, ((W - end.get_width()) // 2, VIEW_Y + VIEW_H + 150))
+        # Progress: a dot a step.
+        gap = min(40, (W - 120) // max(1, len(steps) - 1))
+        x0 = (W - gap * (len(steps) - 1)) // 2
+        for i in range(len(steps)):
+            col = ORANGE if i == k else (CYAN if i < k else (60, 66, 100))
+            pygame.draw.circle(scr, col, (x0 + gap * i, H - 90), 9 if i == k else 6)
+        return scr
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("drone", choices=sorted(FILMS), help="whose evolution to film")
+    ap.add_argument("-o", "--out", help="the video file to write (default: promo/neon_conduit_<drone>_evolution.mp4)")
+    ap.add_argument("--preview", action="store_true", help="save a sheet of stills next to it instead")
+    args = ap.parse_args()
+    film = FILMS[args.drone]
+    out = args.out or os.path.join(ROOT, "promo", "neon_conduit_%s_evolution.mp4" % args.drone)
+    enc = None
+    if not args.preview:
+        enc = subprocess.Popen(
+            ["gst-launch-1.0", "-q", "-e", "fdsrc", "fd=0", "!",
+             "rawvideoparse", "width=%d" % W, "height=%d" % H, "format=rgb", "framerate=%d/1" % FPS, "!",
+             "videoconvert", "!", "video/x-raw,format=I420", "!",
+             "x264enc", "speed-preset=slow", "bitrate=6000", "key-int-max=60", "!",
+             "video/x-h264,profile=high", "!", "mp4mux", "faststart=true", "!",
+             "filesink", "location=" + out],
+            stdin=subprocess.PIPE)
+    video, last_view, stills = Video(film), None, []
+    steps = film["steps"]
+    for k, (name, opts, prompt, result) in enumerate(steps):
+        scene = Scene(args.drone, film, load(args.drone, name), opts)
+        for _ in range(30):                     # under way
+            scene.step()
+        secs = INTRO_T if k == 0 else STEP_T + (OUTRO_T if k == len(steps) - 1 else 0)
+        frames = int(secs * FPS)
+        for f in range(frames):
+            scene.step()
+            scene.step()                        # a 60 Hz game, a 30 fps video
+            view = scene.view()
+            scr = video.frame(view, k, f / FPS, last_view)
+            if enc:
+                enc.stdin.write(pygame.image.tobytes(scr, "RGB"))
+            elif f == frames - 1 or (opts.get("scene") == "door" and f in (frames // 4, frames // 2)):
+                stills.append(pygame.transform.smoothscale(scr, (270, 480)))
+        last_view = view
+        print("step %d: %s" % (k, name), flush=True)
+    if enc:
+        enc.stdin.close()
+        if enc.wait():
+            sys.exit("encoding failed")
+        print("wrote", out)
+    else:
+        sheet = pygame.Surface((6 * 270, (len(stills) + 5) // 6 * 480))
+        for i, s in enumerate(stills):
+            sheet.blit(s, (i % 6 * 270, i // 6 * 480))
+        path = os.path.splitext(out)[0] + "_preview.png"
+        pygame.image.save(sheet, path)
+        print("wrote", path)
+
+
+if __name__ == "__main__":
+    main()
