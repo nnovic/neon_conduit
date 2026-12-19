@@ -42,7 +42,7 @@ import pygame  # noqa: E402
 from neon_conduit import drones  # noqa: E402
 from neon_conduit.audio import Silent  # noqa: E402
 from neon_conduit.config import PLAYER_D, SCREEN, SEG  # noqa: E402
-from neon_conduit.drones import stinger  # noqa: E402
+from neon_conduit.drones import chain, stinger  # noqa: E402
 from neon_conduit.game import Game  # noqa: E402
 from neon_conduit.level import Level, new_object, new_section  # noqa: E402
 from neon_conduit.patterns import PATTERNS  # noqa: E402
@@ -158,6 +158,10 @@ class Viewer:
         self.live_t = 0.0
         if not self.live:
             self.drones = drones.spawn(name, g.sled_z + self.dist, random.Random(1), self.pattern())
+            for o in self.drones:                   # a chain's wall: as many wagons as it keeps
+                if "wall" in o:
+                    chain.trim(o, g)
+            self.drones = [o for o in self.drones if not o.get("gone")]
             g.track.objects = list(self.drones)
 
     def pose(self):
@@ -171,6 +175,8 @@ class Viewer:
             name = o["type"]
             if name == "chain":
                 o["zb"] = z
+                if "wall" in o:                         # a wall: shown turned
+                    o["turn"] = 1.0
             elif name == "stinger":
                 if o["slot"] is not None:
                     a = stinger.ring_angle(o, self.angle, self.game)
@@ -178,6 +184,8 @@ class Viewer:
             elif name == "hauler":
                 o["phase"] = "hold"
             o.update(a=a, a0=a)
+            if name == "chain" and "wall" in o:
+                o["yaw"] = chain.place(o, self.game, o["pods"][0])[2]
 
     # ------------------------------------------------------------ the drone list
     def pattern(self):

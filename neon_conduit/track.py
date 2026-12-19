@@ -16,6 +16,8 @@ LOOK_BITS = 32          # size of the random number that sets a track's decorati
 # kind (difficulty.packs), shuffled and spread evenly along the run (see _plan_run).
 RUN_MARGIN = 6          # no pack closer than this many segments to either gate of its run
 PACK_JITTER = 0.3       # each pack is shifted at random by up to this share of its room either way
+PACK_REACH = 8          # a pack is placed once the track is built this many segments past it
+                        # (the longest: a chain of 8 wagons, 31.5 units, reaches 7 beyond)
 
 
 class Track:
@@ -216,9 +218,9 @@ class Track:
             self.due.append((int(seg), name))
 
     def _place_due(self):
-        """The planned packs on track now built (with a segment beyond, to size them)."""
+        """The planned packs on track now built, as far as they reach (PACK_REACH)."""
         rng = self.rng
-        while self.due and self.due[0][0] < len(self.curv) - 2:
+        while self.due and self.due[0][0] + PACK_REACH < len(self.curv) - 2:
             seg, name = self.due.pop(0)
             level = self.gate_level(seg)
             z = seg * SEG

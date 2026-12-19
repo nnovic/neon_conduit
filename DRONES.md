@@ -50,14 +50,14 @@ in the open.
 
 In **bold**, what each difficulty level sets (`edit_drones.py`).
 
-| Kind | Pack | Standard move | Alternate move | Aggressive | Crash |
-|---|---|---|---|---|---|
-| **wisp** | alone | met from the front, swaying from side to side on the wall, up to its **swing** and **swing speed** | — | — | yes |
-| **stinger** | a ring, as many as its **spacing** fits, with or without a **gap** | the ring overtakes from behind all at once, then each turns round to face the sled | the same ring, overtaking one after the other | **aggressive** (drawn red): once turned round, it steers for the sled, slower than the sled swerves | once it has gone past |
-| **chain** | its wagons, 1 to 8 (**pods**) | a train flying straight on one line: in a tube, no higher than its **max angle**; on a road, anywhere across | the train scatters ahead, its wagons fanning out to lines of their own | — | yes, per wagon |
-| **warden** | alone | creeps forward, swaying slowly | — | — | once; then harmless |
-| **hauler** | alone | flies high, keeps just ahead of the sled, drops one mine | — | — | no: too high |
-| **mine** | — (not on its own) | dropped by a hauler, lies on the surface | — | — | yes |
+| Kind | Where | Pack | Standard move | Alternate move | Aggressive | Crash |
+|---|---|---|---|---|---|---|
+| **wisp** | ahead, on the floor or low on the walls; on a road, between its kerbs | alone | met from the front, swaying from side to side, up to its **swing** and **swing speed** | — | — | yes |
+| **stinger** | behind, then ahead: a ring round the tube, or across a road | a ring, as many as its **spacing** fits, with or without a **gap** | the ring overtakes from behind all at once, then each turns round to face the sled | the same ring, overtaking one after the other | **aggressive** (drawn red): once turned round, it steers for the sled, slower than the sled swerves | once it has gone past |
+| **chain** | ahead, on one line: in a tube, no higher than its **max angle**; on a road, anywhere across | its wagons, 1 to 8 (**pods**) | a train flying straight on | the train scatters ahead, its wagons fanning out to lines of their own | **aggressive** (drawn red): a train turns a quarter round its middle wagon ahead of the sled, its wagons side by side across the track: a wall, in a tube on the floor's middle or a side wall, at most 3 wagons; on a road, as many as fit across it | yes, per wagon |
+| **warden** | ahead, on the floor or low on the walls | alone | creeps forward, swaying slowly | — | — | once; then harmless |
+| **hauler** | ahead, high over the sled's lane | alone | keeps just ahead of the sled, drops one mine | — | — | no: too high |
+| **mine** | on the surface, just ahead of the sled where a hauler drops it (or where a level sets it) | — (not on its own) | lies there | — | — | yes |
 
 ## Packs
 
@@ -83,6 +83,7 @@ at cruising speed, and a run is 425.
 | **chain** | single | one chain alone, its wagons coupled (hand-made levels and the drone viewer only) | never |
 | | train | the same: its wagons coupled, one behind the other on one line | main |
 | | scatter | a train that, met coupled, uncouples when the sled would reach it in `SPLIT_LEAD` (1.6 s), its wagons fanning out over `SPLIT_TIME` (0.7 s) to lines of their own, spread evenly within its level's max angle (across a road: over its whole width), shuffled, each turning its nose into its swerve, the room between them growing; settled 0.9 s before the sled comes, then flying straight on. Each wagon is a one-wagon chain, shot or crashed into on its own line | alternate |
+| | wall | an aggressive train, drawn red from the start: when the sled would reach its middle wagon in `WALL_LEAD` (1.3 s), it turns a quarter (`WALL_TURN`) round that wagon over `WALL_TIME` (0.7 s), a wall 0.6 s before the sled comes, its wagons ending side by side across the track, end on to the sled (each then as wide as a wagon is long: `half_w`). In a tube the train flies on one of `WALL_LINES`, drawn at random whatever its level's max angle: the middle of the floor (0°) or either side wall (±90°), and its wall has at most `WALL_TUBE` (3) wagons, along the surface (on the curved wall each wagon is a trapezoid, its ends pointing at the middle of the tube, so neighbours fit together round the curve). On a road its wall has at most as many wagons as fit across it side by side (3 on a road of the tube floor's width, more on a widened one). The size is decided as the train sets off (`trim`, `WAKE` ahead: out of sight), from the `WALL_SPAN` segments it will turn on (a tube anywhere there: 3; else the narrowest road's fit); the wagons over leave the track then (`o["gone"]`). Should it still meet a road too narrow for it, it turns in stretches as wide as the road, each round its own middle: rows, one behind the other. Steer round it, shoot a hole in it (a hole one wagon wide is a tight fit), or boost through. Each wagon is a one-wagon chain | a train, with its level's aggressive chance; also in hand-made levels and the drone viewer |
 
 On the random track, packs follow the kind's **difficulty levels** (`edit_drones.py`,
 saved in `difficulty.json`, read by `difficulty.py`): each level sets the **chance of the
@@ -112,6 +113,9 @@ of the tutorial) to just before the next, each shifted a little at random within
 - **aggressive**: each stinger's chance to be aggressive: drawn red from the start (fair
   warning), once turned round to face the sled it steers for it, at `HOME_RATE` (1.2
   radians a second, where the sled swerves at up to about 4.6), instead of holding its place.
+
+For chains: **pods** (1 to 8), **max angle** (0 to 90°, in a tube), and **aggressive**,
+a train's chance to come as a wall (above; a train that scatters never does).
 
 The drone editor rates each level (100: its packs as they came before levels) from the kind's
 optional `rate(pattern, size, **extras)`, averaged over the level's sizes.

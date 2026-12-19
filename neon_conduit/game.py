@@ -514,6 +514,8 @@ class Game:
                     if z - pz < 320:
                         o["z"] = z + o.get("v", DRONE_SPEED) * self.max_speed * dt
                     o["a"] = o["a0"] + o["amp"] * math.sin(self.t * o["w"] + o["ph"])
+                if o.get("gone"):                           # left the track (not downed)
+                    continue
                 z = o["z"]
                 flat = tr.open[int(z // SEG)]
                 if drones.harmless(o):

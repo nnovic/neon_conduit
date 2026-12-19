@@ -31,7 +31,7 @@ at random, as the endless track does. A door closes every outdoor run as the tub
 Objects sit at segment `seg` from the start, at wall angle `angle` (radians: 0 the
 middle of the floor, +/- pi the ceiling). Their kinds, with their own settings (numbers, or
 named choices such as a stinger's `pack`: single, ring or ring in turn; a chain's: single,
-train or scatter), are listed
+train, scatter or wall), are listed
 in OBJECT_KINDS: a new kind of obstacle is an entry there, plus what it does in
 Game._objects and how it looks in Renderer._object.
 
@@ -79,7 +79,8 @@ OBJECT_KINDS = {
         "speed": (DRONE_SPEED, 0.0, 1.0, 0.1),   # flying forward, as a fraction of top speed
     }),
     # Three linked pods in a line, flying straight forward, one shot each (drones/chain.py).
-    # `pack`: alone (a train), or the pattern it comes in (a train, or one that scatters).
+    # `pack`: alone (a train), or the pattern it comes in (a train, one that scatters, or
+    # an aggressive one that turns into a wall).
     "chain": ObjectKind("Chain", "c", (255, 60, 200), settings={
         "speed": (0.4, 0.0, 1.0, 0.1),
     }, length=12.0, choices={"pack": drones.packs("chain")}),

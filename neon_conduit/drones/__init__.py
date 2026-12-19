@@ -7,7 +7,8 @@
     setup(o, rng)  fills in a new drone of the kind (its sway, its starting state...)
     move(o, game, dt, pz)
                    moves it and returns True; or returns False to leave it to the moves all
-                   drones share (forward at its speed, swaying on its sine: Game._objects)
+                   drones share (forward at its speed, swaying on its sine: Game._objects).
+                   Setting o["gone"] takes it off the track (not downed): out of sight only
     harmless(o)    True while it can't crash into the sled (nor be rammed by it)
     shootable(o)   (optional) True while beams can hit it: not harmless(o) if not given
                    (a stinger overtaking can be shot, though it can't crash into the sled)
@@ -17,6 +18,8 @@
                    if not given. Above CRASH_HIGH it can't crash into the sled
     HALF_W         (optional) its half-width along the wall, in world units: 1 if not given.
                    Bigger drones are hit, and hit the sled, that much further out
+    half_w(o)      (optional) the same for drone o as it is now, instead (a chain's wagon,
+                   turned, is wider)
     FLYING         (optional) True: it flies, clear of the ground and walls; only beams aimed
                    up (the Down key) can hit it. False if not given: it keeps to the ground or
                    a wall, and only straight beams (level, or lowered with Up) can hit it
@@ -83,7 +86,8 @@ wisp). Beams and crashes are the same for all (Game._shoot, Game._objects).
     wisp     met from the front, swaying on the wall: the basic drone
     stinger  comes from behind, overtakes the sled (no crash, but it can be shot), then
              cuts across its way
-    chain    pods in a line flying straight forward, or scattering: a shot pops the nearest
+    chain    pods in a line flying straight forward, scattering, or turning into a wall: a
+             shot pops the nearest
     warden   can't be shot down: steer round it, or boost through it
     hauler   flies high (aim up to hit it), keeps ahead of the sled and drops mines
     mine     dropped by a hauler: lies on the surface, one shot
@@ -187,7 +191,8 @@ def height(o):
 
 def reach(o):
     """How much further out than a wisp drone o is hit, and hits the sled (world units)."""
-    return getattr(kind(o), "HALF_W", 1.0) - 1.0
+    f = getattr(kind(o), "half_w", None)
+    return (f(o) if f else getattr(kind(o), "HALF_W", 1.0)) - 1.0
 
 
 def flying(o):

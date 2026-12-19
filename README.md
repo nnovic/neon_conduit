@@ -196,7 +196,12 @@ Max angle, how high up a tube's wall the chain may ride, either side, 0Â° to 90Â
 a road it has no effect, the chain goes anywhere across it. A chain comes as a train
 (main pattern) or as a train that scatters (alternate): met coupled, it uncouples a little
 ahead of the sled, its wagons fanning out to lines of their own and flying on apart; a chain
-level sets the scatter's chance, 0 to 100 % (0 % in a level that doesn't say). Wardens
+level sets the scatter's chance, 0 to 100 % (0 % in a level that doesn't say), and its
+Aggressive chance, 0 to 100 %: an aggressive train, drawn red, turns a quarter round its
+middle wagon a little ahead of the sled, its wagons side by side across the track, a wall
+to steer round, shoot a hole in or boost through: in a tunnel, on the middle of the floor
+or on a side wall, at most 3 wagons; on a road, as many as fit across it. Hand-made levels and the drone viewer have it as the chain's
+"wall" pattern. Wardens
 and haulers have nothing to set. Each drone that comes in packs has one main
 pattern and one alternate: for stingers, a ring overtaking all at once (main) or one after the
 other (alternate). A stinger level sets the alternate's chance, 0 to 100 % (else the main

@@ -129,7 +129,12 @@ These were settled with the user; don't change them without asking.
   first; or, its alternate pattern, a train that scatters: met coupled, it uncouples about
   1.6 s before the sled would reach it, its wagons fanning out to lines of their own (spread
   within its max angle, or across a road), noses turned into the swerve, settled 0.9 s
-  before the sled comes; each wagon then a drone of its own), **warden** (can't be shot: shots spark off it; dodge it, or boost through it
+  before the sled comes; each wagon then a drone of its own; a train may be aggressive
+  (a level's chance; red from the start): about 1.3 s before the sled reaches it, it turns
+  90° round its middle wagon, its wagons side by side across the track, a wall to steer
+  round, shoot a hole in or boost through; in a tunnel it is on the middle of the floor
+  (0°) or a side wall (±90°), at most 3 wagons; in the open, at most as
+  many as fit across the road), **warden** (can't be shot: shots spark off it; dodge it, or boost through it
   unharmed; it stays, harmless once met) and **hauler** (flies high over the sled's lane:
   aim up with the Down key, 1 shot; keeps ahead and drops a single **mine**, close to the
   sled (50 units ahead), 1 shot, that crashes the sled; it matches the sled's speed so it
@@ -142,7 +147,7 @@ These were settled with the user; don't change them without asking.
   its pack is its wagons), the others' levels are a lone drone (with the
   kind's extras: a wisp's swing and swing speed; a chain's number of pods, 1 to 8, and its max angle,
   how high up a tube's wall its line may be, 0-90° (0°: along the bottom; on roads it
-  has no effect, a chain goes anywhere across);
+  has no effect, a chain goes anywhere across), and its aggressive chance (a wall);
   nothing for the others).
   `edit_drones.py` defines what each level is (each kind that comes in packs has exactly
   one main and one alternate pattern, `MAIN_PACK` / `ALT_PACK`; a level sets the alternate's
