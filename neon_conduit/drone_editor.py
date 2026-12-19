@@ -10,7 +10,7 @@ settings of the chosen level: the chance of the kind's alternate pack pattern, 0
 (each kind that comes in packs has one main pattern and one alternate), its spacing
 (metres between neighbours: how many drones that makes, many round a tube, few across a
 road), and the kind's extras (a ring's gap: how many places from the sled's line, up to half
-the ring, 0 for none; suicidal stingers: a chance in percent), shared by both patterns. A
+the ring, 0 for none; aggressive stingers: a chance in percent), shared by both patterns. A
 drone that comes alone has only its extras, if any (a wisp's widest swing, in percent of
 the width: a road's between its kerbs, a tube's whole way round; its fastest swings a
 minute). Each level is
@@ -429,7 +429,7 @@ class DroneEditor:
         self.caption = self.describe(self.pack)
 
     def describe(self, pack):
-        """What a pack is, in words: its pattern, size, gap, suicidal drones (or as the kind's
+        """What a pack is, in words: its pattern, size, gap, aggressive drones (or as the kind's
         own describe() says)."""
         if not pack:
             return ""
@@ -444,9 +444,9 @@ class DroneEditor:
         if o["ring"] > len(pack):
             empty = (set(range(o["ring"])) - {m["slot"] for m in pack}).pop()
             words.append("a gap %d away" % min(empty, o["ring"] - empty))
-        mad = sum(1 for m in pack if m.get("suicidal"))
+        mad = sum(1 for m in pack if m.get("aggressive"))
         if mad:
-            words.append("%d suicidal" % mad)
+            words.append("%d aggressive" % mad)
         return ",  ".join(words)
 
     def reload_plans(self):

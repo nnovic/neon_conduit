@@ -204,7 +204,7 @@ one comes); the rest is shared by both patterns: its spacing
 (metres between neighbouring stingers: how many that makes depends on where the ring forms,
 many round a tube, few across a narrow road; the note beside it gives both), a ring's gap
 (an escape route: one stinger left out, that many places from the sled's line, up to half
-the ring; 0 for none) and the chance that each stinger is suicidal (drawn red, it steers for the sled once it has turned round).
+the ring; 0 for none) and the chance that each stinger is aggressive (drawn red, it steers for the sled once it has turned round).
 Click - / + to change a setting (Shift for ten steps), A adds a level (a copy of the chosen
 one, right below it, and chosen in its turn), Delete removes it, Shift+Up / Shift+Down moves the chosen level up or down the list,
 asking first which gates of the Voyage plan it should come on: S, swap the gates too (it
@@ -213,7 +213,7 @@ its own too, under their new numbers); Esc cancels. Each level shows the gates i
 rating: 100 is the packs as they came before levels, 200 twice as hard, with how much harder
 (red) or easier (green) it is than the level above it; the chosen level is compared with
 the levels on both sides. The rating is a rough estimate from weights in the drone's module
-(more stingers are harder, one after the other harder still, a gap easier, suicidal harder),
+(more stingers are harder, one after the other harder still, a gap easier, aggressive harder),
 not a measurement; a level with both patterns is rated by their chances.
 On the right, packs drawn from the chosen level come at the sled, one after the other,
 the alternate pattern as often as its chance (R for a new one, T to see them in a tube or on a road). Ctrl+S saves

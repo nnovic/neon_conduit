@@ -11,7 +11,7 @@ edit_voyage.py (a calendar) when it comes; both are saved in difficulty.json:
                                             makes depends on where the pack forms
            "gap": 1,                        the kind's extras (its EXTRAS): numbers (its
                                             COUNTS, up to its count_max), or else chances in %
-           "suicidal": 0},
+           "aggressive": 0},
           ...
         ],
         "voyage": [                         the plan: which level on which gates...
@@ -33,7 +33,7 @@ forms with that spacing (the kind's size_for: a stinger ring round a tube, or ac
 road). Each extra is given to the kind's pack() (or single(), for a kind that comes
 alone): a number for its COUNTS (how many places from the sled's line a stinger ring's gap
 is, 0: none; a wisp's fastest swings a minute), else in percent (each stinger's chance to be
-suicidal; a wisp's widest swing, of the section's width).
+aggressive; a wisp's widest swing, of the section's width).
 
 Every kind the random track brings (its UNLOCK not None: all but the mine) has levels. One
 that doesn't come in packs (no MAIN_PACK) is a lone drone at each, with only its extras
@@ -83,6 +83,16 @@ def default_level(name):
     if not spaced(m):
         return {"alternate": m.ALT_ODDS, **ex} if patterned(m) else ex
     return {"alternate": m.ALT_ODDS, "spacing": spacing_of(m.pack_size(m.MAIN_PACK, 0)), **ex}
+
+
+OLD_NAMES = {"aggressive": "suicidal"}   # extras renamed since: read from files that have them
+                                         # under their old name
+
+
+def _extra(lv, m, extra):
+    """Level lv's value for that extra of drone module m, as a file has it: under its name,
+    or its old one (OLD_NAMES), or else a new level's."""
+    return lv.get(extra, lv.get(OLD_NAMES.get(extra), extra_default(m, extra)))
 
 
 def extra_default(m, extra):
@@ -150,7 +160,7 @@ def clean_level(name, lv):
     from . import drones
     m = drones.TYPES[name]
     if not spaced(m):                               # a lone drone: its extras, if any...
-        out = {e: max(extra_min(m, e), min(extra_max(m, e, {}), int(lv.get(e, extra_default(m, e)))))
+        out = {e: max(extra_min(m, e), min(extra_max(m, e, {}), int(_extra(lv, m, e))))
                for e in getattr(m, "EXTRAS", {})}
         if patterned(m):                            # ...and its alternate pattern's chance
             out = {"alternate": max(0, min(100, int(lv.get("alternate", m.ALT_ODDS)))), **out}
@@ -177,7 +187,7 @@ def clean_level(name, lv):
     out = {"alternate": max(0, min(100, int(round(chance)))),
            "spacing": max(SPACING[0], min(SPACING[1], spacing))}
     for extra in getattr(m, "EXTRAS", {}):
-        v = int(lv.get(extra, extra_default(m, extra)))
+        v = int(_extra(lv, m, extra))
         if counted(m, extra) and "patterns" in lv:      # a chance in %, before counts: 1 if likely
             v = int(v >= 50)
         out[extra] = max(extra_min(m, extra), min(extra_max(m, extra, out), v))

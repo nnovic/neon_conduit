@@ -48,14 +48,16 @@ in the open.
 
 ## The kinds
 
-| Kind | From gate | Look | Moves | Shots to down | Crash |
+In **bold**, what each difficulty level sets (`edit_drones.py`).
+
+| Kind | Pack | Standard move | Alternate move | Aggressive | Crash |
 |---|---|---|---|---|---|
-| **wisp** | 0 (most common) | a little orange quadcopter, tilted forward: four rotors in rings, each showing faint, flickering copies of its blades (turning slowly, as a camera catches a spinning rotor), a shiny black camera ball facing the sled (as a security camera's dome), vivid blue lights on its rotors; `HALF_W` 1.54, so it is hit, and hits the sled, a little further out than a 1-wide drone | flies forward slower than the sled, so it is met from the front; sways from side to side on the wall (on the random track, up to its level's widest swing, a share of the road's width or of the way round a tube, and fastest swing speed) | 1, straight | yes |
-| **stinger** | 1 | cyan dart with a trail | waits until the sled reaches it, then comes from behind a little way round the tube and overtakes; once 40 units ahead, cuts across onto the sled's line, turning round to face it, and slows down to be caught up with. Usually in packs (below) | 1, straight, from the moment it is in play (overtaking included) | only once it has gone past and cuts across |
-| **chain** | 2 | 3 self-driving freight wagons (on the random track, as many as its level's `pods`, 1 to 8) (dark cargo containers: chamfered edges, plain sides, neon magenta edges, a glowing sensor bar facing the sled) flying as a train, close one behind the other, rocking a little | flies straight forward on one line of the wall, no sway, slower than a wisp; in a tube, on a line drawn at random no higher up the wall than its level's `max_angle` either side (0-90°, 90° the lower half of the tube; 0° along the bottom); on a road, anywhere across it (`max_angle` has no effect there); through a door between a road and a tube it keeps to the road (the door's mouth), easing back to its line on the wall over `DOOR_EASE` once in | 1 per pod, nearest first | yes, per pod |
-| **warden** | 3 | dark hexagon, pulsing white rim, wide | creeps forward, swaying slowly over a strip of wall | can't be shot: sparks | yes, once; then harmless until left behind |
-| **hauler** | 4 | wide yellow wing, high up | comes from the front, then keeps just ahead of the sled, closing in at the same slow pace whatever the sled's speed; drops one mine | 1, aimed up (Down) | no: flies too high |
-| **mine** | dropped by haulers only | red spiked ball, blinking light | falls to the surface 50 units ahead of the sled and lies there | 1, straight | yes |
+| **wisp** | alone | met from the front, swaying from side to side on the wall, up to its **swing** and **swing speed** | — | — | yes |
+| **stinger** | a ring, as many as its **spacing** fits, with or without a **gap** | the ring overtakes from behind all at once, then each turns round to face the sled | the same ring, overtaking one after the other | **aggressive** (drawn red): once turned round, it steers for the sled, slower than the sled swerves | once it has gone past |
+| **chain** | its wagons, 1 to 8 (**pods**) | a train flying straight on one line: in a tube, no higher than its **max angle**; on a road, anywhere across | the train scatters ahead, its wagons fanning out to lines of their own | — | yes, per wagon |
+| **warden** | alone | creeps forward, swaying slowly | — | — | once; then harmless |
+| **hauler** | alone | flies high, keeps just ahead of the sled, drops one mine | — | — | no: too high |
+| **mine** | — (not on its own) | dropped by a hauler, lies on the surface | — | — | yes |
 
 ## Packs
 
@@ -107,14 +109,14 @@ of the tutorial) to just before the next, each shifted a little at random within
   stinger less. A smaller ring (on a road) has it as far as it goes. On a road the ring's
   first place is the one nearest the sled, and the ring is turned over if that keeps the
   gap on the road;
-- **suicidal**: each stinger's chance to be suicidal: drawn red from the start (fair
+- **aggressive**: each stinger's chance to be aggressive: drawn red from the start (fair
   warning), once turned round to face the sled it steers for it, at `HOME_RATE` (1.2
   radians a second, where the sled swerves at up to about 4.6), instead of holding its place.
 
 The drone editor rates each level (100: its packs as they came before levels) from the kind's
 optional `rate(pattern, size, **extras)`, averaged over the level's sizes.
 For stingers it is rough weights (`RATE_*`): a ring's size to the power 1.3, x0.8 one after
-the other, with a gap n places away one stinger less and x(1 - 0.4 / n), x(1 + 0.8 suicidal). A judgement, not measured: retune them if a
+the other, with a gap n places away one stinger less and x(1 - 0.4 / n), x(1 + 0.8 aggressive). A judgement, not measured: retune them if a
 level plays harder or easier than its rating says.
 
 Without levels (a hand-made level's packs, or a kind with none), `drones.spawn()` takes a
@@ -182,7 +184,7 @@ race: something to steer through, or one good shot that clears the way, not more
   sled.py.
 
 ### Fairness, for any of them
-- Show the behaviour on the drone before it acts (a colour, or a pulse), as the suicidal
+- Show the behaviour on the drone before it acts (a colour, or a pulse), as the aggressive
   stinger's red does.
 - Every pack leaves a way through once settled, as a ring's gap does.
 - Weigh it in the kind's difficulty `rate()`, so the difficulty editor still compares levels

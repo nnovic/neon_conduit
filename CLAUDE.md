@@ -123,7 +123,7 @@ These were settled with the user; don't change them without asking.
   any time; then cuts across ahead, 1 shot; in packs (never alone on the random track; a level may place one alone): a ring round the tube,
   all at once or one after the other 0.4 s apart, each holding its place in the ring and
   turning round to face the sled; a ring may have a gap (one place left empty,
-  a level's `gap` places from the sled's line, either side, 1 to half the ring, 0: none) and stingers may be suicidal (red, homing in on the sled once turned round,
+  a level's `gap` places from the sled's line, either side, 1 to half the ring, 0: none) and stingers may be aggressive (red, homing in on the sled once turned round,
   at most `HOME_RATE`, slower than the sled swerves)) and **chain** (3 linked pods in a
   line, flying straight forward on one line of the wall, no sway; 1 shot each, nearest
   first; or, its alternate pattern, a train that scatters: met coupled, it uncouples about
@@ -148,7 +148,7 @@ These were settled with the user; don't change them without asking.
   one main and one alternate pattern, `MAIN_PACK` / `ALT_PACK`; a level sets the alternate's
   chance, 0-100 %; shared by both, its spacing:
   metres between drones, the count worked out where the pack forms, so packs suit narrow
-  roads as well as tubes; the kind's `EXTRAS`: stinger `gap` a number of places, `suicidal` a chance in percent), with no
+  roads as well as tubes; the kind's `EXTRAS`: stinger `gap` a number of places, `aggressive` a chance in percent), with no
   gate. `edit_voyage.py`, a calendar (a column per drone, gates 1-100 down the page, blocks
   of levels to drag), plans which level comes on which gates: a level can be used on several
   spans; where no block is, that drone doesn't come at all (it replaces UNLOCK's gate).

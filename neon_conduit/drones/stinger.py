@@ -16,7 +16,7 @@ a tube, few across a narrow road (size_for).
 
 Difficulty levels (difficulty.py, edit_drones.py) can leave a gap in a ring, an escape
 route (EXTRAS "gap": 0 for none, else how many places from the sled's line one place of
-the ring is left empty), and make stingers suicidal ("suicidal"): drawn red, once turned
+the ring is left empty), and make stingers aggressive ("aggressive"): drawn red, once turned
 round to face the sled such a stinger steers for it instead of holding its line, though
 slower than the sled can swerve."""
 import math
@@ -40,7 +40,7 @@ SLOW = 0.35                     # ...and slows down to this fraction of top spee
 EASE = 1.5                      # how fast its speed eases to that (fraction of the gap per second)
 COL = (40, 220, 255)            # its cyan dart...
 CORE = (220, 250, 255)          # ...its pale fin...
-MAD_COL = (255, 50, 70)         # a suicidal one's red dart, warning it will come for the sled...
+MAD_COL = (255, 50, 70)         # an aggressive one's red dart, warning it will come for the sled...
 MAD_CORE = (255, 210, 200)      # ...and its fin
 TRAIL = 6                       # ...and the pieces of its trail, 1.5 world units each
 # The trail swings gently from side to side, a wave running down it from the dart to its tip
@@ -61,9 +61,9 @@ ALT_PACK = "ring in turn"       # ...unless it comes in this one, with a level's
 ALT_ODDS = 50                   # ...or this one, in percent, where no level says
 RING = 6                        # stingers in a ring without a difficulty level (see pack_size)
 RING_GAP = 0.4                  # in turn: seconds between one setting off and the next
-HOME_RATE = 1.2                 # a suicidal stinger steers for the sled this fast round the tube
+HOME_RATE = 1.2                 # an aggressive stinger steers for the sled this fast round the tube
                                 # (radians a second; the sled swerves up to about 4.6)
-EXTRAS = {"gap": "places away (0: none)", "suicidal": "stingers homing in"}
+EXTRAS = {"gap": "places away (0: none)", "aggressive": "stingers homing in"}
 COUNTS = ("gap",)               # extras that are a number (see count_max); the others, chances in %
 # How hard a pack is, for the drone editor's rating (see rate): rough weights, a judgement
 # of what the racer has to do, not measured.
@@ -76,7 +76,7 @@ RATE_IN_TURN = 1.25             # one after the other: harder than all at once. 
 RATE_GAP = 0.4                  # an escape route next to the sled's line takes this share of a
                                 # ring's difficulty away (besides the stinger it leaves out); one
                                 # n places away, a share n times smaller
-RATE_SUICIDAL = 0.8             # a suicidal stinger is this much harder than a plain one (it
+RATE_AGGRESSIVE = 0.8           # an aggressive stinger is this much harder than a plain one (it
                                 # closes the room left round it, so it has to be shot)
 
 
@@ -84,7 +84,7 @@ def setup(o, rng):
     # Out of play until the sled reaches its z, then after `delay` seconds; `slot`: its
     # place in a ring (None: a lone stinger)
     # `home`: where it was placed, which decides how its ring is laid out (see ring_angle)
-    o.update(v=0.0, phase="wait", delay=0.0, slot=None, suicidal=False, home=o["z"])
+    o.update(v=0.0, phase="wait", delay=0.0, slot=None, aggressive=False, home=o["z"])
 
 
 def size_for(spacing, track=None, z=0.0):
@@ -116,11 +116,11 @@ def count_max(extra, size):
     return size // 2
 
 
-def pack(pattern, size, rng=random, gap=0, suicidal=0.0):
+def pack(pattern, size, rng=random, gap=0, aggressive=0.0):
     """The members of a pack: a ring of `size` places, their places in it and, in turn, when
     each sets off (going round the ring). gap: 0, or one place left empty, that many places
     from the one on the sled's line, either side at random (an escape route; the ring has
-    one stinger less); suicidal: each stinger's chance to be suicidal (0 .. 1)."""
+    one stinger less); aggressive: each stinger's chance to be aggressive (0 .. 1)."""
     places = size
     empty = ()
     gap = min(gap, places // 2) if places >= 3 else 0   # too small a ring for it: as far as it
@@ -130,16 +130,16 @@ def pack(pattern, size, rng=random, gap=0, suicidal=0.0):
     wait = RING_GAP if pattern == "ring in turn" else 0.0
     slots = [i for i in range(places) if i not in empty]
     hole = empty[0] if empty else None
-    return [{"slot": s, "ring": places, "hole": hole, "delay": k * wait, "suicidal": rng.random() < suicidal}
+    return [{"slot": s, "ring": places, "hole": hole, "delay": k * wait, "aggressive": rng.random() < aggressive}
             for k, s in enumerate(slots)]
 
 
-def rate(pattern, size, gap=0, suicidal=0.0):
+def rate(pattern, size, gap=0, aggressive=0.0):
     """How hard a pack is (no unit: only compared with others): a ring of size places, with
-    a gap that many places from the sled's line (0: none), each stinger suicidal with that
+    a gap that many places from the sled's line (0: none), each stinger aggressive with that
     chance (0 .. 1)."""
     gap = min(gap, size // 2) if size >= 3 else 0   # as pack() has it
-    r = (size - 1 if gap else size) ** RATE_CROWD * (1 + RATE_SUICIDAL * suicidal)
+    r = (size - 1 if gap else size) ** RATE_CROWD * (1 + RATE_AGGRESSIVE * aggressive)
     if pattern == "ring in turn":
         r *= RATE_IN_TURN
     if gap:
@@ -200,8 +200,8 @@ def move(o, game, dt, pz):
             o.update(phase="cut", cut_t=0.0, cut_from=o["a"], cut_to=to, turn=d)
     else:                                       # cutting across, then cruising
         o["cut_t"] += dt
-        if o.get("suicidal") and o["cut_t"] - dt >= CUT_TIME:
-            # Turned round: a suicidal one steers for the sled (no faster than HOME_RATE).
+        if o.get("aggressive") and o["cut_t"] - dt >= CUT_TIME:
+            # Turned round: an aggressive one steers for the sled (no faster than HOME_RATE).
             d = math.remainder(game.theta - o["a"], 2 * math.pi)
             o["a"] = o["a0"] = o["a"] + max(-HOME_RATE * dt, min(HOME_RATE * dt, d))
         else:
@@ -268,7 +268,7 @@ def draw(r, o):
     if o["phase"] == "wait":
         return
     scr, z, a = r.screen, o["z"], o["a"]
-    col, core = (MAD_COL, MAD_CORE) if o.get("suicidal") else (COL, CORE)
+    col, core = (MAD_COL, MAD_CORE) if o.get("aggressive") else (COL, CORE)
     turn = turned(o)
 
     def proj(along, a, across, h, rigid):

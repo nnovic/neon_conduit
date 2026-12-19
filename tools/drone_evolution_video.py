@@ -151,7 +151,7 @@ FILMS = {
              "The same ring, one after the other"),
             ("04_ribbon_tail", {}, "When the stinger turns, the tail should turn more elegantly.",
              "The tail curves round like a ribbon"),
-            ("05_gap_suicidal", {"pack": "ring", "gap": 1.0, "suicidal": 0.5},
+            ("05_gap_aggressive", {"pack": "ring", "gap": 1.0, "aggressive": 0.5},
              "Extra behaviours: a gap in the ring (an escape route), and suicidal stingers "
              "(aiming at the sled instead of going straight).", "A gap to slip through, red stingers homing in"),
             ("06_gap_places", {"pack": "ring", "gap": 2},
@@ -193,7 +193,7 @@ def load(drone, name):
 
 def pack_members(mod, opts, track, z):
     """The settings for new() of the pack opts asks for ("pack": its pattern, none: one
-    drone alone; "gap", "suicidal": its extras; "spacing": metres between neighbours, else
+    drone alone; "gap", "aggressive": its extras; "spacing": metres between neighbours, else
     the version's own ring size), as that version of the drone lays packs out."""
     pattern = opts.get("pack")
     if pattern is None:
@@ -201,8 +201,10 @@ def pack_members(mod, opts, track, z):
     if mod.pack.__code__.co_argcount == 1:      # the first packs: always a full ring
         return mod.pack(pattern)
     size = mod.size_for(opts["spacing"], track, z) if "spacing" in opts else mod.RING
+    # (aggressive stingers were called suicidal in the versions before the name changed)
+    angry = "aggressive" if "aggressive" in mod.pack.__code__.co_varnames else "suicidal"
     return mod.pack(pattern, size, random.Random(3), gap=opts.get("gap", 0),
-                    suicidal=opts.get("suicidal", 0.0))
+                    **{angry: opts.get("aggressive", 0.0)})
 
 
 class RaceScene:
@@ -235,7 +237,7 @@ class RaceScene:
                    and o["z"] - g.sled_z < RACE_FIRE for o in g.track.objects)
         g.update(1 / 60, Controls(0, fire))
         g.time_left = 99
-        # A suicidal one that gets through is rammed, not crashed into: the show goes on (the
+        # An aggressive one that gets through is rammed, not crashed into: the show goes on (the
         # shield shows only that long)
         near = any(o.get("kind") == "drone" and abs(o["z"] - g.sled_z) < RACE_SHIELD
                    and o.get("cut_t", 0.0) > 0 for o in g.track.objects)
