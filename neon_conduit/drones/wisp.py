@@ -109,7 +109,7 @@ EXTRAS = {"swing": "sway: widest, of width", "swing_speed": "sway: a minute, at 
 COUNTS = ("swing_speed", "change_time")   # numbers (see count_max); "swing" is in percent: of
                                 # the road's width outdoors, of the way round in a tube, end to end
 EXTRA_DEFAULTS = {"swing": 15, "swing_speed": 24,   # a new level's, close to wisps before levels
-                  "change_time": 15}
+                  "change_time": 10}
 EXTRA_MIN = {"change_time": 1}
 EXTRA_FMT = {"change_time": lambda v: "%.1f s" % (v / 10)}   # in tenths of a second
 SPEED_TOP = 60                  # the fastest swing a level can set (whole swings, there and back,

@@ -132,7 +132,7 @@ Without levels (a hand-made level's packs, or a kind with none), `drones.spawn()
 For wisps: **swing**, a swaying wisp's widest swing in percent of the section's width, and
 **swing speed**, its fastest swings a minute (each wisp draws its own up to them);
 **change time**, how long each of a straight wisp's changes of speed takes (0.1 to 5 s,
-saved in tenths of a second, `change_time`: 15 is 1.5 s); and **aggressive**, a wisp's
+saved in tenths of a second, `change_time`: 10, the default, is 1 s); and **aggressive**, a wisp's
 chance to be an
 angry wasp: drawn red, whatever its swing, it darts towards the sled's line to get in its
 way, each dart `WASP_DART` (0.15-0.35 s) long and at most `WASP_REACH` (6 units), landing
