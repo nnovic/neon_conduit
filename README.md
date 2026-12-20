@@ -84,7 +84,8 @@ python3 play.py
 - **Game modes:** pick one on the title screen. *Voyage* is the endless race, on a new track
   every time. *Challenge* is coming soon.
 - **The tutorial:** the first race opens with a short guided course: shooting through a ring
-  of drones, aiming up at a hauler, the stars through the bends, boost pads and the clock, up
+  of drones, aiming up at a hauler, the stars through the bends, a ring of boost pads (and,
+  just past it, a ring of wardens the boost takes you through unharmed) and the clock, up
   to a door into the real race. Tab skips it; later races start straight away.
 - **The clock:** you start with 35 seconds. An alarm sounds through its last 10 seconds,
   until it reaches zero. When the clock reaches zero, the engine cuts

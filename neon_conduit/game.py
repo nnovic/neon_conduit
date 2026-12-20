@@ -13,7 +13,8 @@ from .audio import Silent
 from .config import (ALARM_TIME, BASE_SPEED, CLOCK_MAX, GATE_SEGS, PAR_START, PAR_STEP, PAR_TOP, SPLIT_SHOW, BOOST_HW, AIM_DOWN, AIM_UP, BOOST_TIME, CRASH_BACK, CRASH_FRONT, CRASH_KEEP, CRASH_WIDTH, DRONE_HIT_R, FIRE_INTERVAL, INVINCIBLE_TIME,
                      DOOR_HEAR_NEAR, DOOR_OPEN_AT, DOOR_SLIDE, DRAW, BEAM_TIME, GUN_SPREAD, MUZZLE, LINE_TOL, PLAYER_D,
                      SEG, SPEED_CAP, START_TIME, VOYAGE_GATES,
-                     DRONE_SPEED, RACE_MUSIC_DELAY, RACE_MUSIC_FADE, RING_AHEAD, RING_DRONES)
+                     DRONE_SPEED, RACE_MUSIC_DELAY, RACE_MUSIC_FADE, RING_AHEAD, RING_DRONES,
+                     RING_WARDENS)
 from .geometry import floor_limit, inside, lat_dist, wall_xy, wrap
 from .track import Track
 from .tutorial import COURSE, SKIP_FADE, SKIP_TO, TIPS, Tutorial
@@ -495,9 +496,13 @@ class Game:
                                                  a=self.theta, mine=False))
         elif name == "boost_ring":
             # Boost pads evenly round the tube, too close together to miss. Spaced from the
-            # floor's middle, none of them straddles a corner between floor and wall.
+            # floor's middle, none of them straddles a corner between floor and wall. Just
+            # past them, a ring of wardens hanging still, as close together: no way round
+            # them, nor through them by shooting; the boost takes the racer through unharmed.
             for a in ring:
                 self.track.objects.append({"kind": "boost", "z": z, "a": a})
+                self.track.objects.append(drones.new("warden", z + RING_WARDENS, random.Random(0), a0=a, a=a,
+                                                     amp=0.0, w=0.0, ph=0.0, v=0.0))
 
     def _objects(self, dt, pz):
         """Drones, boost pads and gates: movement, hits and pick-ups."""

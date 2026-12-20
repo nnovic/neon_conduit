@@ -146,6 +146,9 @@ RING_DRONES = 12        # the tutorial's ring of drones: this many, evenly round
                         # (closer than a sled's width apart: no way through but to shoot one)
 RING_AHEAD = 200.0      # ...this far ahead of the racer when it appears, hanging still
                         # (and so is its ring of boost pads, as many, with no way to miss one)
+RING_WARDENS = 120.0    # ...with a ring of wardens as many, this far past the boost pads (world
+                        # units: well within the boost), too close together to slip between,
+                        # to show that a boosting sled goes through drones unharmed
 BOOST_CHANCE = 0.375    # chance that a section gets a boost pad (one at most)
 SCRAPE_DRAG = 130.0     # speed lost per second while grinding along a kerb
 SCRAPE_FLOOR = 0.5      # ...down to this fraction of top speed
