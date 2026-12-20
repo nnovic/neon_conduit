@@ -52,7 +52,7 @@ In **bold**, what each difficulty level sets (`edit_drones.py`).
 
 | Kind | Where | Pack | Standard move | Alternate move | Aggressive | Crash |
 |---|---|---|---|---|---|---|
-| **wisp** | ahead, on the floor or low on the walls; on a road, between its kerbs | alone | met from the front, swaying from side to side, up to its **swing** and **swing speed** | — | — | yes |
+| **wisp** | ahead, on the floor or low on the walls; on a road, between its kerbs | alone | met from the front, swaying from side to side, up to its **swing** and **swing speed** | — | darts like an angry wasp towards the sled's line, to get in its way, buzzing as it hovers between darts; none once the sled is about to reach it | yes |
 | **stinger** | behind, then ahead: a ring round the tube, or across a road | a ring, as many as its **spacing** fits, with or without a **gap** | the ring overtakes from behind all at once, then each turns round to face the sled | the same ring, overtaking one after the other | once turned round, it steers for the sled, slower than the sled swerves | once it has gone past |
 | **chain** | ahead, on one line: in a tube, no higher than its **max angle**; on a road, anywhere across | its wagons, 1 to 8 (**pods**) | a train flying straight on | the train scatters ahead, its wagons fanning out to lines of their own | a train turns a quarter round its middle wagon ahead of the sled, its wagons side by side across the track: a wall, in a tube on the floor's middle or a side wall, at most 3 wagons; on a road, as many as fit across it | yes, per wagon |
 | **warden** | ahead, on the floor or low on the walls | alone | creeps forward, swaying slowly | — | — | once; then harmless |
@@ -130,7 +130,12 @@ The other kinds (but the chain) come alone for now; their patterns are still to 
 difficulty levels all the same (every kind with an `UNLOCK`): without packs a level is
 a lone drone with only the kind's `EXTRAS`, given to its `single()` (a wisp: `swing`, its
 widest swing in percent of the section's width, and `swing_speed`, its fastest swings a
-minute; each wisp draws its own up to them), or nothing (`{}`), and their
+minute; each wisp draws its own up to them; and `aggressive`, a wisp's chance to be an
+angry wasp: drawn red, whatever its swing, it darts towards the sled's line to get in its
+way, each dart `WASP_DART` (0.15-0.35 s) long and at most `WASP_REACH` (6 units), landing
+up to `WASP_MISS` (2 units) off the line at random (on a road, between its kerbs), hovering `WASP_HOVER` (0.1-0.45 s) between them, buzzing; no dart
+starts once the sled would reach it in `WASP_CALM` (0.6 s), so it can still be dodged),
+or nothing (`{}`), and their
 Level 1 on a plan from the `UNLOCK` gate on is how they came before levels: wisps from
 gate 1, chains from 3, wardens from 4, haulers from 5. Giving such a kind packs (`PACKS`,
 its two patterns `MAIN_PACK` and `ALT_PACK`, `ALT_ODDS`, `size_for`...) brings the

@@ -118,7 +118,9 @@ These were settled with the user; don't change them without asking.
   swings up to its level's `swing`, in percent of the width: a road's between its kerbs, a
   tube's whole way round, measured along the surface, 0 % a straight line; and at most its
   `swing_speed`, swings a minute: each wisp draws its own up to both; the tutorial's don't
-  swing), **stinger** (overtakes from
+  swing; a level's aggressive chance makes it an angry wasp, red, darting towards the
+  sled's line to get in its way, buzzing between darts, no new dart in the
+  last 0.6 s before the sled reaches it), **stinger** (overtakes from
   behind, unable to crash into the sled until it has gone past, though shots can down it
   any time; then cuts across ahead, 1 shot; in packs (never alone on the random track; a level may place one alone): a ring round the tube,
   all at once or one after the other 0.4 s apart, each holding its place in the ring and
@@ -145,7 +147,7 @@ These were settled with the user; don't change them without asking.
   `neon_conduit/difficulty.json` (difficulty.py). Every kind the random track brings has
   them; only stingers and chains have patterns so far (a chain's levels have no spacing:
   its pack is its wagons), the others' levels are a lone drone (with the
-  kind's extras: a wisp's swing and swing speed; a chain's number of pods, 1 to 8, and its max angle,
+  kind's extras: a wisp's swing, swing speed and aggressive chance; a chain's number of pods, 1 to 8, and its max angle,
   how high up a tube's wall its line may be, 0-90° (0°: along the bottom; on roads it
   has no effect, a chain goes anywhere across), and its aggressive chance (a wall);
   nothing for the others).

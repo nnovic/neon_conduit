@@ -5,8 +5,15 @@ On the random track, its difficulty level sets how widely and how fast it may sw
 EXTRAS): each wisp draws its own swing and speed up to those (see single). Its swing is
 measured along the surface, as a share of the section's width: the road's, between its
 kerbs, on an outdoor run; the whole way round in a tube. A wisp placed by hand (a level,
-the tutorial) swings as it is given, in radians either side (the moves all drones share)."""
+the tutorial) swings as it is given, in radians either side (the moves all drones share).
+
+A level can also make wisps aggressive (a chance): drawn red from the start, such a wisp
+flies like an angry wasp instead of swaying, trying to get in the sled's way: it darts
+towards the sled's line (landing a little off it, at random, and no further a dart than
+WASP_REACH), hovers a moment, buzzing, and darts again. It darts no more once the sled is
+about to reach it (WASP_CALM): it is where it is, to dodge or shoot."""
 import math
+import random
 
 import pygame
 import pygame.gfxdraw
@@ -73,13 +80,32 @@ DETAIL = 5                      # nearer than this many pixels' half-width, a pl
 SHADOW = disc(HALF_W)           # its shadow: as wide as it is
 # Difficulty levels (difficulty.py, edit_drones.py): the widest swing and the fastest, each
 # wisp drawing its own up to them.
-EXTRAS = {"swing": "widest, of the width", "swing_speed": "a minute, at most"}
+EXTRAS = {"swing": "widest, of the width", "swing_speed": "a minute, at most",
+          "aggressive": "wisps darting like wasps"}
 COUNTS = ("swing_speed",)       # a number (see count_max); "swing" is in percent: of the road's
                                 # width outdoors, of the way round in a tube, end to end
 EXTRA_DEFAULTS = {"swing": 15, "swing_speed": 24}   # a new level's, close to wisps before levels
 SPEED_TOP = 60                  # the fastest a level can set (whole swings, there and back, a minute)
 SWING_LOW = 0.3                 # each wisp swings at least this share of the level's widest...
 SPEED_LOW = 0.4                 # ...and at least this share of its fastest
+# An aggressive wisp (a level's "aggressive" chance): an angry wasp.
+WASP_REACH = 6.0                # it darts towards the sled's line, at most this far a dart
+                                # (world units, along the surface)...
+WASP_MISS = 2.0                 # ...landing up to this far off it either way, at random...
+WASP_DART = (0.15, 0.35)        # ...each dart taking between these many seconds (fast: it leans
+                                # hard into it)...
+WASP_HOVER = (0.1, 0.45)        # ...then hovering, buzzing, for between these many seconds...
+WASP_CALM = 0.6                 # ...none starting once the sled would reach it in this many
+                                # seconds (it can be dodged)
+WASP_BUZZ = 2.5                 # its hover shakes this many times more than a calm wisp's...
+WASP_BUZZ_RATE = 3.0            # ...this many times faster (on screen only)
+WASP_COL = (235, 40, 35)        # its red body, warning it is aggressive: the side facing the sled...
+WASP_TOP = (255, 95, 70)        # ...its top...
+WASP_SIDE = (170, 25, 20)       # ...its sides...
+WASP_ARM = (120, 18, 15)        # ...its arms...
+WASP_DUCT = (205, 35, 30)       # ...its rotors' rings...
+WASP_LIGHT = (255, 60, 40)      # ...its rotor lights...
+WASP_HALO = (255, 70, 40)       # ...and their halo
 
 
 def setup(o, rng):
@@ -92,12 +118,48 @@ def count_max(extra, size):
     return SPEED_TOP
 
 
-def single(rng, swing=EXTRA_DEFAULTS["swing"] / 100, swing_speed=EXTRA_DEFAULTS["swing_speed"]):
+def single(rng, swing=EXTRA_DEFAULTS["swing"] / 100, swing_speed=EXTRA_DEFAULTS["swing_speed"],
+           aggressive=0.0):
     """A lone wisp at a difficulty level: its own swing (a share of the width, end to end)
     and speed (radians a second of its sine), drawn up to the level's widest swing (0 .. 1)
-    and fastest (swings a minute)."""
-    return {"swing": rng.uniform(SWING_LOW, 1.0) * swing,
-            "w": rng.uniform(SPEED_LOW, 1.0) * swing_speed * 2 * math.pi / 60}
+    and fastest (swings a minute); aggressive with that chance (0 .. 1)."""
+    out = {"swing": rng.uniform(SWING_LOW, 1.0) * swing,
+           "w": rng.uniform(SPEED_LOW, 1.0) * swing_speed * 2 * math.pi / 60}
+    if aggressive and rng.random() < aggressive:
+        out["aggressive"] = True
+    return out
+
+
+def describe(pack):
+    """What a wisp is, in words (the drone editor's preview)."""
+    return "an aggressive wisp, darting like a wasp" if pack and pack[0].get("aggressive") else "one wisp alone"
+
+
+def _dart(o, game, dt, pz, here, sled, side):
+    """An aggressive wisp's place across the track (world units along the surface, from the
+    middle of the floor): darting towards the sled's line, hovering between darts. here:
+    where it is now, sled: the sled's line, side: how far either way it may go (a road's
+    room; None round a tube). Its own random draws (not the game's)."""
+    rng = o.get("_rng")
+    if rng is None:
+        rng = o["_rng"] = random.Random(o.get("ph", 0.0))
+        o.update(_from=here, _to=here, _k=1.0, _len=1.0, _wait=rng.uniform(*WASP_HOVER))
+    if o["_k"] < 1.0:                           # darting
+        o["_k"] = min(1.0, o["_k"] + dt / o["_len"])
+    else:                                       # hovering
+        o["_wait"] -= dt
+        closing = max(1.0, game.speed - o.get("v", DRONE_SPEED) * game.max_speed)
+        if o["_wait"] <= 0 and o["z"] - pz > WASP_CALM * closing:
+            way = sled + rng.uniform(-WASP_MISS, WASP_MISS) - here
+            if side is None:                    # round a tube: the short way
+                way = math.remainder(way, PERIMETER)
+            to = here + max(-WASP_REACH, min(WASP_REACH, way))
+            if side is not None:
+                to = max(-side, min(side, to))
+            o.update(_from=here, _to=to, _k=0.0,
+                     _len=rng.uniform(*WASP_DART), _wait=rng.uniform(*WASP_HOVER))
+    k = 1 - (1 - o["_k"]) ** 3                  # quick off the mark, braking at the end
+    return o["_from"] + (o["_to"] - o["_from"]) * k
 
 
 def move(o, game, dt, pz):
@@ -108,17 +170,25 @@ def move(o, game, dt, pz):
     tr = game.track
     if o["z"] - pz < 320:
         o["z"] += o.get("v", DRONE_SPEED) * game.max_speed * dt
-    s = math.sin(game.t * o["w"] + o["ph"])
-    if tr.open[int(o["z"] // SEG)]:
+    road = tr.open[int(o["z"] // SEG)]
+    if o.get("aggressive"):                     # an angry wasp, after the sled
+        side = FLOOR_Y * math.tan(floor_limit(HALF_W, tr.hw_at(o["z"]))) if road else None
+        here = lat_pos(o["a"], road)
+        if side is not None:
+            here = max(-side, min(side, here))
+        o["a"] = lat_angle(_dart(o, game, dt, pz, here, lat_pos(game.theta, road), side), road)
+        return True
+    if road:
         # A road: swung across it, end to end that share of its width between the kerbs,
         # its middle moved in from a kerb as far as it takes to stay on the road.
         half = FLOOR_Y * math.tan(floor_limit(HALF_W, tr.hw_at(o["z"])))
         amp = o["swing"] * half
         mid = max(-(half - amp), min(half - amp, lat_pos(o["a0"], True)))
-        o["a"] = lat_angle(mid + amp * s, True)
     else:
         # A tube: round its wall, end to end that share of the way round.
-        o["a"] = lat_angle(lat_pos(o["a0"]) + o["swing"] * PERIMETER / 2 * s)
+        amp = o["swing"] * PERIMETER / 2
+        mid = lat_pos(o["a0"])
+    o["a"] = lat_angle(mid + amp * math.sin(game.t * o["w"] + o["ph"]), road)
     return True
 
 
@@ -141,17 +211,17 @@ def _flicker(tick, ph, ra, rc, g):
 _halos = {}                     # halo pictures by radius in pixels, made once each
 
 
-def _halo(rad):
-    """A round glow, brightest in its middle and fading to nothing at rad pixels, to add to
-    the screen (BLEND_RGB_ADD): made once for each radius and kept."""
+def _halo(rad, colour=HALO):
+    """A round glow of that colour, brightest in its middle and fading to nothing at rad
+    pixels, to add to the screen (BLEND_RGB_ADD): made once for each radius and kept."""
     rad = max(2, int(rad))
-    pic = _halos.get(rad)
+    pic = _halos.get((rad, colour))
     if pic is None:
         pic = pygame.Surface((2 * rad, 2 * rad))
         for k in range(rad, 0, -1):             # rings from the edge in, each brighter
             f = HALO_GAIN * (1 - k / rad) ** 1.4
-            pygame.draw.circle(pic, [min(255, int(c * f)) for c in HALO], (rad, rad), k)
-        _halos[rad] = pic
+            pygame.draw.circle(pic, [min(255, int(c * f)) for c in colour], (rad, rad), k)
+        _halos[(rad, colour)] = pic
     return pic
 
 
@@ -185,12 +255,17 @@ def draw(r, o):
     Far off, a plain orange shape."""
     z, a = o["z"], o["a"]
     # Its unsteady hover: bobbing, drifting and rocking, and leaning into its swing.
-    ph, tw = o.get("ph", 0.0), r.game.t * WOBBLE_RATE
-    up0 = CENTRE_UP + BOB * _wobble(tw, ph)
-    across0 = DRIFT * _wobble(tw * 0.8, ph + 2.0)
-    along0 = DRIFT * _wobble(tw * 0.7, ph + 4.0)
-    roll = _bank(r, o) + WOBBLE * _wobble(tw * 1.1, ph + 1.0)
-    pitch = PITCH + WOBBLE * _wobble(tw * 0.9, ph + 3.0)
+    # An aggressive one buzzes: the same, bigger and faster; and it is red.
+    mad = o.get("aggressive", False)
+    shake = WASP_BUZZ if mad else 1.0
+    col, top, side, arm, duct, light = ((WASP_COL, WASP_TOP, WASP_SIDE, WASP_ARM, WASP_DUCT, WASP_LIGHT)
+                                        if mad else (COL, TOP, SIDE, ARM, DUCT, LIGHT))
+    ph, tw = o.get("ph", 0.0), r.game.t * WOBBLE_RATE * (WASP_BUZZ_RATE if mad else 1.0)
+    up0 = CENTRE_UP + shake * BOB * _wobble(tw, ph)
+    across0 = shake * DRIFT * _wobble(tw * 0.8, ph + 2.0)
+    along0 = shake * DRIFT * _wobble(tw * 0.7, ph + 4.0)
+    roll = _bank(r, o) + shake * WOBBLE * _wobble(tw * 1.1, ph + 1.0)
+    pitch = PITCH + shake * WOBBLE * _wobble(tw * 0.9, ph + 3.0)
     mid = r.proj(z + along0, a, across0, up0, True)
     if not mid:
         return
@@ -199,7 +274,7 @@ def draw(r, o):
     if s < DETAIL:
         x, y = mid[0], mid[1]
         s = max(2, s)
-        pygame.draw.polygon(scr, COL, ((x - s, y), (x, y - s * 0.45), (x + s, y), (x, y + s * 0.45)))
+        pygame.draw.polygon(scr, col, ((x - s, y), (x, y - s * 0.45), (x + s, y), (x, y + s * 0.45)))
         return
 
     cp, sp = math.cos(pitch), math.sin(pitch)
@@ -243,8 +318,8 @@ def draw(r, o):
                 if tip and side and back:
                     pygame.gfxdraw.filled_polygon(scr, [(int(side[0]), int(side[1])), (int(tip[0]), int(tip[1])),
                                                         (int(back[0]), int(back[1])), (hx, hy)], col)
-        pygame.draw.polygon(scr, DUCT, poly, max(2, int(mid[2] * 0.18)))   # its ring
-        pygame.draw.circle(scr, ARM, hub[:2], max(1, mid[2] * 0.11))
+        pygame.draw.polygon(scr, duct, poly, max(2, int(mid[2] * 0.18)))   # its ring
+        pygame.draw.circle(scr, arm, hub[:2], max(1, mid[2] * 0.11))
 
     for ra, rc in rotors[:2]:                   # the far rotors, behind the body
         rotor(ra, rc)
@@ -253,14 +328,14 @@ def draw(r, o):
     for ra, rc in rotors:
         hub = pt(ra, rc, ROTOR_UP)
         if root and hub:
-            pygame.draw.line(scr, ARM, root[:2], hub[:2], max(2, int(mid[2] * 0.15)))
+            pygame.draw.line(scr, arm, root[:2], hub[:2], max(2, int(mid[2] * 0.15)))
     # The body: a box narrowing to its top, its faces turned towards the camera drawn.
     corners = [pt(sa * bl * k, sc * bw * k, sh * bh) for sh, k in ((-1, 1.0), (1, 0.7))
                for sa in (-1, 1) for sc in (-1, 1)]
     if all(corners):
         c = [p[:2] for p in corners]
-        faces = (((4, 5, 7, 6), TOP), ((0, 1, 5, 4), COL), ((2, 3, 7, 6), COL),
-                 ((0, 2, 6, 4), SIDE), ((1, 3, 7, 5), SIDE), ((0, 1, 3, 2), ARM))
+        faces = (((4, 5, 7, 6), top), ((0, 1, 5, 4), col), ((2, 3, 7, 6), col),
+                 ((0, 2, 6, 4), side), ((1, 3, 7, 5), side), ((0, 1, 3, 2), arm))
         for idx, col in faces:
             q = [c[i] for i in idx]
             area = sum(q[i - 1][0] * q[i][1] - q[i][0] * q[i - 1][1] for i in range(4))
@@ -281,8 +356,8 @@ def draw(r, o):
         lamp = pt(ra + math.copysign(ROTOR_R * 0.7, ra), rc + math.copysign(ROTOR_R * 0.7, rc), ROTOR_UP)
         if lamp:
             rad = max(1.5, mid[2] * 0.1)
-            glow = _halo(rad * HALO_R)
+            glow = _halo(rad * HALO_R, WASP_HALO if mad else HALO)
             w = glow.get_width() // 2
             scr.blit(glow, (int(lamp[0]) - w, int(lamp[1]) - w), special_flags=pygame.BLEND_RGB_ADD)
-            pygame.draw.circle(scr, LIGHT, lamp[:2], rad)
+            pygame.draw.circle(scr, light, lamp[:2], rad)
             pygame.draw.circle(scr, LIGHT_HOT, lamp[:2], max(1, rad * 0.5))

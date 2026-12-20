@@ -189,7 +189,10 @@ planned in the Voyage planner (below). Wisps, wardens and haulers come alone for
 now. A wisp level sets how widely and how fast its wisps may swing: Swing, the widest, in
 percent of the width (of the road, between its kerbs, outdoors; of the whole way round in a
 tube; 0 % flies a straight line, 100 % from one kerb to the other, or all the way round), and
-Swing speed, the most swings a minute; each wisp draws its own up to those. A chain level
+Swing speed, the most swings a minute; each wisp draws its own up to those; and its
+Aggressive chance, 0 to 100 %: an aggressive wisp, drawn red, flies like an angry wasp,
+darting towards the sled's line to get in its way and buzzing between darts, but no
+longer once the sled is about to reach it. A chain level
 sets its Pods, how many wagons the chain has (1 to 8; 3 in a level that doesn't say), and its
 Max angle, how high up a tube's wall the chain may ride, either side, 0° to 90° in steps of
 5° (90° in a level that doesn't say: the lower half of the tube; 0°: along the bottom); on
