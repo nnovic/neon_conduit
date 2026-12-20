@@ -1,11 +1,20 @@
 """The wisp: the basic drone. Flying forward slower than the sled, so it is met from the
-front, swaying from side to side on the wall. One shot downs it.
+front. One shot downs it.
 
-On the random track, its difficulty level sets how widely and how fast it may swing (its
-EXTRAS): each wisp draws its own swing and speed up to those (see single). Its swing is
-measured along the surface, as a share of the section's width: the road's, between its
-kerbs, on an outdoor run; the whole way round in a tube. A wisp placed by hand (a level,
-the tutorial) swings as it is given, in radians either side (the moves all drones share).
+On the random track it comes in two patterns (PACKS), a lone wisp either way:
+- straight (the main one): on one line, no sway, at its own steady speed (slow:
+  STRAIGHT_SPEED, so that it comes at the sled fast). Close in front of the sled it speeds
+  up past the sled's speed and back, smoothly: on screen, it slows down, stops (HOLD_AHEAD
+  in front of the sled), backs away (up to BACK_SPEED), stops backing away and comes at the
+  sled fast again. Its difficulty level sets how long each half of that takes (change_time,
+  in tenths of a second: from coming on to backing away, and back).
+- sway (the alternate): swaying from side to side on the wall, as wisps always did. Its
+  level sets how widely and how fast it may swing (swing, swing_speed): each wisp draws
+  its own swing and speed up to those (see single). Its swing is measured along the
+  surface, as a share of the section's width: the road's, between its kerbs, on an
+  outdoor run; the whole way round in a tube.
+A wisp placed by hand (a level, the tutorial) swings as it is given, in radians either side
+(the moves all drones share).
 
 A level can also make wisps aggressive (a chance): drawn red from the start, such a wisp
 flies like an angry wasp instead of swaying, trying to get in the sled's way: it darts
@@ -78,14 +87,35 @@ BANK_EASE = 6.0                 # ...the lean following its speed this quickly (
 RING_STEPS = 12                 # points round a rotor (fewer far off)
 DETAIL = 5                      # nearer than this many pixels' half-width, a plain orange shape
 SHADOW = disc(HALF_W)           # its shadow: as wide as it is
-# Difficulty levels (difficulty.py, edit_drones.py): the widest swing and the fastest, each
-# wisp drawing its own up to them.
-EXTRAS = {"swing": "widest, of the width", "swing_speed": "a minute, at most",
-          "aggressive": "wisps darting like wasps"}
-COUNTS = ("swing_speed",)       # a number (see count_max); "swing" is in percent: of the road's
-                                # width outdoors, of the way round in a tube, end to end
-EXTRA_DEFAULTS = {"swing": 15, "swing_speed": 24}   # a new level's, close to wisps before levels
-SPEED_TOP = 60                  # the fastest a level can set (whole swings, there and back, a minute)
+# Packs: its patterns (each a lone wisp), and what the player sees of each
+PACKS = {"single": "one wisp alone, swaying as a level or the tutorial sets it",
+         "straight": "on one line, stopping and backing away close in front of the sled",
+         "sway": "swaying from side to side"}
+MAIN_PACK = "straight"          # the pattern a wisp comes in...
+ALT_PACK = "sway"               # ...unless it comes in this one, with a level's chance...
+ALT_ODDS = 0                    # ...or this one, in percent, where no level says...
+ALT_BEFORE = 100                # ...but a level saved before wisps had patterns sways (as then)
+HOLD_AHEAD = 30.0               # a straight wisp stops, on screen, this far in front of the
+                                # sled (world units: a third of a second at cruising speed),
+BACK_SPEED = 45.0               # then backs away from it, up to this fast (world units a
+                                # second), before it comes on again...
+STRAIGHT_SPEED = 0.1            # ...flying otherwise at this share of top speed (other drones:
+                                # DRONE_SPEED, 0.5), so that it comes at the sled fast, and its
+                                # stop in front of it is all the more striking
+# Difficulty levels (difficulty.py, edit_drones.py): a swaying wisp's widest swing and
+# fastest, each wisp drawing its own up to them; how long a straight wisp's changes of speed
+# take; and the chance it is aggressive.
+EXTRAS = {"swing": "sway: widest, of width", "swing_speed": "sway: a minute, at most",
+          "change_time": "straight: speed change", "aggressive": "wisps darting like wasps"}
+COUNTS = ("swing_speed", "change_time")   # numbers (see count_max); "swing" is in percent: of
+                                # the road's width outdoors, of the way round in a tube, end to end
+EXTRA_DEFAULTS = {"swing": 15, "swing_speed": 24,   # a new level's, close to wisps before levels
+                  "change_time": 15}
+EXTRA_MIN = {"change_time": 1}
+EXTRA_FMT = {"change_time": lambda v: "%.1f s" % (v / 10)}   # in tenths of a second
+SPEED_TOP = 60                  # the fastest swing a level can set (whole swings, there and back,
+                                # a minute)...
+CHANGE_TOP = 50                 # ...and the longest change of speed (tenths of a second: 5 s)
 SWING_LOW = 0.3                 # each wisp swings at least this share of the level's widest...
 SPEED_LOW = 0.4                 # ...and at least this share of its fastest
 # An aggressive wisp (a level's "aggressive" chance): an angry wasp.
@@ -114,12 +144,12 @@ def setup(o, rng):
 
 
 def count_max(extra, size):
-    """The most swing_speed a level can set."""
-    return SPEED_TOP
+    """The most a level can set: swings a minute, or tenths of a second."""
+    return CHANGE_TOP if extra == "change_time" else SPEED_TOP
 
 
 def single(rng, swing=EXTRA_DEFAULTS["swing"] / 100, swing_speed=EXTRA_DEFAULTS["swing_speed"],
-           aggressive=0.0):
+           aggressive=0.0, change_time=None):
     """A lone wisp at a difficulty level: its own swing (a share of the width, end to end)
     and speed (radians a second of its sine), drawn up to the level's widest swing (0 .. 1)
     and fastest (swings a minute); aggressive with that chance (0 .. 1)."""
@@ -130,9 +160,70 @@ def single(rng, swing=EXTRA_DEFAULTS["swing"] / 100, swing_speed=EXTRA_DEFAULTS[
     return out
 
 
+def pack_size(pattern, gate):
+    """A wisp comes alone, whatever its pattern."""
+    return 1
+
+
+def pack(pattern, size, rng, change_time=EXTRA_DEFAULTS["change_time"], **sway):
+    """A lone wisp in that pattern (size: unused): swaying as single() says, or straight, each
+    of its changes of speed taking change_time tenths of a second."""
+    o = single(rng, **sway)
+    if pattern == "straight":
+        o.update(straight=True, change=max(0.1, change_time / 10), v=STRAIGHT_SPEED)
+    return [o]
+
+
 def describe(pack):
     """What a wisp is, in words (the drone editor's preview)."""
-    return "an aggressive wisp, darting like a wasp" if pack and pack[0].get("aggressive") else "one wisp alone"
+    o = pack[0] if pack else {}
+    words = ["straight, changing speed in %.1f s" % o["change"] if o.get("straight")
+             else "swaying" if "swing" in o else "one wisp alone"]
+    if o.get("aggressive"):
+        words.append("aggressive, darting like a wasp")
+    return ",  ".join(words)
+
+
+def _dip(t, span, depth):
+    """How much slower a straight wisp comes at the sled, on screen, t seconds into its dip
+    of span seconds: a smooth bump, 0 at both ends (no jolt) and depth in the middle."""
+    k = max(0.0, min(1.0, t / span))
+    return depth * math.sin(math.pi * k) ** 2
+
+
+def _dip_way(t, span, depth, closing):
+    """How far the sled closes in on a straight wisp in the first t seconds of its dip,
+    coming at it at `closing` before (world units): the integral of closing - _dip."""
+    return closing * t - depth * (t / 2 - span / (4 * math.pi) * math.sin(2 * math.pi * t / span))
+
+
+def _fly(o, game, pz):
+    """A straight wisp's speed forward (world units a second), from how fast it comes at
+    the sled on screen: as its own steady speed makes it, except for one smooth dip, close
+    in front of the sled, over twice its change time: coming on ever slower, it stops
+    HOLD_AHEAD in front of the sled, backs away, up to BACK_SPEED in the dip's middle, slows,
+    stops again and comes on fast once more, easing back into its own speed. The dip starts
+    just so as to bring it to its stop HOLD_AHEAD in front of the sled. The dip is laid over
+    how fast the sled comes at it at any moment, so it keeps its shape whatever the sled's
+    speed does."""
+    own = o.get("v", DRONE_SPEED) * game.max_speed
+    gap = o["z"] - pz                           # how far ahead of the sled it is
+    closing = game.speed - own                  # how fast it comes at the sled, on screen
+    phase = o.setdefault("phase", "cruise")
+    span = 2 * o["change"]
+    if phase == "cruise" and closing > 0:
+        depth = closing + BACK_SPEED
+        # When, into the dip, it stops (closing - dip = 0), and how far it comes until then.
+        stop = span / math.pi * math.asin(math.sqrt(closing / depth))
+        if gap - HOLD_AHEAD <= _dip_way(stop, span, depth, closing):
+            phase, o["depth"], o["t"] = "dip", depth, 0.0
+    if phase == "dip":
+        o["t"] += o["dt"]
+        closing -= _dip(o["t"], span, o["depth"])
+        if o["t"] >= span:
+            phase = "done"
+    o["phase"] = phase
+    return max(0.0, game.speed - closing)
 
 
 def _dart(o, game, dt, pz, here, sled, side):
@@ -163,13 +254,17 @@ def _dart(o, game, dt, pz, here, sled, side):
 
 
 def move(o, game, dt, pz):
-    """Forward like any drone; a wisp of a difficulty level (with a "swing") sways by its
-    share of the width of the section it is over. Others: the moves all drones share."""
+    """A wisp of a difficulty level (with a "swing"): forward like any drone, swaying by its
+    share of the width of the section it is over; or straight, backing away close in front of
+    the sled (_fly); an aggressive one darting after the sled's line instead. Others:
+    the moves all drones share."""
     if "swing" not in o:
         return False
     tr = game.track
     if o["z"] - pz < 320:
-        o["z"] += o.get("v", DRONE_SPEED) * game.max_speed * dt
+        o["dt"] = dt
+        o["z"] += (_fly(o, game, pz) if o.get("straight") else
+                   o.get("v", DRONE_SPEED) * game.max_speed) * dt
     road = tr.open[int(o["z"] // SEG)]
     if o.get("aggressive"):                     # an angry wasp, after the sled
         side = FLOOR_Y * math.tan(floor_limit(HALF_W, tr.hw_at(o["z"]))) if road else None
@@ -182,11 +277,11 @@ def move(o, game, dt, pz):
         # A road: swung across it, end to end that share of its width between the kerbs,
         # its middle moved in from a kerb as far as it takes to stay on the road.
         half = FLOOR_Y * math.tan(floor_limit(HALF_W, tr.hw_at(o["z"])))
-        amp = o["swing"] * half
+        amp = 0.0 if o.get("straight") else o["swing"] * half
         mid = max(-(half - amp), min(half - amp, lat_pos(o["a0"], True)))
     else:
         # A tube: round its wall, end to end that share of the way round.
-        amp = o["swing"] * PERIMETER / 2
+        amp = 0.0 if o.get("straight") else o["swing"] * PERIMETER / 2
         mid = lat_pos(o["a0"])
     o["a"] = lat_angle(mid + amp * math.sin(game.t * o["w"] + o["ph"]), road)
     return True

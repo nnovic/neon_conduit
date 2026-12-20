@@ -114,8 +114,11 @@ These were settled with the user; don't change them without asking.
   interface is described in `drones/__init__.py`), registered in `TYPES` there. Beams
   and crashes are shared (`Game._shoot`, `Game._objects`). A boost lets the sled ram through
   any drone unharmed.
-- Kinds: **wisp** (the basic one, met from the front, 1 shot; on the random track it
-  swings up to its level's `swing`, in percent of the width: a road's between its kerbs, a
+- Kinds: **wisp** (the basic one, met from the front, 1 shot; on the random track it comes
+  straight (main pattern: on one line, coming at the sled fast; close in front of it, it
+  slows down on screen, stops, backs away for a moment, then comes on fast again: all as
+  seen from the sled; a level sets its change time, the same both ways) or swaying (alternate; levels
+  saved before patterns: always): it swings up to its level's `swing`, in percent of the width: a road's between its kerbs, a
   tube's whole way round, measured along the surface, 0 % a straight line; and at most its
   `swing_speed`, swings a minute: each wisp draws its own up to both; the tutorial's don't
   swing; a level's aggressive chance makes it an angry wasp, red, darting towards the
@@ -145,9 +148,10 @@ These were settled with the user; don't change them without asking.
 ### Drone difficulty
 - On the random track (Voyage), packs follow each drone kind's difficulty levels, saved in
   `neon_conduit/difficulty.json` (difficulty.py). Every kind the random track brings has
-  them; only stingers and chains have patterns so far (a chain's levels have no spacing:
-  its pack is its wagons), the others' levels are a lone drone (with the
-  kind's extras: a wisp's swing, swing speed and aggressive chance; a chain's number of pods, 1 to 8, and its max angle,
+  them; only wisps, stingers and chains have patterns so far (a wisp's and a chain's levels
+  have no spacing: a wisp comes alone, a chain's pack is its wagons), the others' levels are
+  a lone drone (with the kind's extras: a wisp's swing, swing speed, change time and
+  aggressive chance; a chain's number of pods, 1 to 8, and its max angle,
   how high up a tube's wall its line may be, 0-90° (0°: along the bottom; on roads it
   has no effect, a chain goes anywhere across), and its aggressive chance (a wall);
   nothing for the others).

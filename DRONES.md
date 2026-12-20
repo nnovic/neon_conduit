@@ -52,7 +52,7 @@ In **bold**, what each difficulty level sets (`edit_drones.py`).
 
 | Kind | Where | Pack | Standard move | Alternate move | Aggressive | Crash |
 |---|---|---|---|---|---|---|
-| **wisp** | ahead, on the floor or low on the walls; on a road, between its kerbs | alone | met from the front, swaying from side to side, up to its **swing** and **swing speed** | — | darts like an angry wasp towards the sled's line, to get in its way, buzzing as it hovers between darts; none once the sled is about to reach it | yes |
+| **wisp** | ahead, on the floor or low on the walls; on a road, between its kerbs | alone | met from the front on one line, coming fast; close in front of the sled it slows down on screen, stops, backs away for a moment, then comes on fast again (each change taking its **change time**) | met from the front, swaying from side to side, up to its **swing** and **swing speed** | darts like an angry wasp towards the sled's line, to get in its way, buzzing as it hovers between darts; none once the sled is about to reach it | yes |
 | **stinger** | behind, then ahead: a ring round the tube, or across a road | a ring, as many as its **spacing** fits, with or without a **gap** | the ring overtakes from behind all at once, then each turns round to face the sled | the same ring, overtaking one after the other | once turned round, it steers for the sled, slower than the sled swerves | once it has gone past |
 | **chain** | ahead, on one line: in a tube, no higher than its **max angle**; on a road, anywhere across | its wagons, 1 to 8 (**pods**) | a train flying straight on | the train scatters ahead, its wagons fanning out to lines of their own | a train turns a quarter round its middle wagon ahead of the sled, its wagons side by side across the track: a wall, in a tube on the floor's middle or a side wall, at most 3 wagons; on a road, as many as fit across it | yes, per wagon |
 | **warden** | ahead, on the floor or low on the walls | alone | creeps forward, swaying slowly | — | — | once; then harmless |
@@ -77,6 +77,9 @@ at cruising speed, and a run is 425.
 
 | Kind | Pattern | What the player sees | Random track |
 |---|---|---|---|
+| **wisp** | single | one wisp alone, swaying as a hand-made level or the tutorial sets it (and the drone viewer) | never |
+| | straight | a lone wisp on one line, coming at the sled fast: it flies slowly itself (`STRAIGHT_SPEED`, a tenth of the top speed, where other drones fly at half). Close in front of the sled it speeds up past the sled's speed, so that on screen it slows down, stops (`HOLD_AHEAD`, 30 units in front of the sled: a third of a second at cruising speed) and backs away, up to `BACK_SPEED` (45 units a second), then the other way round: it stops backing away and comes at the sled fast again, back to its own speed (from 30 units it backs away to about 65). All in one smooth dip of how fast it seems to come (a sine squared: no jolt anywhere, easing in and out), twice its level's **change time** long, laid over how fast the sled comes at it at any moment; it starts just so as to stop there | main |
+| | sway | a lone wisp swaying from side to side, up to its **swing** and **swing speed** (below), as wisps always came | alternate (a level saved before wisps had patterns: always, `ALT_BEFORE`) |
 | **stinger** | single | one stinger alone (hand-made levels and the drone viewer only) | never |
 | | ring | a number of stingers (see below) evenly round the tube, one on the sled's line (as it was when the pack set off), overtaking all at once; each keeps its place in the ring instead of cutting across, turns round there to face the sled and slows down: a ring to shoot or slip between. On an outdoor run they spread across the floor instead | main |
 | | ring in turn | the same ring, the stingers setting off one after the other, 0.4 s apart, going round the ring | alternate |
@@ -126,15 +129,19 @@ level plays harder or easier than its rating says.
 Without levels (a hand-made level's packs, or a kind with none), `drones.spawn()` takes a
 `size`, or the kind's `pack_size(pattern, gate)` decides: 6 stingers.
 
-The other kinds (but the chain) come alone for now; their patterns are still to be described. They have
-difficulty levels all the same (every kind with an `UNLOCK`): without packs a level is
-a lone drone with only the kind's `EXTRAS`, given to its `single()` (a wisp: `swing`, its
-widest swing in percent of the section's width, and `swing_speed`, its fastest swings a
-minute; each wisp draws its own up to them; and `aggressive`, a wisp's chance to be an
+For wisps: **swing**, a swaying wisp's widest swing in percent of the section's width, and
+**swing speed**, its fastest swings a minute (each wisp draws its own up to them);
+**change time**, how long each of a straight wisp's changes of speed takes (0.1 to 5 s,
+saved in tenths of a second, `change_time`: 15 is 1.5 s); and **aggressive**, a wisp's
+chance to be an
 angry wasp: drawn red, whatever its swing, it darts towards the sled's line to get in its
 way, each dart `WASP_DART` (0.15-0.35 s) long and at most `WASP_REACH` (6 units), landing
 up to `WASP_MISS` (2 units) off the line at random (on a road, between its kerbs), hovering `WASP_HOVER` (0.1-0.45 s) between them, buzzing; no dart
-starts once the sled would reach it in `WASP_CALM` (0.6 s), so it can still be dodged),
+starts once the sled would reach it in `WASP_CALM` (0.6 s), so it can still be dodged).
+
+The other kinds (but the wisp and the chain) come alone for now; their patterns are still to be described. They have
+difficulty levels all the same (every kind with an `UNLOCK`): without packs a level is
+a lone drone with only the kind's `EXTRAS`, given to its `single()`,
 or nothing (`{}`), and their
 Level 1 on a plan from the `UNLOCK` gate on is how they came before levels: wisps from
 gate 1, chains from 3, wardens from 4, haulers from 5. Giving such a kind packs (`PACKS`,

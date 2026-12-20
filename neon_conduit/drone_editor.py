@@ -622,7 +622,8 @@ class DroneEditor:
                 pygame.draw.rect(scr, (36, 40, 66), box, border_radius=4)
                 pygame.draw.rect(scr, LINE, box, 1, border_radius=4)
                 self.text(sign, box.center, TEXT if st.enabled else DIM, center=True)
-            v = st.fmt if "%" not in st.fmt else st.fmt % st.get()
+            v = (st.fmt(st.get()) if callable(st.fmt)    # (a kind's own way to show it)
+                 else st.fmt if "%" not in st.fmt else st.fmt % st.get())
             self.text(v, ((st.minus.right + st.plus.left) // 2, y + 13), TEXT if st.enabled else DIM, center=True)
             if st.note:
                 self.text(st.note, (st.plus.right + 10, y + 6), DIM, font=self.small)

@@ -45,7 +45,8 @@
                    alternate, both in PACKS (checked below). A difficulty level gives the
                    alternate's chance (difficulty.py, edit_drones.py); ALT_ODDS, in percent,
                    is that chance where no level says (a new level, a pack placed without
-                   one) and for the rating's 100
+                   one) and for the rating's 100. ALT_BEFORE (optional): the chance for
+                   a level saved before the kind had patterns (ALT_ODDS if not given)
     pack_size(pattern, gate)
                    (optional) how many drones in a pack of that pattern, gate: the gates
                    passed so far (0 in a level), when no difficulty level says
@@ -74,7 +75,8 @@
     EXTRA_STEP, EXTRA_FMT
                    (optional) {extra: value}: how much the drone editor changes a number in
                    COUNTS a click (1 where not given; ten times that with Shift), and how it
-                   shows it ("%d" where not given; a chain's max angle in degrees)
+                   shows it ("%d" where not given; a chain's max angle in degrees; or a function
+                   of the number: a wisp's change time, in tenths, shown in seconds)
     pack(pattern, size, rng, **extras)
                    (optional) the members of a pack of that pattern and size: a list of
                    settings for new(), one per drone (where it goes in the pack, when it
@@ -83,7 +85,8 @@
 Every drone is a track object of kind "drone", with a "type" naming its module (none: a
 wisp). Beams and crashes are the same for all (Game._shoot, Game._objects).
 
-    wisp     met from the front, swaying on the wall: the basic drone
+    wisp     met from the front, straight (stopping and backing away close in front of the sled)
+             or swaying on the wall: the basic drone
     stinger  comes from behind, overtakes the sled (no crash, but it can be shot), then
              cuts across its way
     chain    pods in a line flying straight forward, scattering, or turning into a wall: a
