@@ -115,10 +115,10 @@ These were settled with the user; don't change them without asking.
   and crashes are shared (`Game._shoot`, `Game._objects`). A boost lets the sled ram through
   any drone unharmed.
 - Kinds: **wisp** (the basic one, met from the front, 1 shot; on the random track it comes
-  straight (main pattern: on one line, coming at the sled fast; close in front of it, it
-  slows down on screen, stops, backs away for a moment, then comes on fast again: all as
-  seen from the sled; a level sets its change time, the same both ways) or swaying (alternate,
-  0 % where a level doesn't say): it swings up to its level's `swing`, in percent of the width: a road's between its kerbs, a
+  swaying (main pattern) or straight (alternate, 0 % where a level doesn't say: on one line,
+  coming at the sled fast; close in front of it, it slows down on screen, stops, backs away
+  for a moment, then comes on fast again: all as seen from the sled; a level sets its change
+  time, the same both ways); a swaying wisp swings up to its level's `swing`, in percent of the width: a road's between its kerbs, a
   tube's whole way round, measured along the surface, 0 % a straight line; and at most its
   `swing_speed`, swings a minute: each wisp draws its own up to both; the tutorial's don't
   swing; a level's aggressive chance makes it an angry wasp, red, darting towards the

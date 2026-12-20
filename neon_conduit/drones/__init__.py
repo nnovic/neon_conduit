@@ -84,8 +84,8 @@
 Every drone is a track object of kind "drone", with a "type" naming its module (none: a
 wisp). Beams and crashes are the same for all (Game._shoot, Game._objects).
 
-    wisp     met from the front, straight (stopping and backing away close in front of the sled)
-             or swaying on the wall: the basic drone
+    wisp     met from the front, swaying on the wall or straight (stopping and backing away
+             close in front of the sled): the basic drone
     stinger  comes from behind, overtakes the sled (no crash, but it can be shot), then
              cuts across its way
     chain    pods in a line flying straight forward, scattering, or turning into a wall: a

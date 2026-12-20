@@ -2,17 +2,17 @@
 front. One shot downs it.
 
 On the random track it comes in two patterns (PACKS), a lone wisp either way:
-- straight (the main one): on one line, no sway, at its own steady speed (slow:
+- sway (the main one): swaying from side to side on the wall, as wisps always did. Its
+  level sets how widely and how fast it may swing (swing, swing_speed): each wisp draws
+  its own swing and speed up to those (see single). Its swing is measured along the
+  surface, as a share of the section's width: the road's, between its kerbs, on an
+  outdoor run; the whole way round in a tube.
+- straight (the alternate): on one line, no sway, at its own steady speed (slow:
   STRAIGHT_SPEED, so that it comes at the sled fast). Close in front of the sled it speeds
   up past the sled's speed and back, smoothly: on screen, it slows down, stops (HOLD_AHEAD
   in front of the sled), backs away (up to BACK_SPEED), stops backing away and comes at the
   sled fast again. Its difficulty level sets how long each half of that takes (change_time,
   in tenths of a second: from coming on to backing away, and back).
-- sway (the alternate): swaying from side to side on the wall, as wisps always did. Its
-  level sets how widely and how fast it may swing (swing, swing_speed): each wisp draws
-  its own swing and speed up to those (see single). Its swing is measured along the
-  surface, as a share of the section's width: the road's, between its kerbs, on an
-  outdoor run; the whole way round in a tube.
 A wisp placed by hand (a level, the tutorial) swings as it is given, in radians either side
 (the moves all drones share).
 
@@ -89,10 +89,10 @@ DETAIL = 5                      # nearer than this many pixels' half-width, a pl
 SHADOW = disc(HALF_W)           # its shadow: as wide as it is
 # Packs: its patterns (each a lone wisp), and what the player sees of each
 PACKS = {"single": "one wisp alone, swaying as a level or the tutorial sets it",
-         "straight": "on one line, stopping and backing away close in front of the sled",
-         "sway": "swaying from side to side"}
-MAIN_PACK = "straight"          # the pattern a wisp comes in...
-ALT_PACK = "sway"               # ...unless it comes in this one, with a level's chance...
+         "sway": "swaying from side to side",
+         "straight": "on one line, stopping and backing away close in front of the sled"}
+MAIN_PACK = "sway"              # the pattern a wisp comes in...
+ALT_PACK = "straight"           # ...unless it comes in this one, with a level's chance...
 ALT_ODDS = 0                    # ...or this one, in percent, where no level says
 HOLD_AHEAD = 30.0               # a straight wisp stops, on screen, this far in front of the
                                 # sled (world units: a third of a second at cruising speed),
