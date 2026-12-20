@@ -45,8 +45,7 @@
                    alternate, both in PACKS (checked below). A difficulty level gives the
                    alternate's chance (difficulty.py, edit_drones.py); ALT_ODDS, in percent,
                    is that chance where no level says (a new level, a pack placed without
-                   one) and for the rating's 100. ALT_BEFORE (optional): the chance for
-                   a level saved before the kind had patterns (ALT_ODDS if not given)
+                   one) and for the rating's 100
     pack_size(pattern, gate)
                    (optional) how many drones in a pack of that pattern, gate: the gates
                    passed so far (0 in a level), when no difficulty level says

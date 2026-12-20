@@ -163,9 +163,7 @@ def clean_level(name, lv):
         out = {e: max(extra_min(m, e), min(extra_max(m, e, {}), int(_extra(lv, m, e))))
                for e in getattr(m, "EXTRAS", {})}
         if patterned(m):                            # ...and its alternate pattern's chance
-            # (a level saved before the kind had patterns: as it came then, ALT_BEFORE)
-            before = getattr(m, "ALT_BEFORE", m.ALT_ODDS)
-            out = {"alternate": max(0, min(100, int(lv.get("alternate", before)))), **out}
+            out = {"alternate": max(0, min(100, int(lv.get("alternate", m.ALT_ODDS)))), **out}
         return out
     main, alt = m.MAIN_PACK, m.ALT_PACK
     p = lv

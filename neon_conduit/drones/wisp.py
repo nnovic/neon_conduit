@@ -93,8 +93,7 @@ PACKS = {"single": "one wisp alone, swaying as a level or the tutorial sets it",
          "sway": "swaying from side to side"}
 MAIN_PACK = "straight"          # the pattern a wisp comes in...
 ALT_PACK = "sway"               # ...unless it comes in this one, with a level's chance...
-ALT_ODDS = 0                    # ...or this one, in percent, where no level says...
-ALT_BEFORE = 100                # ...but a level saved before wisps had patterns sways (as then)
+ALT_ODDS = 0                    # ...or this one, in percent, where no level says
 HOLD_AHEAD = 30.0               # a straight wisp stops, on screen, this far in front of the
                                 # sled (world units: a third of a second at cruising speed),
 BACK_SPEED = 45.0               # then backs away from it, up to this fast (world units a

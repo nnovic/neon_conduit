@@ -186,8 +186,8 @@ Sets how the drones come on the random track: every drone it brings (all but the
 which only haulers drop). Each drone has as
 many difficulty levels as you like, Level 1, Level 2...; when each comes in a Voyage is
 planned in the Voyage planner (below). Wardens and haulers come alone for
-now. A wisp comes alone, straight (main pattern) or swaying (alternate; a wisp level saved
-before patterns always sways). A straight wisp flies on one line and comes at the sled fast;
+now. A wisp comes alone, straight (main pattern) or swaying (alternate, 0 % in a level that
+doesn't say). A straight wisp flies on one line and comes at the sled fast;
 close in front of it, it slows down on screen, stops, backs away for a moment, then comes
 on fast again; a wisp level sets its Change time, how long each change takes (0.1 to 5 s). For a
 swaying wisp, a level sets how widely and how fast it may swing: Swing, the widest, in
