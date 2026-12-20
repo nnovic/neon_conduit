@@ -88,7 +88,8 @@ python3 play.py
   just past it, a ring of wardens the boost takes you through unharmed) and the clock, up
   to a door into the real race. Tab skips it; later races start straight away.
 - **The clock:** you start with 35 seconds. An alarm sounds through its last 10 seconds,
-  until it reaches zero. When the clock reaches zero, the engine cuts
+  until it reaches zero, and the sled blinks red in a red halo, faster and faster as the
+  clock runs down. When the clock reaches zero, the engine cuts
   out and the sled glides on, slowing gently; you can still steer, but not shoot, and boost
   pads no longer help. Glide through a gate before you stop and it saves you: the engine
   starts again, the gate adds its time and the race goes on. The game ends only once the

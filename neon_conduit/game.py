@@ -78,7 +78,7 @@ class Game:
         sled.reset(self)        # the sled's own state: theta, speed, boost... (see sled.py)
         self.time_left = self.course.start_time if self.course else START_TIME
         self.race_t = 0.0       # seconds since the start (a level's finishing time)
-        self.alarm_t = 0.0      # seconds the alarm has been ringing (0 when it is not)
+        self.alarm_beat = None  # the sled's red blinks so far, while it rings (sled.alarm_beat)
         self.distance = 0.0     # world units travelled this race (skipping the tutorial adds none)
         self.level = 0
         self.beams = []
@@ -266,7 +266,7 @@ class Game:
             self.gate_clock = self.time_left
         if self.tutorial.clock and not self.festive:   # held back by the tutorial, stopped for the
             self.time_left -= dt                          # victory lap
-        self.alarm_t = self.alarm_t + dt if self.alarm else 0.0
+        sled.alarm_beat(self, dt)
         if self.time_left <= 0 and self.state == "play":
             self.time_left = 0.0
             if not self.engine_off:             # time up: the engine cuts out, the music fades

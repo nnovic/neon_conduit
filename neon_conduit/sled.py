@@ -29,7 +29,7 @@ import random
 
 import pygame
 
-from .config import (BASE_SPEED, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_MULT, DIVE_SETTLE,
+from .config import (ALARM_TIME, BASE_SPEED, BOOST_CHAIN, BOOST_CHAIN_EASE, BOOST_MULT, DIVE_SETTLE,
                      FLAT_MAX, FLOOR_A, LINE_FALLOFF, LINE_SLOW, LINE_TOL,
                      SCRAPE_DRAG, SCRAPE_FLOOR, SEG, SLED_HW, SPEED_CAP)
 from .geometry import bank, floor_limit, lat_dist, wrap
@@ -82,16 +82,24 @@ SHIMMER_TINT = 0.6              # how far each face's colour goes towards its hu
 SHIMMER_ALPHA = 100             # hull opacity (0 .. 255)...
 SHIMMER_PULSE = 30              # ...give or take this much, pulsing
 SHIMMER_OUTLINE = 4             # width of the ship's outline, in pixels
-# While the alarm rings (the clock's last seconds in Voyage) the hull blinks red, in step with
-# the alarm sound: ALARM_BLINKS blinks to each ring, the first at the ring's loudest, each
-# swelling then fading, dark in between.
+# While the alarm rings (the clock's last seconds in Voyage) the hull blinks red, in a red
+# halo: at first in step with the alarm sound, ALARM_BLINKS blinks to each ring, the first at
+# the ring's loudest; then faster and faster as the clock runs down, up to ALARM_FASTEST
+# blinks a second at zero. Each blink swells then fades, dark in between.
 ALARM_RED = (255, 30, 40)       # the colour the hull and its edges glow towards
 ALARM_TINT = 0.75               # how far they go towards it at a blink's brightest, 0 .. 1
 ALARM_LOOP = 1.707              # seconds in one loop of assets/alarm.wav (one ring)
 ALARM_PEAK = 0.45               # seconds into the loop the ring is at its loudest
-ALARM_BLINKS = 4                # blinks to each ring, evenly spaced
-ALARM_UP = 0.06                 # seconds a blink takes to brighten to its peak...
-ALARM_DOWN = 0.18               # ...and to fade out after it
+ALARM_BLINKS = 4                # blinks to each ring, evenly spaced (at first)
+ALARM_FASTEST = 8.0             # blinks a second as the clock reaches zero...
+ALARM_RUSH = 2.0                # ...the pace rising with the share of the alarm gone to this
+                                # power (more than 1: slowly at first, then faster and faster)
+ALARM_UP = 0.14                 # share of a blink spent brightening to its peak...
+ALARM_DOWN = 0.42               # ...and fading out after it (the rest, dark)
+HALO_RED = (255, 40, 30)        # the red halo round the sled, added to what is behind it...
+HALO_SIZE = 1.8                 # ...its radius this many times the sled's half-size on screen...
+HALO_GAIN = 1.6                 # ...this bright (its colour times this, capped at full)
+HALO_LEVELS = 8                 # (its brightness drawn in this many steps, each picture kept)
 
 # ------------------------------------------------------------------ its moves
 COAST_TIME = 3.5                # once time is up, the engine off, it glides to a stop in this
@@ -280,16 +288,51 @@ def crash(game, keep_frac):
 
 
 # ------------------------------------------------------------------ its look
-def alarm_glow(game):
-    """How strongly the hull glows red now, 0 .. 1: blinking in step with the alarm's rings
-    (0 when it is not ringing)."""
+def alarm_rate(game):
+    """Blinks a second now: as many as to the alarm's rings at first, more and more as the
+    clock runs down, ALARM_FASTEST at zero."""
+    slow = ALARM_BLINKS / ALARM_LOOP
+    gone = max(0.0, min(1.0, 1.0 - game.time_left / ALARM_TIME))
+    return slow + (ALARM_FASTEST - slow) * gone ** ALARM_RUSH
+
+
+def alarm_beat(game, dt):
+    """Move the blinking on dt seconds: game.alarm_beat counts blinks, a peak at each whole
+    number; the first one at the first ring's loudest."""
     if not game.alarm:
+        game.alarm_beat = None
+    elif game.alarm_beat is None:
+        game.alarm_beat = -ALARM_PEAK * alarm_rate(game)
+    else:
+        game.alarm_beat += alarm_rate(game) * dt
+
+
+def alarm_glow(game):
+    """How strongly the hull glows red now, 0 .. 1: blinking faster and faster (0 when the
+    alarm is not ringing)."""
+    if not game.alarm or game.alarm_beat is None:
         return 0.0
-    # Seconds since the last blink's peak (each blink starts ALARM_UP before it).
-    p = (game.alarm_t - ALARM_PEAK + ALARM_UP) % (ALARM_LOOP / ALARM_BLINKS) - ALARM_UP
-    if p < 0:
-        return 1.0 + p / ALARM_UP
-    return max(0.0, 1.0 - p / ALARM_DOWN)
+    k = game.alarm_beat % 1.0                   # share of a blink since its peak
+    if k > 1.0 - ALARM_UP:
+        return (k - (1.0 - ALARM_UP)) / ALARM_UP
+    return max(0.0, 1.0 - k / ALARM_DOWN)
+
+
+_halos = {}                     # the red halo, by radius and brightness step, made once each
+
+
+def _halo(rad, level):
+    """A round red glow fading to nothing at rad pixels, level / HALO_LEVELS bright, to add
+    to the screen; kept."""
+    pic = _halos.get((rad, level))
+    if pic is None:
+        pic = pygame.Surface((2 * rad, 2 * rad))
+        f0 = level / HALO_LEVELS
+        for k in range(rad, 0, -2):
+            f = f0 * HALO_GAIN * (1 - k / rad) ** 1.5
+            pygame.draw.circle(pic, [min(255, int(c * f)) for c in HALO_RED], (rad, rad), k)
+        _halos[(rad, level)] = pic
+    return pic
 
 
 def draw(r, game):
@@ -341,6 +384,15 @@ def draw(r, game):
         if "follow" in e:
             r._object(e)
 
+    glow = alarm_glow(game)
+    if glow > 0:                                             # the alarm's red halo, behind it
+        xs = [p[0] for p in scr_pts]
+        ys = [p[1] for p in scr_pts]
+        rad = int(HALO_SIZE * max(max(xs) - min(xs), max(ys) - min(ys)) / 2) // 4 * 4 + 4
+        level = max(1, round(glow * HALO_LEVELS))
+        cx, cy = int((max(xs) + min(xs)) / 2), int((max(ys) + min(ys)) / 2)
+        scr.blit(_halo(rad, level), (cx - rad, cy - rad), special_flags=pygame.BLEND_RGB_ADD)
+
     faces = []
     for idx, mat in SHIP.faces:
         s = [scr_pts[i] for i in idx]
@@ -355,7 +407,7 @@ def draw(r, game):
     # Invincible: the hull shimmers, a rainbow rippling across its faces, and turns a
     # little see-through. It is painted on a layer of its own, then laid over the scene.
     shield = game.invincible > 0
-    red = ALARM_TINT * alarm_glow(game)
+    red = ALARM_TINT * glow
     hull = scr
     if shield:
         xs = [p[0] for p in scr_pts]
