@@ -397,6 +397,7 @@ class Game:
         """Drone o hit by a beam: downed (or a piece of it), or, a warden, sparks."""
         z, high = o["z"], drones.height(o)
         if drones.armoured(o):                              # it glances off
+            o["struck"] = self.t                            # (its look may show where)
             self.effects.append({"z": z, "a": o["a"], "age": 0.0, "h": high, **SPARK})
             self.audio.play("spark")
             return

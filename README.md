@@ -116,8 +116,9 @@ python3 play.py
     They come in packs: a ring of six round the tube, overtaking all at once or one
     after the other, each turning round where it is in the ring to face you.
   - **Chains** (from gate 2) are three self-driving freight wagons, linked as a train. One shot per pod.
-  - **Wardens** (wide dark hexagons, from gate 3) can't be shot down: steer round them, or
-    boost through them.
+  - **Wardens** (thick dark hexagonal shields with a cyan eye that watches you, from gate 3)
+    can't be shot down: a shot only sends a ripple of light over the plate. Steer round them,
+    or boost through them; once met, the eye shuts.
   - **Haulers** (yellow wings, from gate 4) fly: only shots aimed up with Down hit them. Each one
     drops a **mine** (a red spiked ball, one shot) just ahead of you.
 - **Speed:** each gate raises your cruising speed and brings more drones.

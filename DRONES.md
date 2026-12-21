@@ -43,6 +43,9 @@ in the open.
 ### Look
 - Each kind has a colour and shape of its own, readable at a glance in any tunnel pattern
   or outdoor theme. Each casts a see-through shadow on the surface under it.
+- The warden, which can't be shot, says so in its look: a thick slab of armour, silvery
+  white where the others are coloured; a shot sends a ripple of light over its plate (the
+  game sets `o["struck"]`), and its eye, which follows the sled, shuts once it is met.
 - "Drones", never "enemies", in the game, code and docs.
 - A downed drone counts in the tally (bottom-left corner). There is no score.
 
