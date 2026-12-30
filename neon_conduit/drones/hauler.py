@@ -2,7 +2,8 @@
 aim up (the Down key) to hit it, one shot. It comes from the front, on one line of the track
 it never leaves, whatever the sled does; once near, it keeps just ahead of the sled, closing
 in slowly, and drops one mine, close to the sled (drones/mine.py): it falls straight down,
-staying right below the hauler until it lands. It flies too high to crash into.
+staying right below the hauler until it lands. Its mine landed, it speeds up
+and flies off ahead, out of sight. It flies too high to crash into.
 
 It looks like a heavy flying freighter, seen from behind and below: thick gull wings swept
 back, an engine glowing under each, two tail fins, and the mine hanging under its belly in two
@@ -31,9 +32,15 @@ CLOSE = 15.0                    # ...closing in on it this slowly (world units a
 EASE = 2.0                      # ...easing from its first approach to that (share of the gap per second)
 LINE = 0.5                      # ...on a line drawn at most this far either side of the middle of
                                 # the floor (radians: its whole wing over a road)...
-DROP_AT = 64.0                  # ...and dropping its one mine once it is this close (world
-                                # units ahead of the sled): it lands a third of a second later, about 50
-                                # ahead, and slides to a stop there
+DROP_AT = 20.0                  # ...and dropping its one mine only once it is this close (world
+                                # units ahead of the sled): well within the guns' range, which is
+                                # some 25 in the sharpest bends, 50 uphill, more on a straight,
+                                # so that it can be shot down first. The mine reaches the sled
+                                # some 0.7 s later
+FLEE = 160.0                    # its mine on the ground, it speeds up, pulling away from the sled
+                                # ever faster (world units a second, gained each second)...
+FLEE_MAX = 220.0                # ...up to this fast, seen from the sled...
+FLEE_GONE = 270.0               # ...and is gone this far ahead (about as far as is drawn)
 COL = (255, 205, 40)            # its yellow armour: the faces turned to the sled...
 LIT = (255, 236, 130)           # ...those facing the sky...
 UNDER = (176, 112, 18)          # ...and those facing the ground
@@ -47,6 +54,7 @@ GLOW_RATE = 9.0                 # ...throbbing this fast (radians a second)
 BAY = (255, 60, 40)             # the light in its empty bay, bright as the mine drops
 OPEN_TIME = 0.25                # its clamps open in this long (seconds)
 MINE_UP = -1.25                 # the mine hangs this far below its middle (world units)
+FALL_TIME = (HIGH + MINE_UP - mine.REST) / mine.FALL    # how long its mine falls (seconds)
 
 
 def setup(o, rng):
@@ -67,7 +75,13 @@ def move(o, game, dt, pz):
         if dz < HOLD:
             o["phase"] = "hold"
     else:
-        o["closing"] += (CLOSE - o["closing"]) * min(1.0, EASE * dt)
+        if o.get("dropped", 0.0) > FALL_TIME:       # its mine has landed (or been shot): off it goes
+            o["phase"] = "flee"
+            o["closing"] = max(-FLEE_MAX, o["closing"] - FLEE * dt)
+            if dz > FLEE_GONE:
+                o["gone"] = True
+        else:
+            o["closing"] += (CLOSE - o["closing"]) * min(1.0, EASE * dt)
         vel = max(0.0, game.speed - o["closing"])
         if dz < -5:                             # passed under: left behind
             vel = FAR_SPEED * game.max_speed
@@ -80,6 +94,7 @@ def move(o, game, dt, pz):
     o["z"] += vel * dt
     o["a"] = o["a0"]                            # a straight line
     if "falling" in o:
+        o["dropped"] = o.get("dropped", 0.0) + dt
         o["falling"]["carry"] = vel             # its mine goes along with it until it lands
     return True
 
@@ -192,8 +207,10 @@ def draw(r, o):
     def wing(side):
         for piece in WINGS[side]:
             solid(piece)
-        heat = 0.75 + 0.25 * math.sin(t * GLOW_RATE + side)     # the engine's glow
-        for size, col in ((0.78, mix(DARK, GLOW, heat)), (0.45, mix(GLOW, GLOW_HOT, heat))):
+        heat = 0.75 + 0.25 * math.sin(t * GLOW_RATE + side)     # the engine's glow...
+        full = o["phase"] == "flee"                             # ...bigger and steady at full power
+        heat, big = (1.0, 1.3) if full else (heat, 1.0)
+        for size, col in ((0.78 * big, mix(DARK, GLOW, heat)), (0.45 * big, mix(GLOW, GLOW_HOT, heat))):
             shapes.append((col, on_screen(_round(ENGINE_NEAR, side * ENGINE_AT[0], ENGINE_AT[1],
                                                  ENGINE_R * size)), 0))
 

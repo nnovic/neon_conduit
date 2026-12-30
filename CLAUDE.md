@@ -150,9 +150,11 @@ These were settled with the user; don't change them without asking.
   test the reflexes) and **hauler** (flies high, in a straight line (it doesn't follow the sled):
   aim up with the Down key, 1 shot; keeps ahead and drops a single **mine**, which falls
   straight down, staying right below the hauler until it lands, close to the
-  sled (50 units ahead), then brakes to a stop in 0.7 s (so that, seen from the sled, it starts
+  sled (dropped 20 units ahead: only once the hauler is well within firing range, even in a
+  bend, so that it can be shot down before), then brakes to a stop in 0.7 s (so that, seen from the sled, it starts
   coming slowly, then faster), 1 shot, that crashes the sled; it matches the sled's speed so it
-  always comes at the same slow pace in front of it, whatever the sled's speed).
+  always comes at the same slow pace in front of it, whatever the sled's speed; once its mine has landed, it speeds up and flies off ahead, out
+  of sight).
 
 ### Drone difficulty
 - On the random track (Voyage), packs follow each drone kind's difficulty levels, saved in
