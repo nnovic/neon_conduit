@@ -1,5 +1,5 @@
-"""The mine: dropped by a hauler (drones/hauler.py), or set on a level's track. It falls to
-the surface and lies there: one shot downs it, crashing into it costs speed like any drone.
+"""The mine: dropped by a hauler (drones/hauler.py), or set on a level's track. It falls
+straight down below the hauler, going along at its speed, then slides to a stop: one shot downs it, crashing into it costs speed like any drone.
 The random track doesn't place mines of its own."""
 import math
 
@@ -11,6 +11,7 @@ ARMOURED = False                # shots down it
 UNLOCK = None                   # only haulers drop them
 REST = 1.0                      # its middle's height above the surface, once landed (world units)
 FALL = 14.0                     # how fast it falls there (world units a second)
+SLIDE_TIME = 0.7                # once down, it slides on, braking to a stop in this many seconds
 COL = (230, 30, 40)             # its red ball...
 SPIKE = (255, 170, 150)         # ...its spikes...
 CORE = (255, 230, 120)          # ...and its blinking light
@@ -28,8 +29,19 @@ def height(o):
 
 
 def move(o, game, dt, pz):
-    o["h"] = max(REST, o["h"] - FALL * dt)
-    return False                # otherwise it lies still (speed 0, no sway)
+    """Falling, it goes as fast forward as its hauler (`carry`: else, seen from the sled, it
+    would fly back at it). Landed, it slides on, braking smoothly to a stop over SLIDE_TIME: seen
+    from the sled, it starts coming slowly, then faster. Then it lies still, as one a level sets."""
+    if o["h"] > REST:
+        o["h"] = max(REST, o["h"] - FALL * dt)
+        o["slide"], o["landed_v"] = 0.0, o.get("carry", 0.0)    # (its speed if this lands it)
+        o["z"] += o["landed_v"] * dt
+        return True
+    if o.get("slide", 1.0) < 1.0:
+        k = o["slide"] = min(1.0, o["slide"] + dt / SLIDE_TIME)
+        o["z"] += o["landed_v"] * (1 - k * k * (3 - 2 * k)) * dt
+        return True
+    return False                # still (speed 0, no sway)
 
 
 def harmless(o):

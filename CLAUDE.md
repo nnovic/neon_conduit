@@ -147,9 +147,11 @@ These were settled with the user; don't change them without asking.
   sides, so that the sled slaloms through; a level's aggressive
   chance makes it sway, a pair as one, with no change of look; in a slalom the two change
   sides at the same time instead, settled 0.6 s before the sled reaches the first: late, to
-  test the reflexes) and **hauler** (flies high over the sled's lane:
-  aim up with the Down key, 1 shot; keeps ahead and drops a single **mine**, close to the
-  sled (50 units ahead), 1 shot, that crashes the sled; it matches the sled's speed so it
+  test the reflexes) and **hauler** (flies high, in a straight line (it doesn't follow the sled):
+  aim up with the Down key, 1 shot; keeps ahead and drops a single **mine**, which falls
+  straight down, staying right below the hauler until it lands, close to the
+  sled (50 units ahead), then brakes to a stop in 0.7 s (so that, seen from the sled, it starts
+  coming slowly, then faster), 1 shot, that crashes the sled; it matches the sled's speed so it
   always comes at the same slow pace in front of it, whatever the sled's speed).
 
 ### Drone difficulty

@@ -119,8 +119,8 @@ python3 play.py
   - **Wardens** (thick dark hexagonal shields, from gate 3) can't be shot down: a shot only
     sends a ripple of light over the plate. Steer round them, or boost through them; once
     met, their rim goes grey.
-  - **Haulers** (yellow wings, from gate 4) fly: only shots aimed up with Down hit them. Each one
-    drops a **mine** (a red spiked ball, one shot) just ahead of you.
+  - **Haulers** (yellow wings, from gate 4) fly high, in a straight line: only shots aimed up with Down hit them. Each one
+    drops a **mine** (a red spiked ball, one shot) right below itself, just ahead of you.
 - **Speed:** each gate raises your cruising speed and brings more drones.
 - **The end of the voyage:** a Voyage has 100 gates. Past the last one, the race becomes an
   endless victory lap under a big "You made it !": no more drones, stars or boost pads, the

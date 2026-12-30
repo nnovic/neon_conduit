@@ -731,11 +731,10 @@ class LevelEditor:
             pygame.draw.polygon(scr, col, hexa, 2)
             if selected:
                 pygame.draw.circle(scr, (255, 255, 255), (x, y), 13, 2)
-        elif o["kind"] == "hauler":                           # a wing, over the sled's lane
-            cy = TUBE.centery
-            pygame.draw.polygon(scr, col, ((x + 9, cy), (x - 6, cy - 8), (x - 2, cy), (x - 6, cy + 8)))
+        elif o["kind"] == "hauler":                           # a wing, on its line
+            pygame.draw.polygon(scr, col, ((x + 9, y), (x - 6, y - 8), (x - 2, y), (x - 6, y + 8)))
             if selected:
-                pygame.draw.circle(scr, (255, 255, 255), (x, cy), 12, 2)
+                pygame.draw.circle(scr, (255, 255, 255), (x, y), 12, 2)
         elif o["kind"] == "mine":
             for j in range(6):
                 c = j * math.pi / 3

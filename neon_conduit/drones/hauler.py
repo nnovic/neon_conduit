@@ -1,12 +1,12 @@
-"""The hauler: a wide wing flying high, over the sled's lane, out of reach of level shots:
-aim up (the Down key) to hit it, one shot. It comes from the front; once near, it keeps just
-ahead of the sled, closing in slowly, and drops one mine in its way, close to the sled
-(drones/mine.py), before the sled passes under it. It flies too high to crash into."""
+"""The hauler: a wide wing flying high, in a straight line, out of reach of level shots:
+aim up (the Down key) to hit it, one shot. It comes from the front, on one line of the track
+it never leaves, whatever the sled does; once near, it keeps just ahead of the sled, closing
+in slowly, and drops one mine, close to the sled (drones/mine.py): it falls straight down,
+staying right below the hauler until it lands. It flies too high to crash into."""
 import math
 
 import pygame
 
-from ..geometry import wrap
 from ..palette import mix
 
 ARMOURED = False                # shots down it...
@@ -18,21 +18,23 @@ HIGH = 6.5                      # how high it flies above the surface (world uni
 HALF_W = 2.6                    # its half-width (world units): a wide wing...
 NOSE, TAIL = 4.5, 2.0           # ...reaching this far ahead of its middle and behind
 FAR_SPEED = 0.3                 # until it is HOLD ahead: flying forward at this share of top speed
-HOLD = 70.0                     # then it flies on just ahead of the sled...
+HOLD = 78.0                     # then it flies on just ahead of the sled...
 CLOSE = 15.0                    # ...closing in on it this slowly (world units a second), whatever
                                 # the sled's speed: boosting or slowed down, it sees the hauler
                                 # come at the same slow pace...
 EASE = 2.0                      # ...easing from its first approach to that (share of the gap per second)
-FOLLOW = 1.5                    # ...drifting over its lane (share of the gap closed per second)...
-DROP_AT = 50.0                  # ...and dropping its one mine once it is this close (world
-                                # units ahead of the sled: about half a second to react)
+LINE = 0.5                      # ...on a line drawn at most this far either side of the middle of
+                                # the floor (radians: its whole wing over a road)...
+DROP_AT = 68.0                  # ...and dropping its one mine once it is this close (world
+                                # units ahead of the sled): it lands some 0.4 s later, about 50
+                                # ahead, and slides to a stop there
 COL = (255, 210, 40)            # its yellow wing...
 DARK = (120, 80, 10)            # ...its dark spine...
 BAY = (255, 60, 40)             # ...and the bay light, flashing as a mine drops
 
 
 def setup(o, rng):
-    o.update(a0=rng.uniform(-0.6, 0.6), phase="far", flash=0.0, mine=True)
+    o.update(a0=rng.uniform(-LINE, LINE), phase="far", flash=0.0, mine=True)
     o["a"] = o["a0"]
 
 
@@ -53,13 +55,16 @@ def move(o, game, dt, pz):
         vel = max(0.0, game.speed - o["closing"])
         if dz < -5:                             # passed under: left behind
             vel = FAR_SPEED * game.max_speed
-        o["a"] += wrap(game.theta - o["a"]) * min(1.0, FOLLOW * dt)
         if o["mine"] and 0 < dz < DROP_AT:
             o["mine"] = False
             o["flash"] = 0.25
-            game.spawned.append(new("mine", o["z"], None, a0=o["a"], h=HIGH))
+            o["falling"] = new("mine", o["z"] + vel * dt, None, a0=o["a"], a=o["a"], h=HIGH)
+            game.spawned.append(o["falling"])
     o["flash"] = max(0.0, o["flash"] - dt)
     o["z"] += vel * dt
+    o["a"] = o["a0"]                            # a straight line
+    if "falling" in o:
+        o["falling"]["carry"] = vel             # its mine goes along with it until it lands
     return True
 
 
