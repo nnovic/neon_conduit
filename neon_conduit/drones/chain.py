@@ -37,7 +37,7 @@ ANGLE_TOP = 90                  # (degrees from the bottom, 180 the top), unless
                                 # level says (0 to this many)
 # (its shadow: SHADOW below, the wagon's footprint)
 # Its look: each pod a self-driving freight wagon, a plain cargo container: a dark box with
-# chamfered edges, plain sides, neon magenta edges, and a glowing sensor bar on the end
+# chamfered edges, plain sides, neon magenta edges, and a throbbing sensor bar on the end
 # facing the sled. They fly as the wagons of a train, rocking a little. Sizes in world units; "along" the track (+ ahead),
 # "across" it, "up" off the surface, from the wagon's middle.
 CENTRE_UP = 1.5                 # a wagon's middle above the surface
@@ -57,7 +57,7 @@ UNDER = (30, 24, 42)            # ...its lower chamfers and floor
 EDGE = (255, 60, 200)           # its neon magenta edges
 SENSOR = (255, 235, 250)        # the sensor bar on the end facing the sled, white-hot...
 SENSOR_BAR = (0.15, 0.85, 0.5, 0.64)  # ...this much of that end: from-to across, from-to up...
-SENSOR_GLOW = (200, 60, 150)    # ...in a glow added to what is behind...
+SENSOR_TINT = (200, 60, 150)    # ...tinted with this between its throbs...
 SENSOR_PULSE = 5.0              # ...throbbing this fast (radians a second)
 DETAIL = 5                      # a wagon smaller than this many pixels: a plain block
 
@@ -92,7 +92,7 @@ WALL_SPAN = 60                  # (that track: this many segments from where it 
 WAKE = 320                      # a chain flies once the sled is this near (world units)
 MAD_EDGE = (255, 50, 70)        # an aggressive train's red edges, warning it will turn...
 MAD_FAR = (130, 25, 35)         # ...its far edges...
-MAD_GLOW = (220, 40, 50)        # ...and its sensor bar's glow
+MAD_TINT = (220, 40, 50)        # ...and its sensor bar's tint
 
 
 
@@ -341,22 +341,6 @@ def shadow(r, o, piece=None):
             r.shadow(z, a, [_turn(along, across, yaw) for along, across in SHADOW] if yaw else SHADOW)
 
 
-_glows = {}                     # sensor bar glows by radius in pixels, made once each
-
-
-def _glow(rad, col=SENSOR_GLOW):
-    """A round glow of that colour fading to nothing at rad pixels, to add to the screen; kept."""
-    rad = max(2, int(rad))
-    pic = _glows.get((rad, col))
-    if pic is None:
-        pic = pygame.Surface((2 * rad, 2 * rad))
-        for k in range(rad, 0, -1):
-            f = 2.0 * (1 - k / rad) ** 1.5
-            pygame.draw.circle(pic, [min(255, int(c * f)) for c in col], (rad, rad), k)
-        _glows[(rad, col)] = pic
-    return pic
-
-
 def _corners():
     """The wagon's corners (along, across, up), level by level from the floor, each level's
     four: near-left, near-right, far-left, far-right."""
@@ -381,7 +365,7 @@ FACING = -1                     # the sign of a face's winding on screen when it
 def _wagon(r, scr, z, a, i, t, yaw=0.0, mad=False):
     """One wagon, rocking a little, its nose turned by yaw (towards +across); red if mad
     (an aggressive train's)."""
-    edge_col, far_col, glow_col = (MAD_EDGE, MAD_FAR, MAD_GLOW) if mad else (EDGE, (120, 30, 95), SENSOR_GLOW)
+    edge_col, far_col, tint = (MAD_EDGE, MAD_FAR, MAD_TINT) if mad else (EDGE, (120, 30, 95), SENSOR_TINT)
     mid = r.proj(z, a, 0.0, CENTRE_UP, True)
     if not mid:
         return
@@ -440,12 +424,7 @@ def _wagon(r, scr, z, a, i, t, yaw=0.0, mad=False):
         pygame.draw.polygon(scr, edge_col if what != "far" else far_col, q, edge)
     if sensor and all(sensor):
         beat = 0.5 + 0.5 * math.sin(t * SENSOR_PULSE + i)
-        cx = sum(p[0] for p in sensor) / 4
-        cy = sum(p[1] for p in sensor) / 4
-        glow = _glow(mid[2] * (0.6 + 0.2 * beat), glow_col)
-        gw = glow.get_width() // 2
-        scr.blit(glow, (int(cx) - gw, int(cy) - gw), special_flags=pygame.BLEND_RGB_ADD)
-        pygame.draw.polygon(scr, mix(glow_col, SENSOR, 0.6 + 0.4 * beat), [p[:2] for p in sensor])
+        pygame.draw.polygon(scr, mix(tint, SENSOR, 0.6 + 0.4 * beat), [p[:2] for p in sensor])
 
 
 def draw(r, o, piece=None):
