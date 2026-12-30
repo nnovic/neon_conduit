@@ -153,8 +153,8 @@ These were settled with the user; don't change them without asking.
   sled (dropped 20 units ahead: only once the hauler is well within firing range, even in a
   bend, so that it can be shot down before), then brakes to a stop in 0.7 s (so that, seen from the sled, it starts
   coming slowly, then faster), 1 shot, that crashes the sled; it matches the sled's speed so it
-  always comes at the same slow pace in front of it, whatever the sled's speed; once its mine has landed, it speeds up and flies off ahead, out
-  of sight).
+  always comes at the same slow pace in front of it, whatever the sled's speed; once its mine has landed, it rushes at the sled, faster and
+  faster, and passes over it).
 
 ### Drone difficulty
 - On the random track (Voyage), packs follow each drone kind's difficulty levels, saved in
