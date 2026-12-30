@@ -23,7 +23,7 @@ import random
 import pygame
 
 from ..config import CRASH_BACK, DRONE_SPEED, R, SEG
-from ..geometry import FLOOR_Y, bank, floor_limit, lat_angle, lat_pos
+from ..geometry import FLOOR_Y, floor_limit, lat_angle, lat_pos
 from ..palette import mix
 
 ARMOURED = False                # shots down it
@@ -42,7 +42,7 @@ ANGLE_TOP = 90                  # (degrees from the bottom, 180 the top), unless
 # "across" it, "up" off the surface, from the wagon's middle.
 CENTRE_UP = 1.5                 # a wagon's middle above the surface
 # Its shape, level by level from the floor up: (half-length along, half-width across, height
-# from the middle): a box, its edges chamfered top and bottom.
+# from the middle): a box, its edges chamfered top and bottom; its ends lean in (see _corners).
 WAGON = ((1.87, 0.78, -1.13), (2.09, 0.99, -0.83), (2.09, 0.99, 0.75), (1.87, 0.78, 1.05))
 SHADOW = ((WAGON[1][0], -WAGON[1][1]), (WAGON[1][0], WAGON[1][1]),    # each wagon's shadow:
           (-WAGON[1][0], WAGON[1][1]), (-WAGON[1][0], -WAGON[1][1]))  # its footprint
@@ -59,6 +59,11 @@ SENSOR = (255, 235, 250)        # the sensor bar on the end facing the sled, whi
 SENSOR_BAR = (0.15, 0.85, 0.5, 0.64)  # ...this much of that end: from-to across, from-to up...
 SENSOR_TINT = (200, 60, 150)    # ...tinted with this between its throbs...
 SENSOR_PULSE = 5.0              # ...throbbing this fast (radians a second)
+EDGE_FULL = 7.0                 # a face at least this thick on screen (pixels) has its edges in full
+                                # colour; thinner, they fade into it: else the edges of far
+                                # wagons, a pixel apart, flicker as they come
+BAR_THIN = 8.0                  # a sensor bar thinner than this on screen (pixels) is drawn as a
+                                # smooth line, so its thickness doesn't jump by a pixel
 DETAIL = 5                      # a wagon smaller than this many pixels: a plain block
 
 # Packs: its patterns, and what the player sees of each
@@ -343,8 +348,13 @@ def shadow(r, o, piece=None):
 
 def _corners():
     """The wagon's corners (along, across, up), level by level from the floor, each level's
-    four: near-left, near-right, far-left, far-right."""
-    return [(sa * l, sc * w, h) for l, w, h in WAGON for sa in (-1, 1) for sc in (-1, 1)]
+    four: near-left, near-right, far-left, far-right. Seen from its side a wagon is a
+    trapezoid, always the same, wherever it flies: each end leans in, shorter by 1 / R per
+    unit up from the surface, so that it points at the middle of the tube when the wagon is
+    turned across the curved wall. The wagons of a wall there, side by side, then fit
+    together instead of cutting into each other."""
+    return [(sa * l * (1 - (CENTRE_UP + h) / R), sc * w, h)
+            for l, w, h in WAGON for sa in (-1, 1) for sc in (-1, 1)]
 
 
 # Its faces: (corner numbers bottom-left, bottom-right, top-right, top-left; what it is: a
@@ -356,10 +366,26 @@ for _b in range(len(WAGON) - 1):
                ((_lo + 3, _lo + 2, _hi + 2, _hi + 3), "far", _b),
                ((_lo + 2, _lo + 0, _hi + 0, _hi + 2), "side", _b),
                ((_lo + 1, _lo + 3, _hi + 3, _hi + 1), "side", _b)]
-_FACES += [((0, 1, 3, 2), "floor", -1), ((_hi + 0, _hi + 1, _hi + 3, _hi + 2), "roof", -1)]
+_FACES += [((2, 3, 1, 0), "floor", -1), ((_hi + 0, _hi + 1, _hi + 3, _hi + 2), "roof", -1)]   # (the floor as seen from below)
 
 
 FACING = -1                     # the sign of a face's winding on screen when it faces the camera
+
+
+def _thick(q):
+    """How thick a four-cornered face is on screen, in pixels: its area over its longest side."""
+    area = abs(sum(q[k - 1][0] * q[k][1] - q[k][0] * q[k - 1][1] for k in range(4))) / 2
+    return area / max(1e-6, max(math.dist(q[k - 1], q[k]) for k in range(4)))
+
+
+def _edges(scr, face, col, q, width):
+    """A face's edges, in col, faded into the face's own colour where it is thin on screen
+    (EDGE_FULL); smooth when a pixel wide, so that they glide instead of jumping."""
+    col = mix(face, col, min(1.0, _thick(q) / EDGE_FULL))
+    if width > 1:
+        pygame.draw.polygon(scr, col, q, width)
+    else:
+        pygame.draw.aalines(scr, col, True, q)
 
 
 def _wagon(r, scr, z, a, i, t, yaw=0.0, mad=False):
@@ -377,17 +403,9 @@ def _wagon(r, scr, z, a, i, t, yaw=0.0, mad=False):
         return
     roll = ROCK * math.sin(t * ROCK_RATE - i * 0.7)
     cr, sr = math.cos(roll), math.sin(roll)
-    # A wagon turned across the curved wall is a trapezoid: its ends point at the middle of
-    # the tube, so it is shorter at the top than at the bottom and the wagons of a wall, side
-    # by side round the tube, fit together instead of cutting into each other. Its length
-    # shrinks by this share per unit up from the surface (none on the floor, nor on a road,
-    # nor for a wagon along the track).
-    flat = r.game.track.open[int(z // SEG)]
-    taper = 0.0 if flat else bank(a) * abs(math.sin(yaw)) / R
 
     def pt(along, across, up):
-        """A point of the wagon, tapered, rocked round its middle and turned, on screen."""
-        along *= 1.0 - taper * (CENTRE_UP + up)
+        """A point of the wagon, rocked round its middle and turned, on screen."""
         across, up = across * cr - up * sr, across * sr + up * cr
         if yaw:
             along, across = _turn(along, across, yaw)
@@ -421,10 +439,24 @@ def _wagon(r, scr, z, a, i, t, yaw=0.0, mad=False):
         if band == BODY_BAND and what == "near":          # the sensor bar, facing the sled
             u0, u1, v0, v1 = SENSOR_BAR
             sensor = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]
-        pygame.draw.polygon(scr, edge_col if what != "far" else far_col, q, edge)
+        _edges(scr, col, edge_col if what != "far" else far_col, q, edge)
     if sensor and all(sensor):
         beat = 0.5 + 0.5 * math.sin(t * SENSOR_PULSE + i)
-        pygame.draw.polygon(scr, mix(tint, SENSOR, 0.6 + 0.4 * beat), [p[:2] for p in sensor])
+        col = mix(tint, SENSOR, 0.6 + 0.4 * beat)
+        bar = [p[:2] for p in sensor]
+        thick = _thick(bar)
+        if thick >= BAR_THIN:
+            pygame.draw.polygon(scr, col, bar)
+        else:
+            # Lines come in whole pixels: one of the whole pixels of its thickness, over one
+            # a pixel wider each side, as faint as the fraction left: it grows without a jump.
+            ends = [((bar[j][0] + bar[k][0]) / 2, (bar[j][1] + bar[k][1]) / 2) for j, k in ((0, 3), (1, 2))]
+            whole = int(thick)
+            if whole:
+                pygame.draw.aaline(scr, mix(BODY, col, (thick - whole) / 2), *ends, whole + 2)
+                pygame.draw.aaline(scr, col, *ends, whole)
+            else:
+                pygame.draw.aaline(scr, mix(BODY, col, thick), *ends)
 
 
 def draw(r, o, piece=None):
