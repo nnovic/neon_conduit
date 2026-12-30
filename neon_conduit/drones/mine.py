@@ -12,12 +12,16 @@ UNLOCK = None                   # only haulers drop them
 REST = 1.0                      # its middle's height above the surface, once landed (world units)
 FALL = 14.0                     # how fast it falls there (world units a second)
 SLIDE_TIME = 0.7                # once down, it slides on, braking to a stop in this many seconds
-COL = (230, 30, 40)             # its red ball...
-SPIKE = (255, 170, 150)         # ...its spikes...
-CORE = (255, 230, 120)          # ...and its blinking light
+BALL = 0.92                     # its ball's radius (world units)...
+PINS = 1.12                     # ...and how far out its spikes reach, from its middle
+COL = (12, 12, 16)              # its black ball...
+RIM = (105, 108, 124)           # ...lit round its edge, to stand out from a dark road...
+SPIKE = (150, 153, 168)         # ...its steel spikes...
+CORE = (255, 50, 35)            # ...and its red light, blinking...
+CORE_DIM = (110, 18, 16)        # ...down to this
 SPIKES = 6
 SPIN = 2.0                      # radians a second its spikes turn
-SHADOW = disc(0.8)              # its shadow: its ball's
+SHADOW = disc(BALL)             # its shadow: its ball's
 
 
 def setup(o, rng):
@@ -62,12 +66,14 @@ def look(r, p, blink=0.0):
     """The mine at screen point p (x, y, scale), its light blinking from phase blink: on the
     track, or still hanging under its hauler."""
     x, y, k = p
-    s = max(2, k * 0.7)
+    s = max(2, k * BALL)
+    far = s * PINS / BALL
     spin = r.game.t * SPIN
     for j in range(SPIKES):
         c = spin + j * 2 * math.pi / SPIKES
-        pygame.draw.line(r.screen, SPIKE, (x, y), (x + math.cos(c) * s * 1.6, y + math.sin(c) * s * 1.6),
-                         max(1, int(s * 0.25)))
-    pygame.draw.circle(r.screen, COL, (x, y), s)
-    if int(r.game.t * 4 + blink) % 2:
-        pygame.draw.circle(r.screen, CORE, (x, y), max(1, s * 0.35))
+        pygame.draw.line(r.screen, SPIKE, (x, y), (x + math.cos(c) * far, y + math.sin(c) * far),
+                         max(1, int(s * 0.22)))
+    pygame.draw.circle(r.screen, RIM, (x, y), s)
+    pygame.draw.circle(r.screen, COL, (x, y), s - max(1, s * 0.08))
+    lit = int(r.game.t * 4 + blink) % 2
+    pygame.draw.circle(r.screen, CORE if lit else CORE_DIM, (x, y), max(1, s * 0.35))
