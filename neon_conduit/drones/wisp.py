@@ -65,6 +65,12 @@ HALO = (80, 140, 255)           # ...in a bright halo, added to what is behind (
 HALO_R = 5.0                    # ...this many times the light's radius (steady: no blinking)...
 HALO_GAIN = 2.5                 # ...this bright: its colour times this, capped at white, so its
                                 # middle burns white and its glow reaches further out
+HALO_NEAR = 15.0                # ...at its brightest from this scale on (pixels to a world unit:
+                                # about 40 units from the camera); further off it dims in
+                                # proportion...
+HALO_SHRINK = 0.6               # ...and shrinks, more gently than the wisp does (its scale to
+                                # this power; 1: in proportion), so that a faint glow is left
+HALO_STEPS = 12                 # ...in this many steps of brightness (a picture kept for each)
 BODY = (0.55, 0.46, 0.26)       # the body's half-length along, half-width across, half-height
 ROTOR_AT = 0.86                 # each rotor's middle this far from the body's along and across
 ROTOR_R = 0.66                  # a rotor's radius (with its ring: ROTOR_AT + ROTOR_R = HALF_W)
@@ -302,20 +308,22 @@ def _flicker(tick, ph, ra, rc, g):
     return int(GHOST_ALPHA[0] + (GHOST_ALPHA[1] - GHOST_ALPHA[0]) * (x - math.floor(x)))
 
 
-_halos = {}                     # halo pictures by radius in pixels, made once each
+_halos = {}                     # halo pictures by radius, colour and brightness step, made once
 
 
-def _halo(rad, colour=HALO):
+def _halo(rad, colour=HALO, bright=1.0):
     """A round glow of that colour, brightest in its middle and fading to nothing at rad
-    pixels, to add to the screen (BLEND_RGB_ADD): made once for each radius and kept."""
+    pixels, to add to the screen (BLEND_RGB_ADD), dimmed to bright (0 .. 1, in HALO_STEPS):
+    made once for each radius, colour and step, and kept."""
     rad = max(2, int(rad))
-    pic = _halos.get((rad, colour))
+    step = max(1, min(HALO_STEPS, round(bright * HALO_STEPS)))
+    pic = _halos.get((rad, colour, step))
     if pic is None:
         pic = pygame.Surface((2 * rad, 2 * rad))
         for k in range(rad, 0, -1):             # rings from the edge in, each brighter
-            f = HALO_GAIN * (1 - k / rad) ** 1.4
+            f = HALO_GAIN * step / HALO_STEPS * (1 - k / rad) ** 1.4
             pygame.draw.circle(pic, [min(255, int(c * f)) for c in colour], (rad, rad), k)
-        _halos[(rad, colour)] = pic
+        _halos[(rad, colour, step)] = pic
     return pic
 
 
@@ -450,7 +458,10 @@ def draw(r, o):
         lamp = pt(ra + math.copysign(ROTOR_R * 0.7, ra), rc + math.copysign(ROTOR_R * 0.7, rc), ROTOR_UP)
         if lamp:
             rad = max(1.5, mid[2] * 0.1)
-            glow = _halo(rad * HALO_R, WASP_HALO if mad else HALO)
+            # Far off the halo is small and dim, growing and brightening as the wisp nears.
+            near = min(1.0, mid[2] / HALO_NEAR)
+            size = max(mid[2], HALO_NEAR) * 0.1 * HALO_R * near ** HALO_SHRINK
+            glow = _halo(size, WASP_HALO if mad else HALO, near)
             w = glow.get_width() // 2
             scr.blit(glow, (int(lamp[0]) - w, int(lamp[1]) - w), special_flags=pygame.BLEND_RGB_ADD)
             pygame.draw.circle(scr, light, lamp[:2], rad)
