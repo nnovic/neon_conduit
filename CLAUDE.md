@@ -153,7 +153,8 @@ These were settled with the user; don't change them without asking.
   sled (dropped 20 units ahead: only once the hauler is well within firing range, even in a
   bend, so that it can be shot down before), then brakes to a stop in 0.7 s (so that, seen from the sled, it starts
   coming slowly, then faster), 1 shot, that crashes the sled; it matches the sled's speed so it
-  always comes at the same slow pace in front of it, whatever the sled's speed; once its mine has landed, it rushes at the sled, faster and
+  always comes at the same slow pace in front of it, whatever the sled's speed; a level can give it up to 5 mines: it
+  then keeps its distance and drops one every 0.6 s; once its last mine has landed, it rushes at the sled, faster and
   faster, and passes over it).
 
 ### Drone difficulty
@@ -165,7 +166,7 @@ These were settled with the user; don't change them without asking.
   aggressive chance; a chain's number of pods, 1 to 8, and its max angle,
   how high up a tube's wall its line may be, 0-90° (0°: along the bottom; on roads it
   has no effect, a chain goes anywhere across), and its aggressive chance (a wall);
-  a warden's aggressive chance; nothing for haulers).
+  a warden's aggressive chance; a hauler's number of mines, 1 to 5).
   `edit_drones.py` defines what each level is (each kind that comes in packs has exactly
   one main and one alternate pattern, `MAIN_PACK` / `ALT_PACK`; a level sets the alternate's
   chance, 0-100 %; shared by both, its spacing:

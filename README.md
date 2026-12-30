@@ -120,7 +120,7 @@ python3 play.py
     sends a ripple of light over the plate. Steer round them, or boost through them; once
     met, their rim goes grey.
   - **Haulers** (yellow twin-engined freighters, from gate 4) fly high, in a straight line: only shots aimed up with Down hit them. Each one
-    drops a **mine** (a red spiked ball, one shot), carried in plain sight under its belly, right below itself, just ahead of you, then rushes over your head.
+    drops a **mine** (a red spiked ball, one shot; several, one after the other, at a harder level), carried in plain sight under its belly, right below itself, just ahead of you, then rushes over your head.
 - **Speed:** each gate raises your cruising speed and brings more drones.
 - **The end of the voyage:** a Voyage has 100 gates. Past the last one, the race becomes an
   endless victory lap under a big "You made it !": no more drones, stars or boost pads, the
@@ -217,7 +217,9 @@ on its left or right, with room for the sled to fly in between (on a narrow road
 opposite sides, to slalom through); a warden level sets
 the alternate's chance and its Aggressive chance, 0 to 100 %: aggressive wardens look the same but
 sway from side to side, a pair as one; in a slalom they change sides at the same time, until just
-before the sled reaches them. Haulers have nothing to set. Each drone that comes in packs has one main
+before the sled reaches them. A hauler comes
+alone; its level sets its Mines, how many it drops, one after the other (1 to 5; 1 in a level that
+doesn't say). Each drone that comes in packs has one main
 pattern and one alternate: for stingers, a ring overtaking all at once (main) or one after the
 other (alternate). A stinger level sets the alternate's chance, 0 to 100 % (else the main
 one comes); the rest is shared by both patterns: its spacing

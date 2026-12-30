@@ -494,7 +494,7 @@ class Game:
             # key) reach it. It drops no mine here: the lesson is the aim. (Its own rng, not
             # the race's, which the track draws on.)
             self.track.objects.append(drones.new("hauler", z, random.Random(0), a0=self.theta,
-                                                 a=self.theta, mine=False))
+                                                 a=self.theta, mines=0))
         elif name == "boost_ring":
             # Boost pads evenly round the tube, too close together to miss. Spaced from the
             # floor's middle, none of them straddles a corner between floor and wall. Just

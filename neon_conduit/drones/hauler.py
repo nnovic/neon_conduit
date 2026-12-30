@@ -2,7 +2,9 @@
 aim up (the Down key) to hit it, one shot. It comes from the front, on one line of the track
 it never leaves, whatever the sled does; once near, it keeps just ahead of the sled, closing
 in slowly, and drops one mine, close to the sled (drones/mine.py): it falls straight down,
-staying right below the hauler until it lands. Its mine landed, it rushes at
+staying right below the hauler until it lands. A difficulty level can give it more
+mines (its EXTRAS, up to MINES_MAX): it then keeps its distance and drops them one after the
+other, a new one coming down into its clamps each time. The last one landed, it rushes at
 the sled, faster and faster, and passes over it. It flies too high to crash into.
 
 It looks like a heavy flying freighter, seen from behind and below: thick gull wings swept
@@ -37,7 +39,12 @@ DROP_AT = 20.0                  # ...and dropping its one mine only once it is t
                                 # some 25 in the sharpest bends, 50 uphill, more on a straight,
                                 # so that it can be shot down first. The mine reaches the sled
                                 # some 0.7 s later
-RUSH = 160.0                    # its mine on the ground, it comes at the sled ever faster (world
+MINES = 1                       # mines it drops, unless its difficulty level says (1 to
+MINES_MAX = 5                   # this many)...
+MINE_EVERY = 0.6                # ...one every so many seconds...
+HOVER_EASE = 6.0                # ...while it stops closing in on the sled, this quickly (share of
+                                # its closing speed lost per second), until the last has dropped
+RUSH = 160.0                    # its last mine on the ground, it comes at the sled ever faster (world
                                 # units a second, gained each second), up to the sled's own speed
                                 # (it then hangs still over the track), and passes over it
 COL = (255, 205, 40)            # its yellow armour: the faces turned to the sled...
@@ -50,14 +57,40 @@ LINE_COL = (110, 70, 10)        # the lines between its panels
 GLOW = (40, 190, 255)           # its engines' glow, a vivid blue...
 GLOW_HOT = (225, 250, 255)      # ...white-hot in the middle...
 GLOW_RATE = 9.0                 # ...throbbing this fast (radians a second)
-BAY = (255, 60, 40)             # the light in its empty bay, bright as the mine drops
+BAY = (255, 60, 40)             # the light in its empty bay, bright as a mine drops
 OPEN_TIME = 0.25                # its clamps open in this long (seconds)
+RELOAD_TIME = 0.25              # ...and close in this long round the next mine, coming down
 MINE_UP = -1.25                 # the mine hangs this far below its middle (world units)
 FALL_TIME = (HIGH + MINE_UP - mine.REST) / mine.FALL    # how long its mine falls (seconds)
 
 
+# Difficulty levels (difficulty.py, edit_drones.py): how many mines it drops.
+EXTRAS = {"mines": "dropped, one by one"}
+COUNTS = ("mines",)             # a number (see count_max)...
+EXTRA_DEFAULTS = {"mines": MINES}   # ...a new level's...
+EXTRA_MIN = {"mines": 1}        # ...and the least
+
+
+def count_max(extra, size):
+    """The most mines a level can set."""
+    return MINES_MAX
+
+
+def single(rng, mines=MINES):
+    """A hauler at a difficulty level: that many mines to drop."""
+    return {"mines": max(1, min(MINES_MAX, int(mines)))}
+
+
+def describe(pack):
+    """What a hauler is, in words (the drone editor's preview)."""
+    n = pack[0]["mines"]
+    return "one hauler, dropping %d mine%s" % (n, "s" if n > 1 else "")
+
+
 def setup(o, rng):
-    o.update(a0=rng.uniform(-LINE, LINE), phase="far", open=0.0, mine=True)
+    # mines: how many are left to drop, the one in the clamps included; bay: how far down into
+    # the clamps that one has come (1: there); open: how far open the clamps are.
+    o.update(a0=rng.uniform(-LINE, LINE), phase="far", open=0.0, bay=1.0, mines=MINES, falling=[])
     o["a"] = o["a0"]
 
 
@@ -74,25 +107,34 @@ def move(o, game, dt, pz):
         if dz < HOLD:
             o["phase"] = "hold"
     else:
-        if o.get("dropped", 0.0) > FALL_TIME:       # its mine has landed (or been shot): it rushes
-            o["phase"] = "rush"
+        since = o.get("since")                  # seconds since its last drop (None: none yet)
+        if since is not None and not o["mines"] and since > FALL_TIME:
+            o["phase"] = "rush"                 # its last mine has landed (or been shot)
             o["closing"] += RUSH * dt
+        elif since is not None and o["mines"]:  # more to drop: it keeps its distance
+            o["closing"] -= o["closing"] * min(1.0, HOVER_EASE * dt)
         else:
             o["closing"] += (CLOSE - o["closing"]) * min(1.0, EASE * dt)
         vel = max(0.0, game.speed - o["closing"])
         if dz < -5 and o["phase"] != "rush":    # passed under: left behind
             vel = FAR_SPEED * game.max_speed
-        if o["mine"] and 0 < dz < DROP_AT:
-            o["mine"] = False
-            o["falling"] = new("mine", o["z"] + vel * dt, None, a0=o["a"], a=o["a"], h=HIGH + MINE_UP)
-            game.spawned.append(o["falling"])
-    if not o["mine"]:
-        o["open"] = min(1.0, o["open"] + dt / OPEN_TIME)
+        if o["mines"] and 0 < dz < DROP_AT and (since is None or since >= MINE_EVERY):
+            o["mines"] -= 1
+            o["since"] = 0.0
+            dropped = new("mine", o["z"] + vel * dt, None, a0=o["a"], a=o["a"], h=HIGH + MINE_UP)
+            o["falling"].append(dropped)
+            game.spawned.append(dropped)
+    if "since" in o:
+        # The clamps open as a mine drops, then close again round the next, if there is one.
+        o["since"] += dt
+        o["bay"] = max(0.0, min(1.0, (o["since"] - OPEN_TIME) / RELOAD_TIME)) if o["mines"] else 0.0
+        o["open"] = min(1.0, o["since"] / OPEN_TIME) - o["bay"]
+    elif not o["mines"]:                        # (the tutorial's: empty from the start)
+        o["open"], o["bay"] = 1.0, 0.0
     o["z"] += vel * dt
     o["a"] = o["a0"]                            # a straight line
-    if "falling" in o:
-        o["dropped"] = o.get("dropped", 0.0) + dt
-        o["falling"]["carry"] = vel             # its mine goes along with it until it lands
+    for m in o["falling"]:
+        m["carry"] = vel                        # its mines go along with it until they land
     return True
 
 
@@ -221,10 +263,10 @@ def draw(r, o):
         solid(fin)
     solid(HULL)
     wing(nearer)
-    # The bay under its belly: a light, dim while the mine hangs there, bright as it drops.
-    shapes.append((mix(DARK, BAY, 0.3 if o["mine"] else 1.0 - 0.6 * o["open"]),
+    # The bay under its belly: a light, dim while a mine hangs there, bright as it drops.
+    shapes.append((mix(DARK, BAY, 1.0 - 0.6 * o["open"] if o["bay"] < 1.0 else 0.3),
                    on_screen(_round(-0.9, 0.0, -0.5, 0.26, 6)), 0))
-    # Two clamps round the mine, swinging out once it is gone.
+    # Two clamps round the mine, swinging out once it is gone, back round the next.
     swing = 0.75 * o["open"]
     c, n = math.cos(swing), math.sin(swing)
     for side in (1, -1):
@@ -232,5 +274,6 @@ def draw(r, o):
         arm = [(0.5 + (x - 0.5) * c - (u + 0.4) * n, -0.4 + (x - 0.5) * n + (u + 0.4) * c) for x, u in arm]
         shapes.append((DARK, on_screen([(-0.2, side * x, u) for x, u in arm]), 0))
     paint(r.screen, shapes)
-    if o["mine"]:
-        mine.look(r, r.proj(z - 0.2, a, 0.0, HIGH + MINE_UP, True))
+    if o["bay"] > 0.0:                          # (the next one comes down out of the belly)
+        x, y, k = r.proj(z - 0.2, a, 0.0, HIGH + MINE_UP * (0.5 + 0.5 * o["bay"]), True)
+        mine.look(r, (x, y, k * o["bay"]))
