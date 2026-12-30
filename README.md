@@ -214,8 +214,10 @@ or on a side wall, at most 3 wagons; on a road, as many as fit across it. Hand-m
 "wall" pattern. A warden comes
 alone (main pattern) or as a pair (alternate, 0 % in a level that doesn't say): a second warden
 on its left or right, with room for the sled to fly in between (on a narrow road, one ahead of the other, on
-opposite sides, to slalom through); the alternate's chance is all a
-warden level sets. Haulers have nothing to set. Each drone that comes in packs has one main
+opposite sides, to slalom through); a warden level sets
+the alternate's chance and its Aggressive chance, 0 to 100 %: aggressive wardens look the same but
+sway from side to side, a pair as one; in a slalom they change sides at the same time, until just
+before the sled reaches them. Haulers have nothing to set. Each drone that comes in packs has one main
 pattern and one alternate: for stingers, a ring overtaking all at once (main) or one after the
 other (alternate). A stinger level sets the alternate's chance, 0 to 100 % (else the main
 one comes); the rest is shared by both patterns: its spacing

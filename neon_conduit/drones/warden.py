@@ -1,12 +1,17 @@
-"""The warden: can't be shot down, shots glance off it in a spark. It patrols a strip of
-wall, swaying slowly from side to side as it creeps forward: steer round it. A boosting sled
+"""The warden: can't be shot down, shots glance off it in a spark. It creeps forward on
+one line of the wall: steer round it. A boosting sled
 goes through it unharmed; otherwise, crashing into it costs speed like any drone. Either
 way it stays, harmless once met, until it is left behind.
 
 On the random track it comes alone (the main pattern) or as a pair (the alternate): a second
-warden beside the first, on its left or its right, the two swaying as one, always PAIR_GAP
+warden beside the first, on its left or its right, always PAIR_GAP
 apart, so that the sled can fly in between. Where a road is too narrow for that, the second
 flies further ahead, on the other side of the road: the sled slaloms through.
+
+A level can make wardens aggressive (a chance): they look the same, but sway slowly from side
+to side, a pair as one. In a slalom, the two change sides at the same time instead, again and
+again, until the sled is close: they are settled just before it reaches the first, and
+stay so until it is past both.
 
 It looks like a sentinel's shield: a thick hexagonal slab of dark armour standing across
 the track, its body long behind a flat face, its white rim pulsing, a plate inset in its
@@ -47,7 +52,7 @@ RIPPLE_TIME = 0.4               # ...spreading from the middle to the rim in thi
 HEX = ((-1, 0), (-0.55, 1), (0.55, 1), (1, 0), (0.55, -1), (-0.55, -1))   # its outline, unit
 # Packs: its patterns, and what the player sees of each
 PACKS = {"single": "one warden alone, as a level sets it",
-         "lone": "one warden, swaying slowly",
+         "lone": "one warden, on one line",
          "pair": "two wardens to fly between, or to slalom through on a narrow road"}
 MAIN_PACK = "lone"              # the pattern a warden comes in...
 ALT_PACK = "pair"               # ...unless it comes in this one, with a level's chance...
@@ -62,16 +67,28 @@ PAIR_SPAN = 40                  # ...this many segments ahead of it as it sets o
                                 # it some 20 on at cruising speed), it comes in a slalom instead:
 SLALOM_GAP = 90.0               # the second this much further on (world units: 1.1 s to cross
                                 # over between them at the first gate, 0.8 s at the top cruising speed)...
+CROSS_TIME = 0.6                # aggressive ones change sides in this many seconds...
+CROSS_CALM = 0.6                # ...done at least this many before the sled reaches the first:
+                                # late, to test the reflexes, but in time for quick ones...
+CROSS_HOLD = (0.3, 0.8)         # ...keeping their sides for between these many in between
 SLALOM_SIDE = 2.5               # ...each this far off the middle of the floor, one either side: less
-                                # than the 3.7 the sled needs, so there is no straight way through...
-SLALOM_SWAY = 0.7               # ...swaying by at most this
+                                # than the 3.7 the sled needs, so there is no straight way through
+# Difficulty levels (difficulty.py, edit_drones.py): the chance that a pack is aggressive
+EXTRAS = {"aggressive": "wardens swaying"}
+SWAY = (0.5, 1.1)               # aggressive ones sway between these far either side (radians)
 WAKE = 320                      # a pair sets off once the sled is this near (world units), as all
                                 # drones do: just out of sight
 
 
 def setup(o, rng):
-    o.update(a0=rng.uniform(-1.0, 1.0), amp=rng.uniform(0.4, 0.9), w=rng.uniform(0.5, 0.9),
-             ph=rng.uniform(0, 2 * math.pi), v=SPEED)
+    o.update(a0=rng.uniform(-1.0, 1.0), v=SPEED)
+
+
+def sway(rng):
+    """What makes a warden aggressive (a pair shares it): its slow sway, and how long it
+    keeps its side in a slalom before changing."""
+    return {"aggressive": True, "amp": rng.uniform(*SWAY), "w": rng.uniform(0.5, 0.9),
+            "ph": rng.uniform(0, 2 * math.pi), "hold": rng.uniform(*CROSS_HOLD)}
 
 
 def pack_size(pattern, gate):
@@ -79,22 +96,24 @@ def pack_size(pattern, gate):
     return 1
 
 
-def pack(pattern, size, rng):
-    """A lone warden, or a pair (size: unused): the first swaying as a lone one does, the
-    second beside it (`pair`: +1 towards +across, to its right, or -1), with the same sway."""
+def pack(pattern, size, rng, aggressive=0.0):
+    """A lone warden, or a pair (size: unused): the first on its line as a lone one is, the
+    second beside it (`pair`: +1 towards +across, to its right, or -1).
+    Aggressive with that chance (0 .. 1), a pair both or neither."""
+    mad = sway(rng) if aggressive and rng.random() < aggressive else {}
     if pattern != "pair":
-        return [{}]
-    first = {}
+        return [mad]
+    first = dict(mad)
     setup(first, rng)
     first["pair"] = rng.choice((-1, 1))
+    first["sides"] = {"swap": 1, "held": 0.0, "cross": 0.0}     # shared by both: see change_sides
     return [{**first, "second": False}, {**first, "second": True}]
 
 
 def describe(pack):
     """What a warden pack is, in words (the drone editor's preview)."""
-    if len(pack) > 1:
-        return "two wardens to fly between (a slalom on a narrow road)"
-    return "one warden alone"
+    words = "two wardens to fly between (a slalom on a narrow road)" if len(pack) > 1 else "one warden alone"
+    return words + (",  aggressive, swaying" if pack and pack[0].get("aggressive") else "")
 
 
 def form(o, track, level=0):
@@ -111,32 +130,50 @@ def form(o, track, level=0):
 
 
 def pair_angle(o, track, z, a):
-    """The angle of a pair's warden o at depth z, the first one's sway being at angle a. Side
+    """The angle of a pair's warden o at depth z, the first one's line being at angle a. Side
     by side: the first there, the second PAIR_GAP away; on a road, moved over as a whole to
-    stay between the kerbs. In a slalom: either side of the middle of the floor, swaying only
-    a little (SLALOM_SWAY), so that each always leaves room to pass on its other side."""
+    stay between the kerbs. In a slalom: either side of the middle of the floor, wherever
+    the first's line was, so that each leaves room to pass on its other side."""
     road = track.open[int(z // SEG)]
     way = o["pair"] if o["second"] else -o["pair"]
+    if o.get("slalom"):
+        k = o["sides"]["cross"]                 # changing sides: 0 to 1, eased
+        return lat_angle(o["sides"]["swap"] * way * SLALOM_SIDE * (1 - 2 * k * k * (3 - 2 * k)), road)
     if road:
         lim = floor_limit(HALF_W, track.hw_at(z))
         a = max(-lim, min(lim, a))
-    lat = lat_pos(a, road)
-    if o.get("slalom"):
-        return lat_angle(max(-SLALOM_SWAY, min(SLALOM_SWAY, lat)) + way * SLALOM_SIDE, road)
-    middle = lat + o["pair"] * PAIR_GAP / 2
+    middle = lat_pos(a, road) + o["pair"] * PAIR_GAP / 2
     if road:
         room = max(0.0, FLOOR_Y * math.tan(lim) - PAIR_GAP / 2)
         middle = max(-room, min(room, middle))
     return lat_angle(middle + way * PAIR_GAP / 2, road)
 
 
+def change_sides(o, game, dt, pz):
+    """An aggressive slalom: its two wardens cross to each other's side, both at once, hold,
+    and cross again, as long as there is time to be done CROSS_CALM before the sled reaches
+    the first one. o is that first one: it counts for both, in the state they share."""
+    both = o["sides"]
+    if both["cross"] > 0.0:
+        both["cross"] += dt / CROSS_TIME
+        if both["cross"] >= 1.0:                # there: these are their sides now
+            both.update(swap=-both["swap"], held=0.0, cross=0.0)
+        return
+    both["held"] += dt
+    closing = max(1.0, game.speed - o["v"] * game.max_speed)
+    if both["held"] >= o["hold"] and o["z"] - pz > (CROSS_TIME + CROSS_CALM) * closing:
+        both["cross"] = dt / CROSS_TIME
+
+
 def move(o, game, dt, pz):
     if "pair" not in o:
-        return False            # the moves all drones share, slowly
+        return False            # the moves all drones share, slowly (amp: 0 unless aggressive)
     if "slalom" not in o and o["z"] - pz < WAKE:
         form(o, game.track, game.level)
     if "slalom" in o:
         o["z"] += o["v"] * game.max_speed * dt
+        if o["slalom"] and o.get("aggressive") and not o["second"]:
+            change_sides(o, game, dt, pz)
     o["a"] = pair_angle(o, game.track, o["z"], o["a0"] + o["amp"] * math.sin(game.t * o["w"] + o["ph"]))
     return True
 

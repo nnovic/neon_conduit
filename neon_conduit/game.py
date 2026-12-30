@@ -503,7 +503,7 @@ class Game:
             for a in ring:
                 self.track.objects.append({"kind": "boost", "z": z, "a": a})
                 self.track.objects.append(drones.new("warden", z + RING_WARDENS, random.Random(0), a0=a, a=a,
-                                                     amp=0.0, w=0.0, ph=0.0, v=0.0))
+                                                     v=0.0))
 
     def _objects(self, dt, pz):
         """Drones, boost pads and gates: movement, hits and pick-ups."""

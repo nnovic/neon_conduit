@@ -12,7 +12,7 @@
         {"kind": "boost", "seg": 75, "angle": 0.0},
         {"kind": "drone", "seg": 120, "angle": 0.5, "sway": 0.4, "rate": 1.6, "speed": 0.5},
         {"kind": "chain", "seg": 140, "angle": 0.0, "speed": 0.4},
-        {"kind": "warden", "seg": 145, "angle": 0.5, "sway": 0.6, "rate": 0.7, "speed": 0.25},
+        {"kind": "warden", "seg": 145, "angle": 0.5, "speed": 0.25},
         {"kind": "stinger", "seg": 150, "pack": "ring"},
         {"kind": "hauler", "seg": 170},
         {"kind": "mine", "seg": 180, "angle": -0.3},
@@ -87,11 +87,10 @@ OBJECT_KINDS = {
     # Can't be shot down: steer round it, or boost through it (drones/warden.py). `pack`:
     # alone, or a pair to fly between, the first at the object's angle (or, where a road
     # is narrow, one ahead of the other round the middle of the floor).
+    # `aggressive`: swaying.
     "warden": ObjectKind("Warden", "w", (235, 240, 255), settings={
-        "sway": (0.6, 0.0, 1.5, 0.1),
-        "rate": (0.7, 0.0, 4.0, 0.1),
         "speed": (0.25, 0.0, 1.0, 0.05),
-    }, choices={"pack": drones.packs("warden")}),
+    }, choices={"pack": drones.packs("warden"), "aggressive": ("no", "yes")}),
     # Flies high over the sled's lane (aim up to hit it), keeps ahead and drops mines
     # (drones/hauler.py): no angle of its own, it follows the sled's lane.
     "hauler": ObjectKind("Hauler", "h", (255, 210, 40), angle=False),
@@ -351,9 +350,10 @@ class CourseTrack(Track):
                 c.update(a0=o["angle"], v=o["speed"])
             return out
         if kind == "warden":
+            mad = drones.warden.sway(random.Random(i)) if o.get("aggressive") == "yes" else {}
             out = drones.spawn("warden", z, random.Random(i), o.get("pack", "single"))
             for d in out:
-                d.update(a0=o["angle"], amp=o["sway"], w=o["rate"], v=o["speed"])
+                d.update(a0=o["angle"], v=o["speed"], **mad)
             return out
         if kind == "hauler":
             return [drones.new("hauler", z, random.Random(i))]
