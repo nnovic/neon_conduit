@@ -93,8 +93,10 @@ OBJECT_KINDS = {
     }, choices={"pack": drones.packs("warden"), "aggressive": ("no", "yes")}),
     # Flies high in a straight line, at its angle (aim up to hit it), keeps ahead of the sled
     # and drops a mine (drones/hauler.py). `pack`: met from the front ("single", "ahead") or
-    # coming from behind as the sled reaches it ("behind").
-    "hauler": ObjectKind("Hauler", "h", (255, 210, 40), choices={"pack": drones.packs("hauler")}),
+    # coming from behind as the sled reaches it ("behind"). `aggressive`: throwing its
+    # mine at the sled.
+    "hauler": ObjectKind("Hauler", "h", (255, 210, 40), choices={"pack": drones.packs("hauler"),
+                                                                "aggressive": ("no", "yes")}),
     # Lies on the surface: one shot, or steer round it (drones/mine.py).
     "mine": ObjectKind("Mine", "m", (230, 30, 40)),
     # Overtakes from behind as the sled passes it, then cuts across (drones/stinger.py): no
@@ -363,7 +365,7 @@ class CourseTrack(Track):
                 a = max(-lim, min(lim, a))
             out = drones.spawn("hauler", z, random.Random(i), o.get("pack", "single"))
             for d in out:
-                d.update(a0=a, a=a)
+                d.update(a0=a, a=a, aggressive=o.get("aggressive") == "yes")
             return out
         if kind == "mine":
             return [drones.new("mine", z, None, a0=o["angle"], a=o["angle"])]

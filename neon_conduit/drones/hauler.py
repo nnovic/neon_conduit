@@ -12,6 +12,9 @@ the front as above; "behind" (the alternate), overtaking high over the sled from
 slowing down ahead of it, dropping its mines there, then going back over it, to where it came
 from.
 
+A level can also make haulers aggressive (a chance): its mines, red ones, are thrown at the
+sled instead of dropped (mine.throw), each at where the sled is as it leaves the clamps.
+
 It looks like a heavy flying freighter, seen from behind and below: thick gull wings swept
 back, an engine glowing under each, two tail fins, and the mine hanging under its belly in two
 clamps, in plain sight until they open to drop it."""
@@ -53,6 +56,7 @@ PASS_EASE = 1.2                 # ...slower as it nears it (share of the gap per
 MINES = 1                       # mines it drops, unless its difficulty level says (1 to
 MINES_MAX = 5                   # this many)...
 MINE_EVERY = 0.6                # ...one every so many seconds...
+THROW_EVERY = 0.9               # ...an aggressive one throws them less often: time to swerve...
 HOVER_EASE = 6.0                # ...while it stops closing in on the sled, this quickly (share of
                                 # its closing speed lost per second), until the last has dropped
 RUSH = 160.0                    # its last mine on the ground, it comes at the sled ever faster (world
@@ -82,8 +86,9 @@ PACKS = {"single": "one hauler alone, met from the front",
 MAIN_PACK = "ahead"             # the pattern a hauler comes in...
 ALT_PACK = "behind"             # ...unless it comes in this one, with a level's chance...
 ALT_ODDS = 0                    # ...or this one, in percent, where no level says
-# Difficulty levels (difficulty.py, edit_drones.py): how many mines it drops.
-EXTRAS = {"mines": "dropped, one by one"}
+# Difficulty levels (difficulty.py, edit_drones.py): how many mines it drops, and the
+# chance that it is aggressive.
+EXTRAS = {"mines": "dropped, one by one", "aggressive": "mines thrown at the sled"}
 COUNTS = ("mines",)             # a number (see count_max)...
 EXTRA_DEFAULTS = {"mines": MINES}   # ...a new level's...
 EXTRA_MIN = {"mines": 1}        # ...and the least
@@ -94,9 +99,13 @@ def count_max(extra, size):
     return MINES_MAX
 
 
-def single(rng, mines=MINES):
-    """A hauler at a difficulty level: that many mines to drop."""
-    return {"mines": max(1, min(MINES_MAX, int(mines)))}
+def single(rng, mines=MINES, aggressive=0.0):
+    """A hauler at a difficulty level: that many mines to drop; aggressive with that chance
+    (0 .. 1)."""
+    out = {"mines": max(1, min(MINES_MAX, int(mines)))}
+    if aggressive and rng.random() < aggressive:
+        out["aggressive"] = True
+    return out
 
 
 def pack_size(pattern, gate):
@@ -104,9 +113,9 @@ def pack_size(pattern, gate):
     return 1
 
 
-def pack(pattern, size, rng, mines=MINES):
-    """A lone hauler in that pattern (size: unused), with that many mines."""
-    o = single(rng, mines)
+def pack(pattern, size, rng, mines=MINES, aggressive=0.0):
+    """A lone hauler in that pattern (size: unused), as single() says."""
+    o = single(rng, mines, aggressive)
     if pattern == "behind":
         o["phase"] = "wait"                     # out of play until the sled reaches its place
     return [o]
@@ -115,8 +124,10 @@ def pack(pattern, size, rng, mines=MINES):
 def describe(pack):
     """What a hauler is, in words (the drone editor's preview)."""
     n = pack[0]["mines"]
-    return ("one hauler from behind" if pack[0]["phase"] == "wait" else "one hauler") + ", dropping %d mine%s" % (
-        n, "s" if n > 1 else "")
+    return "%s, %s" % (
+        "one hauler from behind" if pack[0]["phase"] == "wait" else "one hauler",
+        ("aggressive, throwing %d red mine%s" if pack[0].get("aggressive") else "dropping %d mine%s")
+        % (n, "s" if n > 1 else ""))
 
 
 def setup(o, rng):
@@ -150,6 +161,7 @@ def move(o, game, dt, pz):
         if dz < HOLD:
             o["phase"] = "hold"
     else:
+        every = THROW_EVERY if o.get("aggressive") else MINE_EVERY
         since = o.get("since")                  # seconds since its last drop (None: none yet)
         if since is not None and not o["mines"] and since > FALL_TIME:
             o["phase"] = "rush"                 # its last mine has landed (or been shot)
@@ -161,11 +173,14 @@ def move(o, game, dt, pz):
         vel = max(0.0, game.speed - o["closing"])
         if dz < -5 and o["phase"] != "rush":    # passed under: left behind
             vel = FAR_SPEED * game.max_speed
-        if o["mines"] and dz > 0 and (dz < DROP_AT if since is None else since >= MINE_EVERY):
+        if o["mines"] and dz > 0 and (dz < DROP_AT if since is None else since >= every):
             o["mines"] -= 1
             o["since"] = 0.0
             dropped = new("mine", o["z"] + vel * dt, None, a0=o["a"], a=o["a"], h=HIGH + MINE_UP)
-            o["falling"].append(dropped)
+            if o.get("aggressive"):
+                mine.throw(dropped, game, dz)
+            else:
+                o["falling"].append(dropped)
             game.spawned.append(dropped)
     if "since" in o:
         # The clamps open as a mine drops, then close again round the next, if there is one.
@@ -331,4 +346,4 @@ def draw(r, o):
     paint(r.screen, shapes)
     if o["bay"] > 0.0:                          # (the next one comes down out of the belly)
         x, y, k = r.proj(z - 0.2, a, 0.0, HIGH + MINE_UP * (0.5 + 0.5 * o["bay"]), True)
-        mine.look(r, (x, y, k * o["bay"]))
+        mine.look(r, (x, y, k * o["bay"]), mad=o.get("aggressive", False))

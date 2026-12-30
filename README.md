@@ -220,7 +220,8 @@ before the sled reaches them. A hauler comes
 alone, from ahead (main pattern) or from behind (alternate, 0 % in a level that doesn't say): it
 overtakes high over the sled, drops its mines just ahead, then goes back over it to where it came
 from. Its level sets the alternate's chance and its Mines, how many it drops, one after the other (1 to 5; 1 in a level that
-doesn't say). Each drone that comes in packs has one main
+doesn't say), and its Aggressive chance, 0 to 100 %: an aggressive hauler's mines are red, and thrown
+straight at where the sled is at that moment: swerve out of the way. Each drone that comes in packs has one main
 pattern and one alternate: for stingers, a ring overtaking all at once (main) or one after the
 other (alternate). A stinger level sets the alternate's chance, 0 to 100 % (else the main
 one comes); the rest is shared by both patterns: its spacing

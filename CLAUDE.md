@@ -157,7 +157,8 @@ These were settled with the user; don't change them without asking.
   then keeps its distance and drops one every 0.6 s; once its last mine has landed, it rushes at the sled, faster and
   faster, and passes over it; main pattern: met from the front; alternate, 0 % where a level
   doesn't say: it comes from behind, overtaking high over the sled, drops its mines just ahead
-  and goes back over it to where it came from).
+  and goes back over it to where it came from; aggressive (a level's chance): its mines are red
+  and thrown straight at where the sled is at that moment, reaching it in 0.78 s, one every 0.9 s, no homing).
 
 ### Drone difficulty
 - On the random track (Voyage), packs follow each drone kind's difficulty levels, saved in
@@ -168,7 +169,7 @@ These were settled with the user; don't change them without asking.
   aggressive chance; a chain's number of pods, 1 to 8, and its max angle,
   how high up a tube's wall its line may be, 0-90° (0°: along the bottom; on roads it
   has no effect, a chain goes anywhere across), and its aggressive chance (a wall);
-  a warden's aggressive chance; a hauler's number of mines, 1 to 5).
+  a warden's aggressive chance; a hauler's number of mines, 1 to 5, and aggressive chance).
   `edit_drones.py` defines what each level is (each kind that comes in packs has exactly
   one main and one alternate pattern, `MAIN_PACK` / `ALT_PACK`; a level sets the alternate's
   chance, 0-100 %; shared by both, its spacing:
