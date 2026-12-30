@@ -188,7 +188,7 @@ python3 edit_drones.py
 Sets how the drones come on the random track: every drone it brings (all but the mine,
 which only haulers drop). Each drone has as
 many difficulty levels as you like, Level 1, Level 2...; when each comes in a Voyage is
-planned in the Voyage planner (below). Wardens and haulers come alone for
+planned in the Voyage planner (below). Haulers come alone for
 now. A wisp comes alone, swaying (main pattern) or straight (alternate, 0 % in a level that
 doesn't say). A straight wisp flies on one line and comes at the sled fast;
 close in front of it, it slows down on screen, stops, backs away for a moment, then comes
@@ -211,8 +211,11 @@ Aggressive chance, 0 to 100 %: an aggressive train, drawn red, turns a quarter r
 middle wagon a little ahead of the sled, its wagons side by side across the track, a wall
 to steer round, shoot a hole in or boost through: in a tunnel, on the middle of the floor
 or on a side wall, at most 3 wagons; on a road, as many as fit across it. Hand-made levels and the drone viewer have it as the chain's
-"wall" pattern. Wardens
-and haulers have nothing to set. Each drone that comes in packs has one main
+"wall" pattern. A warden comes
+alone (main pattern) or as a pair (alternate, 0 % in a level that doesn't say): a second warden
+on its left or right, with room for the sled to fly in between (on a narrow road, one ahead of the other, on
+opposite sides, to slalom through); the alternate's chance is all a
+warden level sets. Haulers have nothing to set. Each drone that comes in packs has one main
 pattern and one alternate: for stingers, a ring overtaking all at once (main) or one after the
 other (alternate). A stinger level sets the alternate's chance, 0 to 100 % (else the main
 one comes); the rest is shared by both patterns: its spacing

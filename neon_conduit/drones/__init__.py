@@ -90,7 +90,8 @@ wisp). Beams and crashes are the same for all (Game._shoot, Game._objects).
              cuts across its way
     chain    pods in a line flying straight forward, scattering, or turning into a wall: a
              shot pops the nearest
-    warden   can't be shot down: steer round it, or boost through it
+    warden   can't be shot down: steer round it, or boost through it; alone, or in pairs
+             to fly between
     hauler   flies high (aim up to hit it), keeps ahead of the sled and drops mines
     mine     dropped by a hauler: lies on the surface, one shot
 """

@@ -42,7 +42,7 @@ import pygame  # noqa: E402
 from neon_conduit import drones  # noqa: E402
 from neon_conduit.audio import Silent  # noqa: E402
 from neon_conduit.config import PLAYER_D, SCREEN, SEG  # noqa: E402
-from neon_conduit.drones import chain, stinger  # noqa: E402
+from neon_conduit.drones import chain, stinger, warden  # noqa: E402
 from neon_conduit.game import Game  # noqa: E402
 from neon_conduit.level import Level, new_object, new_section  # noqa: E402
 from neon_conduit.patterns import PATTERNS  # noqa: E402
@@ -161,6 +161,8 @@ class Viewer:
             for o in self.drones:                   # a chain's wall: as many wagons as it keeps
                 if "wall" in o:
                     chain.trim(o, g)
+                elif "pair" in o:                   # a pair of wardens: how it flies here
+                    warden.form(o, g.track)
             self.drones = [o for o in self.drones if not o.get("gone")]
             g.track.objects = list(self.drones)
 
@@ -183,6 +185,10 @@ class Viewer:
                 o.update(phase="cut", head=math.pi)     # facing the sled, as once past it
             elif name == "hauler":
                 o["phase"] = "hold"
+            elif name == "warden" and "pair" in o:      # a pair: side by side, or in a slalom
+                if o["second"] and o["slalom"]:
+                    o["z"] = z + warden.SLALOM_GAP
+                a = warden.pair_angle(o, self.game.track, o["z"], self.angle)
             o.update(a=a, a0=a)
             if name == "chain" and "wall" in o:
                 o["yaw"] = chain.place(o, self.game, o["pods"][0])[2]

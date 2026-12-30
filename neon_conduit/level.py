@@ -31,7 +31,7 @@ at random, as the endless track does. A door closes every outdoor run as the tub
 Objects sit at segment `seg` from the start, at wall angle `angle` (radians: 0 the
 middle of the floor, +/- pi the ceiling). Their kinds, with their own settings (numbers, or
 named choices such as a stinger's `pack`: single, ring or ring in turn; a chain's: single,
-train, scatter or wall), are listed
+train, scatter or wall; a warden's: single, lone or pair), are listed
 in OBJECT_KINDS: a new kind of obstacle is an entry there, plus what it does in
 Game._objects and how it looks in Renderer._object.
 
@@ -84,12 +84,14 @@ OBJECT_KINDS = {
     "chain": ObjectKind("Chain", "c", (255, 60, 200), settings={
         "speed": (0.4, 0.0, 1.0, 0.1),
     }, length=12.0, choices={"pack": drones.packs("chain")}),
-    # Can't be shot down: steer round it, or boost through it (drones/warden.py).
+    # Can't be shot down: steer round it, or boost through it (drones/warden.py). `pack`:
+    # alone, or a pair to fly between, the first at the object's angle (or, where a road
+    # is narrow, one ahead of the other round the middle of the floor).
     "warden": ObjectKind("Warden", "w", (235, 240, 255), settings={
         "sway": (0.6, 0.0, 1.5, 0.1),
         "rate": (0.7, 0.0, 4.0, 0.1),
         "speed": (0.25, 0.0, 1.0, 0.05),
-    }),
+    }, choices={"pack": drones.packs("warden")}),
     # Flies high over the sled's lane (aim up to hit it), keeps ahead and drops mines
     # (drones/hauler.py): no angle of its own, it follows the sled's lane.
     "hauler": ObjectKind("Hauler", "h", (255, 210, 40), angle=False),
@@ -349,8 +351,10 @@ class CourseTrack(Track):
                 c.update(a0=o["angle"], v=o["speed"])
             return out
         if kind == "warden":
-            return [drones.new("warden", z, random.Random(i), a0=o["angle"], amp=o["sway"],
-                               w=o["rate"], v=o["speed"])]
+            out = drones.spawn("warden", z, random.Random(i), o.get("pack", "single"))
+            for d in out:
+                d.update(a0=o["angle"], amp=o["sway"], w=o["rate"], v=o["speed"])
+            return out
         if kind == "hauler":
             return [drones.new("hauler", z, random.Random(i))]
         if kind == "mine":

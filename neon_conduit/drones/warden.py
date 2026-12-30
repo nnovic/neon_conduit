@@ -3,6 +3,11 @@ wall, swaying slowly from side to side as it creeps forward: steer round it. A b
 goes through it unharmed; otherwise, crashing into it costs speed like any drone. Either
 way it stays, harmless once met, until it is left behind.
 
+On the random track it comes alone (the main pattern) or as a pair (the alternate): a second
+warden beside the first, on its left or its right, the two swaying as one, always PAIR_GAP
+apart, so that the sled can fly in between. Where a road is too narrow for that, the second
+flies further ahead, on the other side of the road: the sled slaloms through.
+
 It looks like a sentinel's shield: a thick hexagonal slab of dark armour standing across
 the track, its body long behind a flat face, its white rim pulsing, a plate inset in its
 face. A shot sends a
@@ -12,6 +17,8 @@ import math
 
 import pygame
 
+from ..config import SEG
+from ..geometry import FLOOR_Y, floor_limit, lat_angle, lat_pos
 from ..palette import mix
 
 ARMOURED = True                 # shots glance off it
@@ -38,6 +45,28 @@ DEAD = (70, 72, 84)             # its rim once met: dull grey, no pulse
 RIPPLE = (190, 250, 255)        # a shot's ripple: a hexagon of light...
 RIPPLE_TIME = 0.4               # ...spreading from the middle to the rim in this many seconds
 HEX = ((-1, 0), (-0.55, 1), (0.55, 1), (1, 0), (0.55, -1), (-0.55, -1))   # its outline, unit
+# Packs: its patterns, and what the player sees of each
+PACKS = {"single": "one warden alone, as a level sets it",
+         "lone": "one warden, swaying slowly",
+         "pair": "two wardens to fly between, or to slalom through on a narrow road"}
+MAIN_PACK = "lone"              # the pattern a warden comes in...
+ALT_PACK = "pair"               # ...unless it comes in this one, with a level's chance...
+ALT_ODDS = 0                    # ...or this one, in percent, where no level says
+PAIR_GAP = 11.0                 # a pair's middles are this far apart along the surface (world
+                                # units). The sled crashes within CRASH_WIDTH + HALF_W - 1 = 3.7
+                                # of either: that leaves its middle a lane 3.6 wide between them.
+PAIR_ROAD = PAIR_GAP / 2 + HALF_W + 0.2   # the narrowest road (its half-width, world units) a
+                                # pair fits on side by side, between the kerbs. If one narrower is
+                                # among...
+PAIR_SPAN = 40                  # ...this many segments ahead of it as it sets off (the sled meets
+                                # it some 20 on at cruising speed), it comes in a slalom instead:
+SLALOM_GAP = 90.0               # the second this much further on (world units: 1.1 s to cross
+                                # over between them at the first gate, 0.8 s at the top cruising speed)...
+SLALOM_SIDE = 2.5               # ...each this far off the middle of the floor, one either side: less
+                                # than the 3.7 the sled needs, so there is no straight way through...
+SLALOM_SWAY = 0.7               # ...swaying by at most this
+WAKE = 320                      # a pair sets off once the sled is this near (world units), as all
+                                # drones do: just out of sight
 
 
 def setup(o, rng):
@@ -45,8 +74,71 @@ def setup(o, rng):
              ph=rng.uniform(0, 2 * math.pi), v=SPEED)
 
 
+def pack_size(pattern, gate):
+    """A warden's pack is one or two wardens, as its pattern says."""
+    return 1
+
+
+def pack(pattern, size, rng):
+    """A lone warden, or a pair (size: unused): the first swaying as a lone one does, the
+    second beside it (`pair`: +1 towards +across, to its right, or -1), with the same sway."""
+    if pattern != "pair":
+        return [{}]
+    first = {}
+    setup(first, rng)
+    first["pair"] = rng.choice((-1, 1))
+    return [{**first, "second": False}, {**first, "second": True}]
+
+
+def describe(pack):
+    """What a warden pack is, in words (the drone editor's preview)."""
+    if len(pack) > 1:
+        return "two wardens to fly between (a slalom on a narrow road)"
+    return "one warden alone"
+
+
+def form(o, track, level=0):
+    """How a pair's warden o flies, decided once, as the pair sets off (out of sight), from
+    the PAIR_SPAN segments ahead of it: side by side, or, if a road there is too narrow for
+    that, in a slalom, its second warden further on (both wardens decide alike: they are at
+    the same depth until then)."""
+    first = max(0, int(o["z"] // SEG))
+    track.ensure(first + PAIR_SPAN + 2, level)
+    o["slalom"] = any(track.open[i] and track.width[i] < PAIR_ROAD
+                      for i in range(first, first + PAIR_SPAN))
+    if o["slalom"] and o["second"]:
+        o["z"] += SLALOM_GAP
+
+
+def pair_angle(o, track, z, a):
+    """The angle of a pair's warden o at depth z, the first one's sway being at angle a. Side
+    by side: the first there, the second PAIR_GAP away; on a road, moved over as a whole to
+    stay between the kerbs. In a slalom: either side of the middle of the floor, swaying only
+    a little (SLALOM_SWAY), so that each always leaves room to pass on its other side."""
+    road = track.open[int(z // SEG)]
+    way = o["pair"] if o["second"] else -o["pair"]
+    if road:
+        lim = floor_limit(HALF_W, track.hw_at(z))
+        a = max(-lim, min(lim, a))
+    lat = lat_pos(a, road)
+    if o.get("slalom"):
+        return lat_angle(max(-SLALOM_SWAY, min(SLALOM_SWAY, lat)) + way * SLALOM_SIDE, road)
+    middle = lat + o["pair"] * PAIR_GAP / 2
+    if road:
+        room = max(0.0, FLOOR_Y * math.tan(lim) - PAIR_GAP / 2)
+        middle = max(-room, min(room, middle))
+    return lat_angle(middle + way * PAIR_GAP / 2, road)
+
+
 def move(o, game, dt, pz):
-    return False                # the moves all drones share, slowly
+    if "pair" not in o:
+        return False            # the moves all drones share, slowly
+    if "slalom" not in o and o["z"] - pz < WAKE:
+        form(o, game.track, game.level)
+    if "slalom" in o:
+        o["z"] += o["v"] * game.max_speed * dt
+    o["a"] = pair_angle(o, game.track, o["z"], o["a0"] + o["amp"] * math.sin(game.t * o["w"] + o["ph"]))
+    return True
 
 
 def pieces(o, game):

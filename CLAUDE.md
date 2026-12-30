@@ -140,7 +140,10 @@ These were settled with the user; don't change them without asking.
   round, shoot a hole in or boost through; in a tunnel it is on the middle of the floor
   (0°) or a side wall (±90°), at most 3 wagons; in the open, at most as
   many as fit across the road), **warden** (can't be shot: shots spark off it; dodge it, or boost through it
-  unharmed; it stays, harmless once met) and **hauler** (flies high over the sled's lane:
+  unharmed; it stays, harmless once met; main pattern: alone; alternate, 0 % where a level
+  doesn't say: a pair, a second warden on its left or right, with room for the sled to fly
+  in between; on a narrow road, never side by side but one ahead of the other, on opposite
+  sides, so that the sled slaloms through) and **hauler** (flies high over the sled's lane:
   aim up with the Down key, 1 shot; keeps ahead and drops a single **mine**, close to the
   sled (50 units ahead), 1 shot, that crashes the sled; it matches the sled's speed so it
   always comes at the same slow pace in front of it, whatever the sled's speed).
@@ -148,13 +151,13 @@ These were settled with the user; don't change them without asking.
 ### Drone difficulty
 - On the random track (Voyage), packs follow each drone kind's difficulty levels, saved in
   `neon_conduit/difficulty.json` (difficulty.py). Every kind the random track brings has
-  them; only wisps, stingers and chains have patterns so far (a wisp's and a chain's levels
-  have no spacing: a wisp comes alone, a chain's pack is its wagons), the others' levels are
+  them; all but the hauler have patterns so far (only a stinger's levels have
+  a spacing: a wisp comes alone, a chain's pack is its wagons, a warden's one or two), its levels are
   a lone drone (with the kind's extras: a wisp's swing, swing speed, change time and
   aggressive chance; a chain's number of pods, 1 to 8, and its max angle,
   how high up a tube's wall its line may be, 0-90° (0°: along the bottom; on roads it
   has no effect, a chain goes anywhere across), and its aggressive chance (a wall);
-  nothing for the others).
+  nothing for wardens and haulers).
   `edit_drones.py` defines what each level is (each kind that comes in packs has exactly
   one main and one alternate pattern, `MAIN_PACK` / `ALT_PACK`; a level sets the alternate's
   chance, 0-100 %; shared by both, its spacing:
