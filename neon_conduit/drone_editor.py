@@ -313,7 +313,7 @@ class DroneEditor:
 
     def steppers(self):
         """The settings of the chosen level, down the column (Steppers): for a kind that
-        comes in packs, the alternate pattern's chance and the spacing; the kind's extras."""
+        comes in packs, its spacing; the kind's extras, the alternate pattern's chance among them."""
         lv = self.cur
         if lv is None:
             return []
@@ -344,11 +344,7 @@ class DroneEditor:
                 self.new_pack()                     # show it straight away (a wisp's swing...)
             return put
 
-        if difficulty.patterned(m):                 # packs: their patterns...
-            # The alternate pattern's chance (else the main one), apart from the settings below.
-            out.append(Stepper(m.ALT_PACK.capitalize(), lambda: lv["alternate"], chance, 0, 100, 5,
-                               fmt="%d %%", note="chance, else %s" % m.MAIN_PACK))
-        if difficulty.spaced(m):                    # ...and spacing
+        if difficulty.spaced(m):                    # packs: their spacing
             out.append(Stepper("Spacing", lambda: lv["spacing"], space, *difficulty.SPACING, fmt="%d m",
                                note=self.sizes(m, lv)))
         for name, blurb in getattr(m, "EXTRAS", {}).items():
@@ -361,6 +357,12 @@ class DroneEditor:
             else:                                   # in percent
                 out.append(Stepper(label, lambda name=name: lv[name], extra(name),
                                    0, 100, 5, fmt="%d %%", note=blurb))
+        if difficulty.patterned(m):
+            # The alternate pattern's chance (else the main one), with the aggressive chance:
+            # just above it, or last for a kind that has none.
+            at = next((k for k, st in enumerate(out) if st.label == "Aggressive"), len(out))
+            out.insert(at, Stepper("Alternate", lambda: lv["alternate"], chance, 0, 100, 5,
+                                   fmt="%d %%", note="chance, else %s" % m.MAIN_PACK))
         return out
 
     def layout(self):
@@ -368,9 +370,10 @@ class DroneEditor:
         y = 52 + LEVEL_ROWS * ROW_H + 50 + ROW_H + 8
         rows = self.steppers()
         for k, st in enumerate(rows):
+            if k and st.label == "Alternate":       # it and the aggressive chance, apart from the rest
+                y += 8
             st.place(LEVELS_X + 16, y, LEVELS_X + 132)
-            # (a pack's alternate chance apart from the rest)
-            y += ROW_H + (8 if k == 0 and difficulty.patterned(drones.TYPES[self.kind_name]) else 0)
+            y += ROW_H
         return rows
 
     # ----------------------------------------------------------- the file
