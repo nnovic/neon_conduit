@@ -153,6 +153,11 @@ way, each dart `WASP_DART` (0.15-0.35 s) long and at most `WASP_REACH` (6 units)
 up to `WASP_MISS` (2 units) off the line at random (on a road, between its kerbs), hovering `WASP_HOVER` (0.1-0.45 s) between them, buzzing; no dart
 starts once the sled would reach it in `WASP_CALM` (0.6 s), so it can still be dodged).
 
+The hauler looks like a heavy flying freighter, in 3D, seen from behind and below: gull wings
+swept back, an engine glowing under each, two tail fins, and its mine held in two clamps under
+its belly, seen from afar; they open as it drops, and stay open, empty. Its solid pieces are
+painted, like the warden's, by `drones/solid.py` (smooth even far off).
+
 The hauler comes alone for now; its patterns are still to be described. It has
 difficulty levels all the same (every kind with an `UNLOCK`): without packs a level is
 a lone drone with only the kind's `EXTRAS`, given to its `single()`,

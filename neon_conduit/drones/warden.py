@@ -25,6 +25,7 @@ import pygame
 from ..config import SEG
 from ..geometry import FLOOR_Y, floor_limit, lat_angle, lat_pos
 from ..palette import mix
+from .solid import area, paint
 
 ARMOURED = True                 # shots glance off it
 UNLOCK = (3, 0.3)               # from gate 3
@@ -47,8 +48,6 @@ BEVEL_W = 0.08                  # ...its border and the lines to the rim this wi
 RIM = (235, 240, 255)           # its white rim...
 RIM_W = 0.25                    # ...this wide (world units)...
 RIM_MAX = 0.8                   # ...or 2 pixels far off, but never more than this
-SMOOTH = 3                      # one far off is drawn this many times bigger, then shrunk, smooth...
-SMOOTH_MAX = 90                 # ...up to this size on screen (pixels); nearer, drawn straight
 RIM_DIM = (110, 120, 160)       # ...dimming to this and back as it pulses...
 PULSE = 3.0                     # ...this many radians a second
 DEAD = (70, 72, 84)             # its rim once met: dull grey, no pulse
@@ -199,11 +198,6 @@ def hit(o):
     return False
 
 
-def _area(pts):
-    """Twice the signed area of a screen polygon: its sign says which way round it goes."""
-    return sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))
-
-
 def _shade(up):
     """The colour of a side of the body whose outward slant is up (1: facing the sky,
     -1: the ground, 0: sideways), lit from above."""
@@ -237,44 +231,19 @@ def _ring(r, z, a, size, out=0.0):
     return [q[:2] for q in pts] if all(pts) else None
 
 
-def _paint(scr, shapes):
-    """Draws the shapes, in order: (colour, points, width), a filled polygon if width is 0,
-    else a closed outline (or a line, for two points) that many pixels wide. A small one is
-    drawn SMOOTH times bigger on a scratch surface and shrunk: far off, its thin rim would
-    otherwise break up and flicker as it falls on whole pixels."""
-    xs = [x for _, pts, _ in shapes for x, _ in pts]
-    ys = [y for _, pts, _ in shapes for _, y in pts]
-    x0, y0 = math.floor(min(xs)) - 2, math.floor(min(ys)) - 2
-    w, h = math.ceil(max(xs)) + 3 - x0, math.ceil(max(ys)) + 3 - y0
-    if max(w, h) > SMOOTH_MAX:
-        n, x0, y0, surf = 1, 0, 0, scr
-    else:
-        n, surf = SMOOTH, pygame.Surface((w * SMOOTH, h * SMOOTH), pygame.SRCALPHA)
-    for col, pts, width in shapes:
-        pts = [(round((x - x0) * n), round((y - y0) * n)) for x, y in pts]
-        width = max(1, round(width * n)) if width else 0
-        if len(pts) == 2:
-            pygame.draw.line(surf, col, *pts, width)
-        else:
-            pygame.draw.polygon(surf, col, pts, width)
-    if n > 1:       # (shrunk over nothing, its edge colours come out multiplied by their alpha)
-        scr.blit(pygame.transform.smoothscale(surf, (w, h)), (x0, y0),
-                 special_flags=pygame.BLEND_PREMULTIPLIED)
-
-
 # Each side of the hexagon's outward slant (its middle's height over its length), for _shade.
 SLANT = [(HEX[i][1] + HEX[(i + 1) % 6][1]) / 2 for i in range(6)]
 
 
 def _sides(near, far, turn, edge):
-    """The body's sides, between its face (near) and its back (far), as shapes for _paint:
+    """The body's sides, between its face (near) and its back (far), as shapes for paint:
     those turned towards the camera (on screen they go round the other way from the face;
     the face then covers the rest), lit from above."""
     out = []
     for i in range(6):
         j = (i + 1) % 6
         quad = [near[i], near[j], far[j], far[i]]
-        if _area(quad) * turn < 0:
+        if area(quad) * turn < 0:
             out += [(_shade(SLANT[i]), quad, 0), (edge, quad, 1)]
     return out
 
@@ -298,13 +267,13 @@ def draw(r, o):
         return
     met = o.get("met", False)
     rim = DEAD if met else mix(RIM_DIM, RIM, 0.5 + 0.5 * math.sin(t * PULSE + o["ph"]))
-    shapes = _sides(face, back, _area(face), mix(SIDE_DARK, rim, 0.3))      # the body...
+    shapes = _sides(face, back, area(face), mix(SIDE_DARK, rim, 0.3))      # the body...
     shapes += [(rim, outer, 0), (FILL, inner, 0)]                           # ...its face...
     # ...and the plate inset in it, its corners bevelled out to the rim's.
     bevel = mix(PLATE, rim, 0.35)
     shapes += [(bevel, (q0, q1), k * BEVEL_W) for q0, q1 in zip(border, inner)]
     shapes += [(bevel, border, 0), (PLATE, plate, 0)]
-    _paint(r.screen, shapes)
+    paint(r.screen, shapes)
     # A shot's ripple: a hexagon of light spreading from the middle out to the rim.
     u = (t - o["struck"]) / RIPPLE_TIME if "struck" in o else 1.0
     if 0.0 <= u < 1.0:

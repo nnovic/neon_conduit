@@ -54,8 +54,13 @@ def hit(o):
 
 def draw(r, o):
     p = r.proj(o["z"], o["a"], 0.0, o["h"], True)
-    if not p:
-        return
+    if p:
+        look(r, p, o.setdefault("blink", o["z"]))
+
+
+def look(r, p, blink=0.0):
+    """The mine at screen point p (x, y, scale), its light blinking from phase blink: on the
+    track, or still hanging under its hauler."""
     x, y, k = p
     s = max(2, k * 0.7)
     spin = r.game.t * SPIN
@@ -64,5 +69,5 @@ def draw(r, o):
         pygame.draw.line(r.screen, SPIKE, (x, y), (x + math.cos(c) * s * 1.6, y + math.sin(c) * s * 1.6),
                          max(1, int(s * 0.25)))
     pygame.draw.circle(r.screen, COL, (x, y), s)
-    if int(r.game.t * 4 + o["z"]) % 2:
+    if int(r.game.t * 4 + blink) % 2:
         pygame.draw.circle(r.screen, CORE, (x, y), max(1, s * 0.35))
