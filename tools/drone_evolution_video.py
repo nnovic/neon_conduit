@@ -1,23 +1,24 @@
 #!/usr/bin/env python3
 """Make a video of a drone's evolution, prompt by prompt, for social networks.
 
-    python3 tools/drone_evolution_video.py wisp|chain|stinger [-o FILE] [--preview]
+    python3 tools/drone_evolution_video.py wisp|chain|stinger|warden [-o FILE] [--preview]
 
 A vertical video (1080x1920, 30 fps, silent): the drone as it first was, then each step,
 the prompt that asked for a change typing itself into a chat bubble, above the drone it led
-to, flying live as the game draws it (the stinger met racing: it comes from behind), with a
-line saying what changed. Written to
+to, flying live as the game draws it (the stinger, and moves that only show at speed, met
+racing), with a line saying what changed. Written to
 promo/neon_conduit_<drone>_evolution.mp4 unless -o says; --preview saves a sheet of stills
 (the end of each step) instead.
 
 The drone's versions are in tools/drone_history/<drone>/: its module as it stood after each
-step, each loaded in place of the game's own while its step is filmed (the wisp's and the
-chain's were mostly tried and replaced the same day, never committed; the stinger's are as
-its commits left it). Encoding uses GStreamer (gst-launch-1.0 with
+step, each loaded in place of the game's own while its step is filmed (many of the wisp's,
+the chain's and the warden's were tried and replaced the same day, never committed; the
+stinger's are as its commits left it). Encoding uses GStreamer (gst-launch-1.0 with
 x264enc and mp4mux), as the promo videos do.
 """
 import argparse
 import importlib.util
+import math
 import os
 import random
 import subprocess
@@ -38,6 +39,7 @@ from neon_conduit import drones                                 # noqa: E402
 from neon_conduit.audio import Silent                           # noqa: E402
 from neon_conduit.config import FOCAL, PLAYER_D, SCREEN, SEG    # noqa: E402
 from neon_conduit.game import Controls, Game                    # noqa: E402
+from neon_conduit.geometry import lat_angle, lat_pos         # noqa: E402
 from neon_conduit.level import Level, new_section               # noqa: E402
 from neon_conduit.render import Renderer                        # noqa: E402
 
@@ -60,7 +62,8 @@ BUBBLE = (28, 32, 62)
 # Each drone's film: how it is shown, and its steps: (version in drone_history/<drone>/,
 # options, prompt (None: the first version), what it gave). Options: "style", a wisp's
 # rotors ("ducted" / "open"); "pods", a chain's number of wagons; "scene": "door", the
-# drone filmed going from a road through a door into a tube instead of in the tube.
+# drone filmed going from a road through a door into a tube instead of in the tube; "scene":
+# "meet", the sled racing up to it (see MeetScene for that scene's own options).
 FILMS = {
     "wisp": {
         "subtitle": "The wisp, prompt by prompt",
@@ -97,7 +100,19 @@ FILMS = {
             ("15_steady_halo", {}, "No blinking, halo is maxed all the time.", "A steady glow"),
             ("16_brighter_halo", {}, "Let's exaggerate the halo even more in brightness.", "Burning white"),
             ("17_no_outline", {}, "Get rid of the black outline of the lightbulbs.", "Pure glow"),
-            ("18_bluish_halo", {}, "Good, but just make the halo kind of slightly blueish.", "Today's wisp"),
+            ("18_bluish_halo", {}, "Good, but just make the halo kind of slightly blueish.", "A blue-white halo"),
+            ("19_wasp", {"scene": "meet", "pack": "single", "extras": {"swing": 0.15, "aggressive": 1.0},
+                         "ahead": 105.0, "speed": 0.75, "fire": 9.0, "secs": 4.6},
+             "When \u201caggressive\u201d is activated, the wisp flies erratically like an aggressive wasp.",
+             "Red, darting into the sled's way"),
+            ("20_backs_away", {"scene": "meet", "pack": "straight", "ahead": 165.0, "speed": 0.8,
+                               "fire": 10.0, "secs": 5.0},
+             "I know, let's make it even more dramatic by going backward for a while.",
+             "It rushes in, stops, backs away, then comes on again"),
+            ("21_halo_by_distance", {"scene": "meet", "pack": "sway", "extras": {"swing": 0.08},
+                                     "ahead": 180.0, "speed": 0.78, "fire": 9.0},
+             "The halo around the lights should be dimmer and smaller when far away.",
+             "Today's wisp: its lights grow as it nears"),
         ],
     },
     "chain": {
@@ -130,7 +145,22 @@ FILMS = {
              "Through the door on the road, then up the wall"),
             ("12_plain_sides", {}, "You can remove all the vertical grey lines on the sides.", "Plain sides"),
             ("13_pods_per_level", {"pods": 6}, "Make the number of pods in the chain configurable "
-                                               "per difficulty level.", "Today's chain: 1 to 8 wagons"),
+                                               "per difficulty level.", "1 to 8 wagons"),
+            ("14_scatter", {"scene": "meet", "pack": "scatter", "extras": {"pods": 5}, "ahead": 120.0,
+                            "speed": 0.75, "secs": 4.6},
+             "Alternate pattern for the chain: all the pods are separated and go in different directions.",
+             "The train uncouples and fans out"),
+            ("15_wall", {"scene": "meet", "pack": "train", "extras": {"pods": 3, "aggressive": 1.0},
+                         "where": "ground", "ahead": 125.0, "speed": 0.75, "secs": 4.6},
+             "Aggressive mode: make the whole chain turn at 90\u00b0 so that it forms a wall.",
+             "A red train that turns into a wall"),
+            ("15_wall", {"scene": "meet", "pack": "train", "extras": {"pods": 3, "aggressive": 1.0},
+                         "ahead": 125.0, "speed": 0.75, "secs": 4.6},
+             "The wagons should be trapezoidal, so that the chain can follow the curve of the tunnel.",
+             "Its wagons fit the curve of the tunnel"),
+            ("16_no_glow", {}, "Remove the glow from the white rectangle.", "A plain sensor bar"),
+            ("17_one_shape", {}, "The shape it has on the tunnel walls should be the shape it has all the "
+                                 "time: no shape changing.", "Today's chain: one solid shape everywhere"),
         ],
     },
     "stinger": {
@@ -162,6 +192,40 @@ FILMS = {
              "spacing between stingers instead.", "Today's stinger: rings that fit roads as well as tubes"),
         ],
     },
+    "warden": {
+        "subtitle": "The warden, prompt by prompt",
+        "ahead": 7.0,
+        "angle": 0.75,
+        "crop": 560,
+        "steps": [
+            ("00_original", {}, None, "The original warden: a flat, dark hexagon"),
+            ("01_sentinel_shield", {}, "Please suggest a more elaborate design. [...] Go with the Sentinel shield.",
+             "A sentinel's shield, its eye watching the sled"),
+            ("02_thicker", {}, "It's nice, but a bit flat.", "A thicker slab, its plate standing out"),
+            ("03_no_eye", {}, "Remove the eye.", "No more eye"),
+            ("04_depth", {}, "Add depth.", "Twice as deep, with chamfered edges"),
+            ("05_more_depth", {}, "More.", "Deeper still"),
+            ("06_flat_face", {}, "The front should be flatter, as it initially was. Only the body needed "
+                                 "to be elongated.", "A flat face on a long body"),
+            ("07_dark_body", {}, "The body should be the same dark color, not grey.", "Dark all over"),
+            ("08_whole_on_walls", {}, "The drawing of the warden has an issue when it's on the tunnel walls.",
+             "Its body no longer sinks into the wall"),
+            ("09_pair", {"scene": "meet", "pack": "pair", "ahead": 195.0, "speed": 0.75, "steer": True,
+                         "secs": 4.6},
+             "Alternative: a second warden, with sufficient space between them so that the sled can fly "
+             "in between.", "Two wardens, and a way through"),
+            ("09_pair", {"scene": "meet", "pack": "pair", "where": "ground", "ahead": 200.0,
+                         "speed": 0.95, "steer": True, "secs": 4.6},
+             "On narrow roads: one warden ahead of the other, so that the sled gets through by slaloming.",
+             "On a narrow road: a slalom"),
+            ("10_aggressive", {"scene": "meet", "pack": "pair", "extras": {"aggressive": 1.0},
+                               "where": "ground", "ahead": 270.0, "speed": 0.95, "steer": True, "secs": 5.6},
+             "Aggressive, on narrow roads: both wardens changing sides at the same time.",
+             "They swap sides, until the last moment"),
+            ("11_whole_rim", {}, "I noticed some glitches in the drawing of wardens.",
+             "Today's warden: a clean, unbroken rim"),
+        ],
+    },
 }
 RACE_AHEAD = 2.0                # in a racing scene, the drones placed this far ahead of the sled
                                 # (stingers wait there for it, then come from behind)...
@@ -171,6 +235,9 @@ RACE_FIRE = 24.0                # ...the guns firing once one has, this near (wo
 RACE_CROP_H = 600               # ...the view this high, cut from the game's (render pixels)...
 RACE_CROP_BOTTOM = 230          # ...this far above its bottom: from the sled to far ahead
 RACE_SHIELD = 6.0               # a drone this near (world units) is rammed, not crashed into
+MEET_PASS = 4.7                 # in a meeting scene, the sled steers past a slalom's warden this far
+                                # to its side (world units: it crashes within 3.7)...
+MEET_LOOK = 60.0                # ...once this near it (world units)
 DOOR_SPEED = 11.0               # in a door scene, the chain flies on this fast (units a second)...
 DOOR_FROM = -33.0               # ...its first wagon starting this far from the door...
 DOOR_BACK = 40.0                # ...the sled this far before the door...
@@ -250,6 +317,49 @@ class RaceScene:
         rect = pygame.Rect(0, 0, RACE_CROP_H * W // VIEW_H, RACE_CROP_H)
         rect.midbottom = (self.surf.get_width() // 2, self.surf.get_height() - RACE_CROP_BOTTOM)
         return self.surf.subsurface(rect.clip(self.surf.get_rect())).copy()
+
+
+class MeetScene(RaceScene):
+    """One version of a drone met from the front, the sled racing up to it, for the moves that
+    only show at speed. Options: "pack", its pattern ("single": alone), and "extras", what its
+    difficulty level sets; "ahead", how far off it starts (world units); "speed", the sled's
+    (share of top speed); "where", the kind of track; "fire", the guns firing once it is this
+    near (none: never); "steer", True: the sled finds its way between or round wardens."""
+
+    def __init__(self, drone, film, mod, opts):
+        super().__init__(drone, film, mod, {"where": opts.get("where", "tube")})
+        self.opts, g = opts, self.g
+        rng, extras = random.Random(3), opts.get("extras", {})
+        pack = [mod.single(rng, **extras)] if opts["pack"] == "single" else mod.pack(opts["pack"], 1, rng, **extras)
+        g.speed = g.max_speed * opts["speed"]
+        g.track.objects = [drones.new(drone, g.sled_z + opts["ahead"], random.Random(1), **m) for m in pack]
+        for o in g.track.objects:               # met on the sled's line, unless it has lines of its own
+            if "fan" not in o:
+                o["a0"] = lat_angle(-o["pair"] * mod.PAIR_GAP / 2) if "pair" in o else 0.0
+
+    def steering(self, left):
+        """Left, right or straight on (-1, 1, 0), to get past the wardens left ahead."""
+        g = self.g
+        me = lat_pos(g.theta, g.track.open[int(g.sled_z // SEG)])
+        at = [lat_pos(o["a"], g.track.open[int(o["z"] // SEG)]) for o in left]
+        if left[0].get("slalom"):               # past the next one, on the side with room
+            goal = at[0] - math.copysign(MEET_PASS, at[0]) if left[0]["z"] - g.sled_z < MEET_LOOK else 0.0
+        else:                                   # between the two
+            goal = sum(at) / len(at)
+        off = goal - me - 2.0 * g.omega         # (omega: it is already moving that way)
+        return 1 if off > 0.3 else -1 if off < -0.3 else 0
+
+    def step(self):
+        """A 60th of a second of the race; what the sled can't avoid it rams unharmed."""
+        g, opts = self.g, self.opts
+        left = sorted((o for o in g.track.objects if o.get("kind") == "drone" and o["z"] > g.sled_z - 3.0),
+                      key=lambda o: o["z"])
+        near = left[0]["z"] - g.sled_z if left else math.inf
+        way = self.steering(left) if left and opts.get("steer") else 0
+        g.invincible = 0.1 if near < RACE_SHIELD and not opts.get("steer") else 0.0
+        g.update(1 / 60, Controls(way, 0.0 < near < opts.get("fire", 0.0)))
+        g.time_left = 99
+        g.speed = g.max_speed * opts["speed"]
 
 
 class Scene:
@@ -440,8 +550,9 @@ def main():
     video, last_view, stills = Video(film), None, []
     steps = film["steps"]
     for k, (name, opts, prompt, result) in enumerate(steps):
-        race = film.get("race", False)
-        scene = (RaceScene if race else Scene)(args.drone, film, load(args.drone, name), opts)
+        meet = opts.get("scene") == "meet"
+        race = film.get("race", False) or meet
+        scene = (MeetScene if meet else RaceScene if race else Scene)(args.drone, film, load(args.drone, name), opts)
         for _ in range(0 if race else 30):      # under way (a race is filmed from the start)
             scene.step()
         base = opts.get("secs", film.get("step_t", STEP_T))
