@@ -14,7 +14,7 @@
         {"kind": "chain", "seg": 140, "angle": 0.0, "speed": 0.4},
         {"kind": "warden", "seg": 145, "angle": 0.5, "speed": 0.25},
         {"kind": "stinger", "seg": 150, "pack": "ring"},
-        {"kind": "hauler", "seg": 170, "angle": 0.0},
+        {"kind": "hauler", "seg": 170, "angle": 0.0, "pack": "ahead"},
         {"kind": "mine", "seg": 180, "angle": -0.3},
         {"kind": "gate", "seg": 200},
         ...
@@ -92,8 +92,9 @@ OBJECT_KINDS = {
         "speed": (0.25, 0.0, 1.0, 0.05),
     }, choices={"pack": drones.packs("warden"), "aggressive": ("no", "yes")}),
     # Flies high in a straight line, at its angle (aim up to hit it), keeps ahead of the sled
-    # and drops a mine (drones/hauler.py).
-    "hauler": ObjectKind("Hauler", "h", (255, 210, 40)),
+    # and drops a mine (drones/hauler.py). `pack`: met from the front ("single", "ahead") or
+    # coming from behind as the sled reaches it ("behind").
+    "hauler": ObjectKind("Hauler", "h", (255, 210, 40), choices={"pack": drones.packs("hauler")}),
     # Lies on the surface: one shot, or steer round it (drones/mine.py).
     "mine": ObjectKind("Mine", "m", (230, 30, 40)),
     # Overtakes from behind as the sled passes it, then cuts across (drones/stinger.py): no
@@ -360,7 +361,10 @@ class CourseTrack(Track):
             if self.open[o["seg"]]:                # over a road: its whole wing above it
                 lim = floor_limit(drones.hauler.HALF_W, self.width[o["seg"]])
                 a = max(-lim, min(lim, a))
-            return [drones.new("hauler", z, random.Random(i), a0=a, a=a)]
+            out = drones.spawn("hauler", z, random.Random(i), o.get("pack", "single"))
+            for d in out:
+                d.update(a0=a, a=a)
+            return out
         if kind == "mine":
             return [drones.new("mine", z, None, a0=o["angle"], a=o["angle"])]
         if kind == "stinger":

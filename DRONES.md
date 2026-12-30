@@ -60,7 +60,7 @@ In **bold**, what each difficulty level sets (`edit_drones.py`).
 | **stinger** | behind, then ahead: a ring round the tube, or across a road | a ring, as many as its **spacing** fits, with or without a **gap** | the ring overtakes from behind all at once, then each turns round to face the sled | the same ring, overtaking one after the other | once turned round, it steers for the sled, slower than the sled swerves | once it has gone past |
 | **chain** | ahead, on one line: in a tube, no higher than its **max angle**; on a road, anywhere across | its wagons, 1 to 8 (**pods**) | a train flying straight on | the train scatters ahead, its wagons fanning out to lines of their own | a train turns a quarter round its middle wagon ahead of the sled, its wagons side by side across the track: a wall, in a tube on the floor's middle or a side wall, at most 3 wagons; on a road, as many as fit across it | yes, per wagon |
 | **warden** | ahead, on the floor or low on the walls | alone, or a pair | creeps forward on one line, no sway | a second warden beside the first, on its left or its right, with room for the sled to fly in between; on a narrow road, one ahead of the other, on opposite sides, to slalom through | sways slowly from side to side, a pair as one; in a slalom, the two change sides at the same time, again and again, until the sled is close. It looks the same as a calm one (no red) | once; then harmless (each of a pair on its own) |
-| **hauler** | ahead, flying high | alone | flies in a straight line just ahead of the sled, drops one mine (or more: **1 to 5**, one by one, keeping its distance), then rushes at the sled and passes over it | — | — | no: too high |
+| **hauler** | ahead (or behind, then ahead), flying high | alone | flies in a straight line just ahead of the sled, drops one mine (or more: **1 to 5**, one by one, keeping its distance), then rushes at the sled and passes over it | overtakes from behind, high over the sled, slows down just ahead of it, drops its mines there, then goes back over it to where it came from | — | no: too high |
 | **mine** | on the surface, just ahead of the sled where a hauler drops it (or where a level sets it) | — (not on its own) | falls straight down, staying below its hauler, then slides to a stop (seen from the sled, it starts coming slowly) | — | — | yes |
 
 ## Packs
@@ -165,8 +165,13 @@ than one, it stops closing in on the sled once the first drops (`HOVER_EASE`) an
 every `MINE_EVERY` (0.6 s), all on its line: shooting it down stops the rest, leaving its
 line avoids them all.
 
-The hauler comes alone for now; its patterns are still to be described. It has
-difficulty levels all the same (every kind with an `UNLOCK`): without packs a level is
+The hauler comes alone, in one of two patterns (`PACKS`). `ahead`, the main one: met from the
+front. `behind`, the alternate (a level's chance, 0 % where it doesn't say): out of play until
+the sled reaches its place, it then sets off from `FROM` (28 units) behind, overtakes high over
+the sled, slowing towards `PASS_TO`, and drops its first mine 20 units ahead, about 1.3 s after
+it comes into view; the rest is the same for both, its way back over the sled included.
+
+Every kind with an `UNLOCK` has difficulty levels: for a kind without packs a level is
 a lone drone with only the kind's `EXTRAS`, given to its `single()`,
 or nothing (`{}`), and their
 Level 1 on a plan from the `UNLOCK` gate on is how they came before levels: wisps from

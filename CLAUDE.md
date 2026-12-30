@@ -155,12 +155,14 @@ These were settled with the user; don't change them without asking.
   coming slowly, then faster), 1 shot, that crashes the sled; it matches the sled's speed so it
   always comes at the same slow pace in front of it, whatever the sled's speed; a level can give it up to 5 mines: it
   then keeps its distance and drops one every 0.6 s; once its last mine has landed, it rushes at the sled, faster and
-  faster, and passes over it).
+  faster, and passes over it; main pattern: met from the front; alternate, 0 % where a level
+  doesn't say: it comes from behind, overtaking high over the sled, drops its mines just ahead
+  and goes back over it to where it came from).
 
 ### Drone difficulty
 - On the random track (Voyage), packs follow each drone kind's difficulty levels, saved in
   `neon_conduit/difficulty.json` (difficulty.py). Every kind the random track brings has
-  them; all but the hauler have patterns so far (only a stinger's levels have
+  them; all have patterns (only a stinger's levels have
   a spacing: a wisp comes alone, a chain's pack is its wagons, a warden's one or two), its levels are
   a lone drone (with the kind's extras: a wisp's swing, swing speed, change time and
   aggressive chance; a chain's number of pods, 1 to 8, and its max angle,

@@ -7,6 +7,11 @@ mines (its EXTRAS, up to MINES_MAX): it then keeps its distance and drops them o
 other, a new one coming down into its clamps each time. The last one landed, it rushes at
 the sled, faster and faster, and passes over it. It flies too high to crash into.
 
+It comes in two patterns (PACKS), a lone hauler either way: "ahead" (the main one), met from
+the front as above; "behind" (the alternate), overtaking high over the sled from behind,
+slowing down ahead of it, dropping its mines there, then going back over it, to where it came
+from.
+
 It looks like a heavy flying freighter, seen from behind and below: thick gull wings swept
 back, an engine glowing under each, two tail fins, and the mine hanging under its belly in two
 clamps, in plain sight until they open to drop it."""
@@ -39,6 +44,12 @@ DROP_AT = 20.0                  # ...and dropping its one mine only once it is t
                                 # some 25 in the sharpest bends, 50 uphill, more on a straight,
                                 # so that it can be shot down first. The mine reaches the sled
                                 # some 0.7 s later
+FROM = 28.0                     # one from behind sets off this far behind the sled (world units:
+                                # out of view) as the sled reaches its place...
+PASS_TO = 26.0                  # ...overtaking it towards a point this far ahead...
+PASS_EASE = 1.2                 # ...slower as it nears it (share of the gap per second): it drops
+                                # its first mine on the way, DROP_AT ahead, some 1.3 s after it
+                                # comes into view and 0.9 s after it can be hit
 MINES = 1                       # mines it drops, unless its difficulty level says (1 to
 MINES_MAX = 5                   # this many)...
 MINE_EVERY = 0.6                # ...one every so many seconds...
@@ -64,6 +75,13 @@ MINE_UP = -1.25                 # the mine hangs this far below its middle (worl
 FALL_TIME = (HIGH + MINE_UP - mine.REST) / mine.FALL    # how long its mine falls (seconds)
 
 
+# Packs: its patterns (each a lone hauler), and what the player sees of each
+PACKS = {"single": "one hauler alone, met from the front",
+         "ahead": "met from the front, passing over the sled at last",
+         "behind": "overtaking from behind, then going back there"}
+MAIN_PACK = "ahead"             # the pattern a hauler comes in...
+ALT_PACK = "behind"             # ...unless it comes in this one, with a level's chance...
+ALT_ODDS = 0                    # ...or this one, in percent, where no level says
 # Difficulty levels (difficulty.py, edit_drones.py): how many mines it drops.
 EXTRAS = {"mines": "dropped, one by one"}
 COUNTS = ("mines",)             # a number (see count_max)...
@@ -81,10 +99,24 @@ def single(rng, mines=MINES):
     return {"mines": max(1, min(MINES_MAX, int(mines)))}
 
 
+def pack_size(pattern, gate):
+    """A hauler comes alone, whatever its pattern."""
+    return 1
+
+
+def pack(pattern, size, rng, mines=MINES):
+    """A lone hauler in that pattern (size: unused), with that many mines."""
+    o = single(rng, mines)
+    if pattern == "behind":
+        o["phase"] = "wait"                     # out of play until the sled reaches its place
+    return [o]
+
+
 def describe(pack):
     """What a hauler is, in words (the drone editor's preview)."""
     n = pack[0]["mines"]
-    return "one hauler, dropping %d mine%s" % (n, "s" if n > 1 else "")
+    return ("one hauler from behind" if pack[0]["phase"] == "wait" else "one hauler") + ", dropping %d mine%s" % (
+        n, "s" if n > 1 else "")
 
 
 def setup(o, rng):
@@ -101,7 +133,18 @@ def height(o):
 def move(o, game, dt, pz):
     from . import new                           # (drones/__init__.py imports this module)
     dz = o["z"] - pz
-    if o["phase"] == "far":
+    if o["phase"] == "wait":
+        if dz > 0:
+            return True
+        o["phase"] = "pass"                     # its turn: from behind the sled
+        o["z"], dz = pz - FROM, -FROM
+    if o["phase"] == "pass":
+        o["closing"] = -PASS_EASE * (PASS_TO - dz)      # (it is the one catching up)
+        if dz >= DROP_AT - 1.0:
+            o["phase"] = "hold"
+    if o["phase"] == "pass":
+        vel = game.speed - o["closing"]
+    elif o["phase"] == "far":
         vel = FAR_SPEED * game.max_speed if dz < 320 else 0.0
         o["closing"] = game.speed - vel         # how fast the sled is catching up with it
         if dz < HOLD:
@@ -118,7 +161,7 @@ def move(o, game, dt, pz):
         vel = max(0.0, game.speed - o["closing"])
         if dz < -5 and o["phase"] != "rush":    # passed under: left behind
             vel = FAR_SPEED * game.max_speed
-        if o["mines"] and 0 < dz < DROP_AT and (since is None or since >= MINE_EVERY):
+        if o["mines"] and dz > 0 and (dz < DROP_AT if since is None else since >= MINE_EVERY):
             o["mines"] -= 1
             o["since"] = 0.0
             dropped = new("mine", o["z"] + vel * dt, None, a0=o["a"], a=o["a"], h=HIGH + MINE_UP)
@@ -139,7 +182,12 @@ def move(o, game, dt, pz):
 
 
 def harmless(o):
-    return False
+    return o["phase"] == "wait"
+
+
+def shootable(o):
+    """Not while it waits to come from behind: it is not there yet."""
+    return o["phase"] != "wait"
 
 
 def hit(o):
@@ -219,9 +267,16 @@ FINS = [_solid(*(flip(outline) for outline in FIN)) for flip in (list, _mirror)]
 SHADOW = ((NOSE, 0.0), (-TAIL, HALF_W), (-TAIL * 0.4, 0.0), (-TAIL, -HALF_W))
 
 
+def shadow(r, o):
+    if o["phase"] != "wait":
+        r.shadow(o["z"], o["a"], SHADOW)
+
+
 def draw(r, o):
     """Its pieces, farthest first: the nose, the fins, the wing away from the sled, the body,
     the wing on the sled's side, the clamps, then the mine they hold."""
+    if o["phase"] == "wait":
+        return
     z, a, t = o["z"], o["a"], r.game.t
     if not r.proj(z - TAIL, a, 0.0, HIGH, True):
         return                                  # (partly behind the camera)
@@ -247,7 +302,7 @@ def draw(r, o):
         for piece in WINGS[side]:
             solid(piece)
         heat = 0.75 + 0.25 * math.sin(t * GLOW_RATE + side)     # the engine's glow...
-        full = o["phase"] == "rush"                             # ...bigger and steady at full power
+        full = o["phase"] in ("pass", "rush")                   # ...bigger and steady at full power
         heat, big = (1.0, 1.3) if full else (heat, 1.0)
         for size, col in ((0.78 * big, mix(DARK, GLOW, heat)), (0.45 * big, mix(GLOW, GLOW_HOT, heat))):
             shapes.append((col, on_screen(_round(ENGINE_NEAR, side * ENGINE_AT[0], ENGINE_AT[1],
